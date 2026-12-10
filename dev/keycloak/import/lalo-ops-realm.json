@@ -1,0 +1,30 @@
+{
+  "realm": "lalo-ops",
+  "enabled": true,
+  "sslRequired": "none",
+  "smtpServer": { "host": "mailpit", "port": "1025", "from": "noreply@lalo.test" },
+  "roles": { "realm": [ { "name": "lalo-operator" } ] },
+  "clients": [
+    {
+      "clientId": "lalo-dev-cli",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-200000000001",
+      "username": "operator@lalo.test",
+      "email": "operator@lalo.test",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Operator",
+      "lastName": "Local",
+      "realmRoles": [ "lalo-operator" ],
+      "credentials": [ { "type": "password", "value": "Local-dev-pass-1", "temporary": false } ]
+    }
+  ]
+}

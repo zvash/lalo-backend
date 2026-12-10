@@ -1,0 +1,130 @@
+{
+  "realm": "lalo",
+  "enabled": true,
+  "sslRequired": "none",
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "noreply@lalo.test"
+  },
+  "clients": [
+    {
+      "clientId": "lalo-dev-cli",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "lalo-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "lalo-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "00000000-0000-4000-8000-100000000001",
+      "username": "olivia@acme.test",
+      "email": "olivia@acme.test",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Olivia",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Local-dev-pass-1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-100000000002",
+      "username": "ahmed@acme.test",
+      "email": "ahmed@acme.test",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ahmed",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Local-dev-pass-1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-100000000003",
+      "username": "sara@acme.test",
+      "email": "sara@acme.test",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sara",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Local-dev-pass-1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-100000000004",
+      "username": "mehmet@acme.test",
+      "email": "mehmet@acme.test",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Mehmet",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Local-dev-pass-1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-100000000005",
+      "username": "ines@acme.test",
+      "email": "ines@acme.test",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Local-dev-pass-1",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-100000000006",
+      "username": "gus@globex.test",
+      "email": "Gus@globex.test",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "gus",
+      "lastName": "Local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Local-dev-pass-1",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

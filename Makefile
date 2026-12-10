@@ -1,0 +1,48 @@
+# Lalo local development (TRD 14.10). Recipe lines must start with a TAB.
+.DEFAULT_GOAL := help
+MVNW := ./mvnw
+
+# make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
+TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
+
+.PHONY: help up run down reset ps logs token test verify test-ps test-clean
+
+help: ## Show the targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+
+up: ## Start the services and wait until they are ready
+	docker compose up -d --build --wait
+
+run: ## Start the Backend with the profile "local"
+	$(MVNW) spring-boot:run -Dspring-boot.run.profiles=local
+
+down: ## Stop and remove the containers; keep the data volumes
+	docker compose down
+
+reset: ## Delete ALL local data. Next start: empty schemas, realms imported again
+	docker compose down -v
+
+ps: ## Show the state of the services
+	docker compose ps
+
+logs: ## Follow the logs (all services, or: make logs S=keycloak)
+	docker compose logs -f $(S)
+
+token: ## Print an access token: make token USER=mehmet
+	@test "$(origin USER)" = "command line" || { echo "Usage: make token USER=<name>" >&2; exit 1; }
+	@curl -sf http://localhost:8180/realms/lalo/protocol/openid-connect/token \
+		-d grant_type=password -d client_id=lalo-dev-cli \
+		--data-urlencode username=$(TOKEN_USER) -d password=Local-dev-pass-1 | jq -r .access_token
+
+test: ## Unit tests, Spring Modulith verify(), module tests
+	$(MVNW) test
+
+verify: ## All tests, including integration tests (same as CI)
+	$(MVNW) verify
+
+test-ps: ## List the Testcontainers containers (not the compose ones)
+	docker ps -a --filter label=org.testcontainers=true
+
+test-clean: ## Remove all Testcontainers containers, for example reused test databases
+	@ids=$$(docker ps -aq --filter label=org.testcontainers=true); \
+	if [ -n "$$ids" ]; then docker rm -f $$ids; else echo "No test containers."; fi

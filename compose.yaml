@@ -1,0 +1,62 @@
+# Local development only. These passwords are not secrets. Never use them anywhere else.
+name: lalo
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: lalo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: local-postgres
+    ports: ["5432:5432"]
+    volumes:
+      - pg-data:/var/lib/postgresql
+      - ./dev/postgres/init:/docker-entrypoint-initdb.d:ro    # roles lalo_owner and lalo_app, extension citext
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d lalo"]
+      interval: 5s
+      retries: 20
+    labels:
+      org.springframework.boot.ignore: "true"                 # the app connects as lalo_app (14.7), not as postgres
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180                      # fixed token issuer
+    ports: ["8180:8080"]
+    volumes:
+      - ./dev/keycloak/import:/opt/keycloak/data/import:ro    # realms lalo and lalo-ops with test accounts
+
+  opensearch:
+    build: ./dev/opensearch                                  # OpenSearch 3.6 + analysis-icu plugin
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ports: ["9200:9200"]
+    volumes:
+      - os-data:/usr/share/opensearch/data
+
+  valkey:
+    image: valkey/valkey:9
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 20
+    labels:
+      org.springframework.boot.service-connection: redis      # Spring Boot does not know the image name "valkey"
+
+  mailpit:
+    image: axllent/mailpit:latest                            # Renovate pins the version in the repository
+    ports: ["1025:1025", "8025:8025"]
+
+  # Optional services with the profiles "tools", "observability" and "edge" follow in the real file.
+
+volumes:
+  pg-data:
+  os-data:

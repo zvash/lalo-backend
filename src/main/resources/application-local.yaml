@@ -1,0 +1,49 @@
+server:
+  address: 127.0.0.1
+  port: 8080
+
+spring:
+  docker:
+    compose:
+      enabled: true
+      file: compose.yaml
+      lifecycle-management: start-only
+  datasource:
+    url: jdbc:postgresql://localhost:5432/lalo
+    username: lalo_app
+    password: local-app
+  flyway:
+    enabled: true
+    url: jdbc:postgresql://localhost:5432/lalo
+    user: lalo_owner
+    password: local-owner
+    default-schema: platform
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/lalo
+          audiences: [lalo-api]
+  mail:
+    host: localhost
+    port: 1025
+
+management:
+  server:
+    address: 127.0.0.1
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.lalo: debug

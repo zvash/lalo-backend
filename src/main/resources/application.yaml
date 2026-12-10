@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: lalo-backend
+  threads:
+    virtual:
+      enabled: true
+  docker:
+    compose:
+      enabled: false
