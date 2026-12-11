@@ -1,0 +1,34 @@
+package com.lalo.architecture;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import org.junit.jupiter.api.Test;
+
+class ArchitectureTests {
+
+    private static final String ROOT = "com.lalo";
+    private static final JavaClasses CLASSES = new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages(ROOT);
+
+    @Test
+    void moduleJdbcStaysInStorePackages() {
+        LaloArchitectureRules.jdbcOnlyInStorePackages(ROOT).check(CLASSES);
+    }
+
+    @Test
+    void modulesWithoutSchemasDoNotUseJdbc() {
+        LaloArchitectureRules.noJdbcIn(ROOT, "realtime", "shared").check(CLASSES);
+    }
+
+    @Test
+    void rootWiringRespectsModuleInternals() {
+        LaloArchitectureRules.rootCannotUseModuleInternals(ROOT).check(CLASSES);
+    }
+
+    @Test
+    void modulesDoNotDependOnRootWiring() {
+        LaloArchitectureRules.modulesCannotUseRoot(ROOT).check(CLASSES);
+    }
+}
