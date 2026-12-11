@@ -7,6 +7,5 @@ public final class TestImages {
     public static final String VALKEY = "valkey/valkey:9";
     public static final String KEYCLOAK = "quay.io/keycloak/keycloak:26.8";
 
-    private TestImages() {
-    }
+    private TestImages() {}
 }

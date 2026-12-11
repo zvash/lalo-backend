@@ -11,5 +11,4 @@ public class LaloApplication {
     public static void main(String[] args) {
         SpringApplication.run(LaloApplication.class, args);
     }
-
 }

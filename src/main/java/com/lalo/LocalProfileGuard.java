@@ -3,7 +3,6 @@ package com.lalo;
 import java.net.URI;
 import java.util.List;
 import java.util.Set;
-
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.EnvironmentAware;
@@ -43,8 +42,7 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
             for (String uri : value.split(",")) {
                 String host = URI.create(uri.trim().replaceFirst("^jdbc:", "")).getHost();
                 if (!LOCAL_HOSTS.contains(host)) {
-                    throw new IllegalStateException(
-                            "Profile 'local' allows only localhost, but " + key + " = " + uri);
+                    throw new IllegalStateException("Profile 'local' allows only localhost, but " + key + " = " + uri);
                 }
             }
         }
