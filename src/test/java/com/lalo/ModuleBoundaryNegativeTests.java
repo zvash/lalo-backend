@@ -40,6 +40,12 @@ class ModuleBoundaryNegativeTests {
     }
 
     @Test
+    void rootAccessToModuleInternalsFailsVerification() {
+        var modules = fixture(fixture.modulith.rootaccess.FixtureApplication.class, "chat");
+        assertViolation(modules, "RootWiring", "chat.internal.ChatStore");
+    }
+
+    @Test
     void allowedDependenciesPassVerification() {
         fixture(fixture.modulith.valid.FixtureApplication.class, "chat", "realtime", "search", "shared")
                 .verify();
