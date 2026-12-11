@@ -23,10 +23,10 @@ class DatabaseSetupTests {
 
     @Test
     void backendConnectsAsLaloAppWithoutBypassRls() {
-        assertThat(jdbc.sql("select current_user").query(String.class).single())
-                .isEqualTo("lalo_app");
+        assertThat(jdbc.sql("select current_user").query(String.class).single()).isEqualTo("lalo_app");
         assertThat(jdbc.sql("select rolsuper or rolbypassrls from pg_roles where rolname = current_user")
-                .query(Boolean.class).single())
+                        .query(Boolean.class)
+                        .single())
                 .isFalse();
     }
 

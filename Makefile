@@ -5,7 +5,7 @@ MVNW := ./mvnw
 # make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
 TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 
-.PHONY: help up run down reset ps logs token test verify test-ps test-clean
+.PHONY: help up run down reset ps logs token test verify test-ps test-clean format
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -46,3 +46,6 @@ test-ps: ## List the Testcontainers containers (not the compose ones)
 test-clean: ## Remove all Testcontainers containers, for example reused test databases
 	@ids=$$(docker ps -aq --filter label=org.testcontainers=true); \
 	if [ -n "$$ids" ]; then docker rm -f $$ids; else echo "No test containers."; fi
+
+format: ## Format the code (Spotless, Palantir Java Format)
+	$(MVNW) spotless:apply
