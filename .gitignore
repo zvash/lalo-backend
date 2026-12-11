@@ -37,3 +37,13 @@ build/
 
 ### Local overrides (TRD 14.14) ###
 compose.override.yaml
+
+### Graphify
+graphify-out
+
+### AGENTS
+AGENTS.md
+CLAUDE.md
+
+### Local Documents
+docs
