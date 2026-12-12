@@ -4,4 +4,6 @@ import javax.sql.DataSource;
 
 class ConnectionStore {
     private DataSource dataSource;
+
+    void findAll() {}
 }
