@@ -13,6 +13,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -111,6 +112,9 @@ class RequestBodyLimitIT {
                 .header("Content-Type", "application/json")
                 .header("traceparent", "00-" + TRACE_ID + "-00f067aa0ba902b7-01")
                 .POST(publisher);
+        if (path.equals("/v1/probe/groups")) {
+            request.header("Idempotency-Key", UUID.randomUUID().toString());
+        }
         if (authenticated) {
             request.header(HttpHeaders.AUTHORIZATION, "Bearer test-user");
         }

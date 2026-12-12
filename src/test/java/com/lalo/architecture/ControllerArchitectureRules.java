@@ -9,6 +9,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import com.lalo.shared.ConversationId;
 import com.lalo.shared.CursorPage;
+import com.lalo.shared.Idempotent;
+import com.lalo.shared.NotIdempotent;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -34,6 +36,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ReflectionUtils.MethodFilter;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -56,6 +59,34 @@ final class ControllerArchitectureRules {
             return MethodIntrospector.selectMethods(controller, (MethodIntrospector.MetadataLookup<RequestMappingInfo>)
                     method -> getMappingForMethod(method, controller));
         }
+    }
+
+    static ArchRule postRetryPolicies() {
+        var mappings = new Mappings();
+        return classes()
+                .that(CONTROLLERS)
+                .should(new ArchCondition<>("declare exactly one retry policy on every POST") {
+                    @Override
+                    public void check(JavaClass controller, ConditionEvents events) {
+                        mappings.forController(controller.reflect()).forEach((method, mapping) -> {
+                            var verbs = mapping.getMethodsCondition().getMethods();
+                            // An unrestricted @RequestMapping accepts POST too.
+                            if (!verbs.isEmpty() && !verbs.contains(RequestMethod.POST)) {
+                                return;
+                            }
+                            boolean optedIn = AnnotatedElementUtils.hasAnnotation(method, Idempotent.class);
+                            var optOut = AnnotatedElementUtils.findMergedAnnotation(method, NotIdempotent.class);
+                            if (optedIn == (optOut != null)) {
+                                events.add(SimpleConditionEvent.violated(
+                                        method, method + " needs exactly one POST retry policy"));
+                            } else if (optOut != null && optOut.reason().isBlank()) {
+                                events.add(SimpleConditionEvent.violated(
+                                        method, method + " needs a non-blank @NotIdempotent reason"));
+                            }
+                        });
+                    }
+                })
+                .allowEmptyShould(true);
     }
 
     static ArchRule versionedRoutes() {

@@ -6,6 +6,8 @@ import com.lalo.shared.CommonErrorCode;
 import com.lalo.shared.CursorCodec;
 import com.lalo.shared.CursorPage;
 import com.lalo.shared.CursorQuery;
+import com.lalo.shared.Idempotent;
+import com.lalo.shared.NotIdempotent;
 import com.lalo.shared.Text;
 import com.lalo.shared.Visibility;
 import jakarta.validation.Valid;
@@ -38,7 +40,10 @@ class ProbeController {
     private static final int ITEM_COUNT = 230;
     private final CursorCodec cursors;
 
-    ProbeController(CursorCodec cursors) {
+    private final ProbeGroups groups;
+
+    ProbeController(CursorCodec cursors, ProbeGroups groups) {
+        this.groups = groups;
         this.cursors = cursors;
     }
 
@@ -68,6 +73,7 @@ class ProbeController {
 
     record EchoResponse(int bytes) {}
 
+    @NotIdempotent(reason = "This probe only counts bytes.")
     @PostMapping("/v1/probe/echo")
     EchoResponse echo(@RequestBody byte[] body) {
         return new EchoResponse(body.length);
@@ -85,11 +91,22 @@ class ProbeController {
 
     record GroupResponse(UUID id, String name, Instant createdAt) {}
 
+    @Idempotent(replayAccess = ProbeGroups.class)
     @PostMapping("/v1/probe/groups")
-    ResponseEntity<GroupResponse> createGroup(@Valid @RequestBody GroupRequest request) {
-        var id = UUID.randomUUID();
+    ResponseEntity<GroupResponse> createGroup(@Valid @RequestBody GroupRequest request, Principal caller) {
+        var id = groups.create(caller.getName());
         return ResponseEntity.created(URI.create("/v1/probe/groups/" + id))
+                .header("Set-Cookie", "probe=one-time")
+                .header("Authorization", "private")
+                .header("X-Trace-Id", "original")
                 .body(new GroupResponse(id, request.name(), Instant.parse("2026-12-08T09:30:00Z")));
+    }
+
+    @Idempotent(replayAccess = ProbeGroups.class)
+    @PostMapping("/v1/probe/groups/{id}/members")
+    ConversationResponse addMembers(@PathVariable UUID id, @RequestBody List<UUID> members, Principal caller) {
+        groups.add(id, caller.getName());
+        return new ConversationResponse(id);
     }
 
     record ConversationResponse(UUID id) {}
@@ -107,6 +124,7 @@ class ProbeController {
         return new ConversationResponse(Visibility.orNotFound(visible, ProbeErrorCode.CONVERSATION_NOT_FOUND));
     }
 
+    @NotIdempotent(reason = "This probe always returns a domain error.")
     @PostMapping("/v1/probe/members")
     void members(@RequestBody List<UUID> userIds) {
         throw new ApiException(ProbeErrorCode.NOT_ACTIVE_MEMBERS, null, Map.of("userIds", userIds), null);
@@ -135,6 +153,7 @@ class ProbeController {
         throw new ApiException(CommonErrorCode.NOT_FOUND);
     }
 
+    @NotIdempotent(reason = "This probe only tests path privacy.")
     @PostMapping("/v1/invitations/{token}/accept")
     void acceptInvitation() {
         throw new ApiException(CommonErrorCode.NOT_FOUND);

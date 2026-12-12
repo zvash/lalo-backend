@@ -1,6 +1,10 @@
 spring:
   application:
     name: lalo-backend
+  data:
+    redis:
+      timeout: 250ms
+      connect-timeout: 1s
   threads:
     virtual:
       enabled: true
@@ -37,6 +41,9 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  idempotency:
+    ttl: 24h
+    lock-timeout: 60s
   api:
     max-request-body: 64KB
     # Set LALO_API_PROBLEM_TYPE_BASE to the deployment's stable HTTPS documentation URL.

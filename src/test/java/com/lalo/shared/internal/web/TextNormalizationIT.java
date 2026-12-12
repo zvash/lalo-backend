@@ -66,6 +66,7 @@ class TextNormalizationIT {
         return ProbeConfiguration.client(port)
                 .post()
                 .uri("/v1/probe/groups")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .headers(headers -> headers.setBearerAuth("test-user"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("name", name, "memberIds", List.of(UUID.randomUUID())))

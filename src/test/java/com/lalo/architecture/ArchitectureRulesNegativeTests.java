@@ -16,6 +16,18 @@ class ArchitectureRulesNegativeTests {
     private static final JavaClasses BAD_CLASSES = new ClassFileImporter().importPackages(BAD);
 
     @Test
+    void checksComposedAndUnrestrictedPostMappingsAndOptOutReasons() {
+        var rule = ControllerArchitectureRules.postRetryPolicies();
+        rule.check(new ClassFileImporter().importPackages(GOOD));
+        assertThat(rule.evaluate(BAD_CLASSES).getFailureReport().getDetails())
+                .satisfiesExactlyInAnyOrder(
+                        v -> assertThat(v).contains("MessageController.row()", "exactly one"),
+                        v -> assertThat(v).contains("RetryController.missing()", "exactly one"),
+                        v -> assertThat(v).contains("RetryController.both()", "exactly one"),
+                        v -> assertThat(v).contains("RetryController.blank()", "non-blank"));
+    }
+
+    @Test
     void rejectsAccessDeniedExceptionInChat() {
         assertOnlyViolation(
                 LaloArchitectureRules.accessDeniedOnlyInIdentityAndSharedInternals(BAD),

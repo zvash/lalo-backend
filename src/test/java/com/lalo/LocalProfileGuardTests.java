@@ -1,0 +1,44 @@
+package com.lalo;
+
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.mock.env.MockEnvironment;
+
+class LocalProfileGuardTests {
+    @Test
+    void allowsLocalBareHostsUrlsAndListsOfNodes() {
+        check(new MockEnvironment()
+                .withProperty("spring.data.redis.host", "::1")
+                .withProperty("spring.data.redis.url", "rediss://user:secret@localhost:6379/0")
+                .withProperty("spring.data.redis.sentinel.nodes", "localhost:26379,127.0.0.1:26380")
+                .withProperty("spring.data.redis.cluster.nodes[0]", "[::1]:6379"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "spring.data.redis.host, remote.test",
+        "spring.data.redis.host, redis://localhost",
+        "spring.data.redis.url, redis://user:secret@remote.test:6379",
+        "spring.data.redis.url, redis://user:bad password@localhost",
+        "spring.data.redis.cluster.nodes, 'localhost:6379,remote.test:6379'",
+        "spring.data.redis.sentinel.nodes[0], remote.test:26379",
+        "spring.data.redis.sentinel.nodes, remote.test@localhost:26379",
+        "spring.datasource.url, jdbc:postgresql://remote.test/db?password=secret"
+    })
+    void rejectsNonLocalSettingsWithoutLeakingTheValue(String key, String value) {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> check(new MockEnvironment().withProperty(key, value)))
+                .withMessage("Profile 'local' allows only loopback addresses for " + key.replace("[0]", ""))
+                .withNoCause();
+    }
+
+    private static void check(MockEnvironment environment) {
+        var guard = new LocalProfileGuard();
+        guard.setEnvironment(environment);
+        guard.postProcessBeanFactory(new DefaultListableBeanFactory());
+    }
+}

@@ -48,6 +48,7 @@ class ProblemDetailsIT {
     private ResponseEntity<String> createGroup(String body) {
         return client.post()
                 .uri(GROUPS)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .accept(APPLICATION_JSON)
                 .contentType(APPLICATION_JSON)
                 .body(body)
@@ -206,6 +207,7 @@ class ProblemDetailsIT {
     void unsupportedContentType() {
         var response = client.post()
                 .uri(GROUPS)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.TEXT_PLAIN)
                 .body("private")
                 .retrieve()

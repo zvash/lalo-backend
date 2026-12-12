@@ -80,6 +80,27 @@ class OpenApiDocumentIT {
     }
 
     @Test
+    void documentsTheRequiredKeyAndRetryErrorsOnlyForOptedInPosts() {
+        var paths = document.get("paths");
+        var create = paths.get("/v1/probe/groups").get("post");
+        assertThat(create.get("parameters").values()).singleElement().satisfies(header -> {
+            assertThat(header.path("name").asString()).isEqualTo("Idempotency-Key");
+            assertThat(header.path("in").asString()).isEqualTo("header");
+            assertThat(header.path("required").asBoolean()).isTrue();
+            assertThat(header.at("/schema/format").asString()).isEqualTo("uuid");
+        });
+        for (String code : List.of("409", "422")) {
+            assertThat(create.at("/responses/" + code + "/content/application~1problem+json/schema/$ref")
+                            .asString())
+                    .isEqualTo("#/components/schemas/Problem");
+        }
+        assertThat(create.at("/responses/409/headers/Retry-After/schema/type").asString())
+                .isEqualTo("integer");
+        var echo = paths.get("/v1/probe/echo").get("post");
+        assertThat(echo.toString()).doesNotContain("Idempotency-Key", "409", "422");
+    }
+
+    @Test
     void usesSharedProblemResponsesAndAdds413OnlyForBodies() {
         var paths = document.get("paths");
         var responses = paths.get("/v1/probe/groups").at("/post/responses");
