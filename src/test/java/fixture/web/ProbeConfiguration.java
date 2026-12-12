@@ -6,11 +6,11 @@ import com.lalo.shared.WebOrder;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.time.Duration;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.Ordered;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -21,9 +21,10 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @TestConfiguration(proxyBeanMethods = false)
+@PropertySource("classpath:probe.properties")
 @Import({ProbeController.class, ProbeGroups.class})
 public class ProbeConfiguration implements WebMvcConfigurer {
-    // Stand-ins for the later permission and rate-limit interceptors. Only the ordering tests set these headers.
+    // Stand-in for the milestone 7 permission interceptor.
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new HandlerInterceptor() {
@@ -36,16 +37,6 @@ public class ProbeConfiguration implements WebMvcConfigurer {
                     }
                 })
                 .order(WebOrder.PERMISSION);
-        registry.addInterceptor(new HandlerInterceptor() {
-                    @Override
-                    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-                        if (request.getHeader("X-Probe-Limit") != null) {
-                            throw ApiException.rateLimited(Duration.ofSeconds(1));
-                        }
-                        return true;
-                    }
-                })
-                .order(WebOrder.RATE_LIMIT);
     }
 
     @Bean

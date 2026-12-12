@@ -101,6 +101,22 @@ class OpenApiDocumentIT {
     }
 
     @Test
+    void documentsRateLimitsOnlyOnLimitedOperations() {
+        var paths = document.get("paths");
+        for (String method : List.of("get", "post")) {
+            var response = paths.get("/v1/probe/limited").get(method).at("/responses/429");
+            assertThat(response.at("/content/application~1problem+json/schema/$ref")
+                            .asString())
+                    .isEqualTo("#/components/schemas/Problem");
+            var header = response.at("/headers/Retry-After");
+            assertThat(header.path("required").asBoolean()).isTrue();
+            assertThat(header.at("/schema/type").asString()).isEqualTo("integer");
+            assertThat(header.at("/schema/minimum").asInt()).isOne();
+        }
+        assertThat(paths.get("/v1/probe/items").at("/get/responses").has("429")).isFalse();
+    }
+
+    @Test
     void usesSharedProblemResponsesAndAdds413OnlyForBodies() {
         var paths = document.get("paths");
         var responses = paths.get("/v1/probe/groups").at("/post/responses");

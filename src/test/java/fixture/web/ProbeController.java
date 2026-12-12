@@ -8,6 +8,8 @@ import com.lalo.shared.CursorPage;
 import com.lalo.shared.CursorQuery;
 import com.lalo.shared.Idempotent;
 import com.lalo.shared.NotIdempotent;
+import com.lalo.shared.RateLimited;
+import com.lalo.shared.RateLimiter;
 import com.lalo.shared.Text;
 import com.lalo.shared.Visibility;
 import jakarta.validation.Valid;
@@ -41,10 +43,27 @@ class ProbeController {
     private final CursorCodec cursors;
 
     private final ProbeGroups groups;
+    private final RateLimiter limiter;
 
-    ProbeController(CursorCodec cursors, ProbeGroups groups) {
+    ProbeController(CursorCodec cursors, ProbeGroups groups, RateLimiter limiter) {
         this.groups = groups;
         this.cursors = cursors;
+        this.limiter = limiter;
+    }
+
+    @RateLimited("probe")
+    @GetMapping("/v1/probe/limited")
+    void limited() {}
+
+    @RateLimited("invitation-preview")
+    @GetMapping("/v1/probe/limited-ip")
+    void limitedByIp() {}
+
+    @Idempotent(replayAccess = ProbeGroups.class)
+    @RateLimited("probe")
+    @PostMapping("/v1/probe/limited")
+    ResponseEntity<GroupResponse> limitedCreate(@Valid @RequestBody GroupRequest request, Principal caller) {
+        return createGroup(request, caller);
     }
 
     record ItemResponse(int id) {}
@@ -104,7 +123,14 @@ class ProbeController {
 
     @Idempotent(replayAccess = ProbeGroups.class)
     @PostMapping("/v1/probe/groups/{id}/members")
-    ConversationResponse addMembers(@PathVariable UUID id, @RequestBody List<UUID> members, Principal caller) {
+    ConversationResponse addMembers(
+            @PathVariable UUID id,
+            @RequestBody @Size(min = 1, max = 50) List<@NotNull UUID> members,
+            Principal caller) {
+        if (members.stream().distinct().count() != members.size()) {
+            throw new ApiException(CommonErrorCode.VALIDATION_FAILED);
+        }
+        limiter.consume("group-add", RateLimiter.userSubject(caller), members.size());
         groups.add(id, caller.getName());
         return new ConversationResponse(id);
     }
