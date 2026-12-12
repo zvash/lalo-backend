@@ -1,0 +1,78 @@
+package fixture.web;
+
+import com.lalo.shared.ApiException;
+import com.lalo.shared.CommonErrorCode;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class ProbeController {
+    record GroupRequest(
+            @NotBlank @Size(max = 80) String name,
+            @NotNull @Size(min = 1, max = 99) List<@NotNull UUID> memberIds) {}
+
+    record GroupResponse(UUID id, String name, Instant createdAt) {}
+
+    @PostMapping("/v1/probe/groups")
+    ResponseEntity<GroupResponse> createGroup(@Valid @RequestBody GroupRequest request) {
+        var id = UUID.randomUUID();
+        return ResponseEntity.created(URI.create("/v1/probe/groups/" + id))
+                .body(new GroupResponse(id, request.name(), Instant.parse("2026-12-08T09:30:00Z")));
+    }
+
+    @GetMapping(value = "/v1/probe/conversations/{id}", produces = "application/json")
+    void conversation(@PathVariable UUID id) {
+        throw new ApiException(ProbeErrorCode.CONVERSATION_NOT_FOUND);
+    }
+
+    @PostMapping("/v1/probe/members")
+    void members(@RequestBody List<UUID> userIds) {
+        throw new ApiException(ProbeErrorCode.NOT_ACTIVE_MEMBERS, null, Map.of("userIds", userIds), null);
+    }
+
+    @GetMapping("/v1/probe/parameters")
+    void parameters(@RequestParam("limit") @Min(1) int count, @RequestHeader("X-Page") @Min(1) int page) {}
+
+    @GetMapping("/v1/probe/fail")
+    void fail() {
+        throw new IllegalStateException("private exception message");
+    }
+
+    @GetMapping("/v1/probe/forbidden")
+    void forbidden() {
+        throw new AccessDeniedException("private denial reason");
+    }
+
+    @GetMapping("/v1/probe/retry")
+    void retry() {
+        throw ApiException.rateLimited(Duration.ofMillis(1200));
+    }
+
+    @GetMapping("/v1/invitations/{token}")
+    void previewInvitation() {
+        throw new ApiException(CommonErrorCode.NOT_FOUND);
+    }
+
+    @PostMapping("/v1/invitations/{token}/accept")
+    void acceptInvitation() {
+        throw new ApiException(CommonErrorCode.NOT_FOUND);
+    }
+}

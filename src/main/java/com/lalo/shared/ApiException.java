@@ -48,7 +48,8 @@ public class ApiException extends RuntimeException {
         var errors = violations.stream()
                 .sorted(Comparator.comparing(FieldViolation::field).thenComparing(FieldViolation::reason))
                 .toList();
-        return new ApiException(CommonErrorCode.VALIDATION_FAILED, null, Map.of("errors", errors), null);
+        return new ApiException(
+                CommonErrorCode.VALIDATION_FAILED, "Check the fields in the list.", Map.of("errors", errors), null);
     }
 
     public static ApiException rateLimited(Duration retryAfter) {
