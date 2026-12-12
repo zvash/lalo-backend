@@ -63,7 +63,7 @@ final class ProblemDetailsAdvice {
                     default -> new ApiException(INTERNAL_ERROR);
                 };
         if (problem.errorCode().httpStatus() >= 500) {
-            log.error("Request failed with {}", failure.getClass().getName());
+            log.error("Request failed", failure);
         }
         problems.write(request, response, problem);
     }

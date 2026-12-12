@@ -56,5 +56,8 @@ management:
       show-details: always
 
 logging:
+  structured:
+    format:
+      console: com.lalo.shared.internal.logging.LocalLogFormatter
   level:
     com.lalo: debug

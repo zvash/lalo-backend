@@ -1,6 +1,12 @@
 spring:
+  main:
+    banner-mode: "off"
   application:
     name: lalo-backend
+  datasource:
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
   data:
     redis:
       timeout: 250ms
@@ -12,6 +18,7 @@ spring:
     compose:
       enabled: false
   mvc:
+    log-request-details: false
     problemdetails:
       enabled: false
   web:
@@ -39,7 +46,19 @@ springdoc:
   override-with-generic-response: false
 
 logging:
+  structured:
+    format:
+      console: logstash
+      file: logstash
+    json:
+      customizer: com.lalo.shared.internal.logging.LogMaskingCustomizer
+      stacktrace:
+        printer: com.lalo.shared.internal.logging.SafeStackTracePrinter
   level:
+    org.springframework.jdbc: INFO
+    org.postgresql: INFO
+    org.springframework.security: INFO
+    org.springframework.web: INFO
     # With static mappings off, this MVC logger would print raw paths for unmatched requests.
     org.springframework.web.servlet.PageNotFound: "OFF"
 

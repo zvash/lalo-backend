@@ -1,0 +1,43 @@
+package com.lalo.shared.internal.logging;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+final class RequestLogFilter extends OncePerRequestFilter {
+    private static final Logger log = LoggerFactory.getLogger(RequestLogFilter.class);
+    private static final Set<String> METHODS =
+            Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT");
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        long start = System.nanoTime();
+        MDC.put("route", "UNMAPPED");
+        MDC.remove("orgId");
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            try {
+                String method = request.getMethod();
+                log.atInfo()
+                        .addKeyValue("method", METHODS.contains(method) ? method : "OTHER")
+                        .addKeyValue("status", response.getStatus())
+                        .addKeyValue("durationMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start))
+                        .log("Request completed");
+            } finally {
+                // The enclosing observation filter owns traceId and spanId.
+                MDC.remove("route");
+                MDC.remove("orgId");
+            }
+        }
+    }
+}

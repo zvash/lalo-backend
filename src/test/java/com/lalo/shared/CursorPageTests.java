@@ -10,6 +10,12 @@ class CursorPageTests {
     private final CursorCodec codec = mock(CursorCodec.class);
 
     @Test
+    void diagnosticsOmitQueryValuesAndPageContents() {
+        assertThat(new CursorQuery("private", 10)).hasToString("CursorQuery[limit=10]");
+        assertThat(new CursorPage<>(List.of("private"), "cursor")).hasToString("CursorPage[size=1]");
+    }
+
+    @Test
     void encodesOnlyTheLastReturnedRowAndExcludesTheLookahead() {
         when(codec.encode(20)).thenReturn("next");
         var page = CursorPage.fromLookahead(List.of(1, 2, 3), 2, row -> row * 10, Object::toString, codec);
