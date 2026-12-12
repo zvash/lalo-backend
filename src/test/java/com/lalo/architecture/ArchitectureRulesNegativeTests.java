@@ -16,6 +16,14 @@ class ArchitectureRulesNegativeTests {
     private static final JavaClasses BAD_CLASSES = new ClassFileImporter().importPackages(BAD);
 
     @Test
+    void rejectsAccessDeniedExceptionInChat() {
+        assertOnlyViolation(
+                LaloArchitectureRules.accessDeniedOnlyInIdentityAndSharedInternals(BAD),
+                "ConversationService",
+                "AccessDeniedException");
+    }
+
+    @Test
     void acceptsWebDtosAndSupportedWrappers() {
         var classes = new ClassFileImporter().importPackages(GOOD);
         ControllerArchitectureRules.handlersReturnWebDtos(GOOD).check(classes);
