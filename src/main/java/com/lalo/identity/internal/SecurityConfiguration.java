@@ -37,6 +37,14 @@ class SecurityConfiguration {
                         // Actuator is only on the management port (8081), which the edge never exposes.
                         .requestMatchers("/actuator/**")
                         .permitAll()
+                        // Outside local these handlers are disabled, so anonymous requests get the normal 404.
+                        .requestMatchers(
+                                "/v3/api-docs",
+                                "/v3/api-docs/**",
+                                "/v3/api-docs.yaml",
+                                "/swagger-ui.html",
+                                "/swagger-ui/**")
+                        .permitAll()
                         .anyRequest()
                         .authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

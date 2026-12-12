@@ -12,7 +12,10 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"springdoc.api-docs.enabled=true", "lalo.api.problem-type-base=https://docs.lalo.example/errors/"
+        properties = {
+            "springdoc.api-docs.enabled=true",
+            "springdoc.packages-to-scan=com.lalo,fixture.web",
+            "lalo.api.problem-type-base=https://docs.lalo.example/errors/"
         })
 @Import({PostgresTestConfiguration.class, ProbeConfiguration.class})
 public @interface ProbeWebTest {}

@@ -1,0 +1,113 @@
+package com.lalo.shared.internal.web;
+
+import static com.lalo.shared.CommonErrorCode.*;
+import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
+
+import com.lalo.shared.CommonErrorCode;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.ArraySchema;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
+import java.util.List;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.OperationCustomizer;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+@ConditionalOnBooleanProperty("springdoc.api-docs.enabled")
+class OpenApiConfiguration {
+    private static final String BEARER = "bearerAuth";
+    private static final List<CommonErrorCode> ERRORS =
+            List.of(VALIDATION_FAILED, UNAUTHENTICATED, NOT_FOUND, PAYLOAD_TOO_LARGE, INTERNAL_ERROR);
+
+    @Bean
+    OpenApiCustomizer publicApi() {
+        return api -> {
+            api.setInfo(new Info().title("Lalo API").version("1"));
+            api.setServers(List.of(new Server().url("/")));
+            api.setSecurity(List.of(new SecurityRequirement().addList(BEARER)));
+            var preview = api.getPaths().get("/v1/invitations/{token}");
+            if (preview != null && preview.getGet() != null) {
+                preview.getGet().setSecurity(List.of());
+            }
+
+            var components = api.getComponents()
+                    .addSecuritySchemes(
+                            BEARER,
+                            new SecurityScheme()
+                                    .type(SecurityScheme.Type.HTTP)
+                                    .scheme("bearer")
+                                    .bearerFormat("JWT"))
+                    .addSchemas("Problem", problem())
+                    .addSchemas("FieldViolation", fieldViolation())
+                    .addSchemas(
+                            "ValidationProblem",
+                            new ObjectSchema()
+                                    .addAllOfItem(schemaRef("Problem"))
+                                    .addProperty("errors", new ArraySchema().items(schemaRef("FieldViolation"))));
+            for (var error : ERRORS) {
+                var schema = error == VALIDATION_FAILED ? "ValidationProblem" : "Problem";
+                var content = new Content()
+                        .addMediaType(APPLICATION_PROBLEM_JSON_VALUE, new MediaType().schema(schemaRef(schema)));
+                components.addResponses(
+                        error.code(),
+                        new ApiResponse().description(error.title()).content(content));
+            }
+        };
+    }
+
+    @Bean
+    OperationCustomizer problemResponses() {
+        return (operation, handler) -> {
+            for (var error : ERRORS) {
+                if (error == PAYLOAD_TOO_LARGE && operation.getRequestBody() == null) {
+                    continue;
+                }
+                operation
+                        .getResponses()
+                        .putIfAbsent(
+                                Integer.toString(error.httpStatus()),
+                                new ApiResponse().$ref("#/components/responses/" + error.code()));
+            }
+            return operation;
+        };
+    }
+
+    private static Schema<?> schemaRef(String name) {
+        return new Schema<>().$ref("#/components/schemas/" + name);
+    }
+
+    private static Schema<?> problem() {
+        return new ObjectSchema()
+                .required(List.of("type", "title", "status", "code", "traceId"))
+                .addProperty("type", new StringSchema().format("uri"))
+                .addProperty("title", new StringSchema())
+                .addProperty("status", new IntegerSchema())
+                .addProperty("detail", new StringSchema())
+                .addProperty("instance", new StringSchema().format("uri-reference"))
+                .addProperty(
+                        "code",
+                        new StringSchema()
+                                .pattern("^[A-Z][A-Z0-9_]*$")
+                                .description("Stable error code. Apps use it to translate the error."))
+                .addProperty("traceId", new StringSchema().pattern("^[0-9a-f]{32}$"));
+    }
+
+    private static Schema<?> fieldViolation() {
+        return new ObjectSchema()
+                .required(List.of("field", "reason", "message"))
+                .addProperty("field", new StringSchema())
+                .addProperty("reason", new StringSchema())
+                .addProperty("message", new StringSchema());
+    }
+}

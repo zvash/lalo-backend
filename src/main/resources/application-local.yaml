@@ -2,6 +2,13 @@ lalo:
   api:
     problem-type-base: https://docs.lalo.example/errors/
 
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    disable-swagger-default-url: true
+
 server:
   address: 127.0.0.1
   port: 8080
