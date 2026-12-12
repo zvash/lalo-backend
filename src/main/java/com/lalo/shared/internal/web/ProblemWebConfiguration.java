@@ -25,6 +25,14 @@ class ProblemWebConfiguration {
     }
 
     @Bean
+    FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilter(ApiProperties api) {
+        var registration = new FilterRegistrationBean<>(new RequestBodyLimitFilter(api));
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 30);
+        registration.setDispatcherTypes(DispatcherType.REQUEST);
+        return registration;
+    }
+
+    @Bean
     RequestRejectedHandler requestRejectedHandler(
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
         return (request, response, failure) -> {

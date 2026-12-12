@@ -27,6 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 class ProbeController {
+    record EchoResponse(int bytes) {}
+
+    @PostMapping("/v1/probe/echo")
+    EchoResponse echo(@RequestBody byte[] body) {
+        return new EchoResponse(body.length);
+    }
+
     record GroupRequest(
             @NotBlank @Size(max = 80) String name,
             @NotNull @Size(min = 1, max = 99) List<@NotNull UUID> memberIds) {}
