@@ -3,6 +3,9 @@ package fixture.web;
 import com.lalo.shared.ApiException;
 import com.lalo.shared.CodePointLength;
 import com.lalo.shared.CommonErrorCode;
+import com.lalo.shared.CursorCodec;
+import com.lalo.shared.CursorPage;
+import com.lalo.shared.CursorQuery;
 import com.lalo.shared.Text;
 import com.lalo.shared.Visibility;
 import jakarta.validation.Valid;
@@ -18,6 +21,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +35,37 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 class ProbeController {
+    private static final int ITEM_COUNT = 230;
+    private final CursorCodec cursors;
+
+    ProbeController(CursorCodec cursors) {
+        this.cursors = cursors;
+    }
+
+    record ItemResponse(int id) {}
+
+    private record ItemPosition(int version, String sort, int id) {
+        ItemPosition {
+            if (version != 1 || !"idAsc".equals(sort) || id < 1 || id > ITEM_COUNT) {
+                throw new IllegalArgumentException("Invalid item position");
+            }
+        }
+    }
+
+    @GetMapping("/v1/probe/items")
+    CursorPage<ItemResponse> items(@ParameterObject @Valid CursorQuery query) {
+        int after = query.cursor() == null
+                ? 0
+                : cursors.decode(query.cursor(), ItemPosition.class).id();
+        int limit = query.limitOrDefault();
+        var rows = IntStream.rangeClosed(after + 1, ITEM_COUNT)
+                .limit(limit + 1)
+                .boxed()
+                .toList();
+        return CursorPage.fromLookahead(
+                rows, limit, id -> new ItemPosition(1, "idAsc", id), ItemResponse::new, cursors);
+    }
+
     record EchoResponse(int bytes) {}
 
     @PostMapping("/v1/probe/echo")

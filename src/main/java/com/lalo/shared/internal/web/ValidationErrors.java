@@ -1,6 +1,7 @@
 package com.lalo.shared.internal.web;
 
 import com.lalo.shared.ApiException;
+import com.lalo.shared.CursorQuery;
 import com.lalo.shared.FieldViolation;
 import jakarta.validation.ConstraintViolation;
 import java.util.ArrayList;
@@ -58,6 +59,9 @@ final class ValidationErrors {
     }
 
     private static FieldViolation violation(String field, ConstraintViolation<?> error) {
+        if (error.getLeafBean() instanceof CursorQuery && field.equals("cursor")) {
+            return invalidFormat(field);
+        }
         var constraint =
                 error.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
         var reason =

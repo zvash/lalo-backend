@@ -2,6 +2,7 @@ package com.lalo.shared;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -16,5 +17,14 @@ public record CursorPage<T>(
         @JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String nextCursor) {
     public CursorPage {
         items = List.copyOf(items);
+    }
+
+    /** Fetch up to limit + 1 ordered rows. Only the last returned row can supply the next position. */
+    public static <R, T, P> CursorPage<T> fromLookahead(
+            List<R> rows, int limit, Function<R, P> positionOf, Function<R, T> toDto, CursorCodec codec) {
+        boolean more = rows.size() > limit;
+        var page = more ? rows.subList(0, limit) : rows;
+        return new CursorPage<>(
+                page.stream().map(toDto).toList(), more ? codec.encode(positionOf.apply(page.getLast())) : null);
     }
 }
