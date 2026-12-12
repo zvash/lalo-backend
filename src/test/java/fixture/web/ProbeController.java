@@ -1,12 +1,15 @@
 package fixture.web;
 
 import com.lalo.shared.ApiException;
+import com.lalo.shared.CodePointLength;
 import com.lalo.shared.CommonErrorCode;
+import com.lalo.shared.Text;
 import com.lalo.shared.Visibility;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.security.Principal;
@@ -35,8 +38,14 @@ class ProbeController {
     }
 
     record GroupRequest(
-            @NotBlank @Size(max = 80) String name,
-            @NotNull @Size(min = 1, max = 99) List<@NotNull UUID> memberIds) {}
+            @NotBlank @CodePointLength(max = 80) @Pattern(regexp = Text.SINGLE_LINE_PATTERN)
+            String name,
+
+            @NotNull @Size(min = 1, max = 99) List<@NotNull UUID> memberIds) {
+        GroupRequest {
+            name = Text.singleLine(name);
+        }
+    }
 
     record GroupResponse(UUID id, String name, Instant createdAt) {}
 
