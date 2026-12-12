@@ -1,14 +1,17 @@
 package com.lalo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
@@ -20,6 +23,22 @@ class DatabaseSetupIT {
     // The security configuration needs a JwtDecoder; tests have no Keycloak.
     @MockitoBean
     JwtDecoder jwtDecoder;
+
+    @Test
+    @Transactional
+    void sqlErrorsDoNotContainRowValues() {
+        jdbc.sql("create temporary table private_rows (email text unique) on commit drop")
+                .update();
+        var email = "private.row@example.test";
+        var insert = jdbc.sql("insert into private_rows (email) values (?)").param(email);
+        insert.update();
+        assertThatThrownBy(insert::update)
+                .isInstanceOf(DuplicateKeyException.class)
+                .hasMessageNotContaining(email)
+                .rootCause()
+                .hasMessageContaining("private_rows_email_key")
+                .hasMessageNotContaining(email);
+    }
 
     @Test
     void backendConnectsAsLaloAppWithoutBypassRls() {

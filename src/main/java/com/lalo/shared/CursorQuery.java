@@ -19,4 +19,9 @@ public record CursorQuery(
     public int limitOrDefault() {
         return limit == null ? DEFAULT_LIMIT : limit;
     }
+
+    @Override
+    public String toString() {
+        return "CursorQuery[limit=" + limit + "]";
+    }
 }

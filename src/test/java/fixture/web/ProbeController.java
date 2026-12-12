@@ -106,9 +106,30 @@ class ProbeController {
         GroupRequest {
             name = Text.singleLine(name);
         }
+
+        @Override
+        public String toString() {
+            return "GroupRequest[redacted]";
+        }
     }
 
-    record GroupResponse(UUID id, String name, Instant createdAt) {}
+    record GroupResponse(UUID id, String name, Instant createdAt) {
+        @Override
+        public String toString() {
+            return "GroupResponse[id=" + id + "]";
+        }
+    }
+
+    record MessageRequest(String text) {
+        @Override
+        public String toString() {
+            return "MessageRequest[redacted]";
+        }
+    }
+
+    @NotIdempotent(reason = "This probe only checks JSON parsing.")
+    @PostMapping("/v1/probe/messages")
+    void message(@RequestBody MessageRequest request) {}
 
     @Idempotent(replayAccess = ProbeGroups.class)
     @PostMapping("/v1/probe/groups")
@@ -160,8 +181,10 @@ class ProbeController {
     void parameters(@RequestParam("limit") @Min(1) int count, @RequestHeader("X-Page") @Min(1) int page) {}
 
     @GetMapping("/v1/probe/fail")
-    void fail() {
-        throw new IllegalStateException("private exception message");
+    void fail(@RequestHeader(value = "X-Probe-Failure", required = false) String privateData) {
+        throw new IllegalStateException(
+                "private exception message " + privateData,
+                new IllegalArgumentException("private cause " + privateData));
     }
 
     @GetMapping("/v1/probe/forbidden")
@@ -174,7 +197,7 @@ class ProbeController {
         throw ApiException.rateLimited(Duration.ofMillis(1200));
     }
 
-    @GetMapping("/v1/invitations/{token}")
+    @GetMapping({"/v1/invitations/{token}", "/v1/probe/invitations/{token}"})
     void previewInvitation() {
         throw new ApiException(CommonErrorCode.NOT_FOUND);
     }

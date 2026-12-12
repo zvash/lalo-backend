@@ -19,6 +19,11 @@ public record CursorPage<T>(
         items = List.copyOf(items);
     }
 
+    @Override
+    public String toString() {
+        return "CursorPage[size=" + items.size() + "]";
+    }
+
     /** Fetch up to limit + 1 ordered rows. Only the last returned row can supply the next position. */
     public static <R, T, P> CursorPage<T> fromLookahead(
             List<R> rows, int limit, Function<R, P> positionOf, Function<R, T> toDto, CursorCodec codec) {

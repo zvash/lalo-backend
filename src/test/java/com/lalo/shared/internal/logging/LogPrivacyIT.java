@@ -1,0 +1,259 @@
+package com.lalo.shared.internal.logging;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+
+import fixture.web.ProbeConfiguration;
+import fixture.web.ProbeConversations;
+import fixture.web.ProbeWebTest;
+import java.time.Duration;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.AfterAllCallback;
+import org.junit.jupiter.api.extension.BeforeAllCallback;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.slf4j.event.Level;
+import org.springframework.boot.logging.LoggingSystem;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@ExtendWith(OutputCaptureExtension.class)
+class LogPrivacyIT {
+    private static final String GROUPS = "/v1/probe/groups";
+    private static final String MESSAGES = "/v1/probe/messages";
+    private static final String LIMITED = "/v1/probe/limited";
+    private static final String CONVERSATION = "/v1/probe/orgs/{orgId}/conversations/{id}";
+    private static final JsonMapper JSON = new JsonMapper();
+
+    // Boot initializes Logback and its console format once per JVM, even for different Spring test contexts.
+    static class FreshLogging implements BeforeAllCallback, AfterAllCallback {
+        private static final String FORMAT = "CONSOLE_LOG_STRUCTURED_FORMAT";
+        private String previous;
+
+        @Override
+        public void beforeAll(ExtensionContext context) {
+            previous = System.clearProperty(FORMAT);
+            LoggingSystem.get(getClass().getClassLoader()).cleanUp();
+        }
+
+        @Override
+        public void afterAll(ExtensionContext context) {
+            if (previous == null) {
+                System.clearProperty(FORMAT);
+            } else {
+                System.setProperty(FORMAT, previous);
+            }
+        }
+    }
+
+    @Nested
+    @ExtendWith(FreshLogging.class)
+    @DirtiesContext
+    @ProbeWebTest
+    @TestPropertySource(properties = "logging.level.root=INFO")
+    class Production {
+        @Test
+        @DisplayName("NFR-11: Logstash JSON at INFO keeps request data private")
+        void json(@LocalServerPort int port, CapturedOutput output) {
+            checkPrivacy(port, output, true);
+        }
+    }
+
+    @Nested
+    @ExtendWith(FreshLogging.class)
+    @DirtiesContext
+    @ProbeWebTest
+    @ActiveProfiles("local")
+    @TestPropertySource(properties = {"spring.docker.compose.enabled=false", "management.server.port=0"})
+    class Local {
+        @Test
+        @DisplayName("NFR-11: local plain text at DEBUG keeps request data private")
+        void plainText(@LocalServerPort int port, CapturedOutput output) {
+            checkPrivacy(port, output, false);
+        }
+    }
+
+    private void checkPrivacy(int port, CapturedOutput output, boolean json) {
+        int start = output.getAll().length();
+        var user = "test-" + UUID.randomUUID();
+        var group = "CANARY-GROUP-" + UUID.randomUUID();
+        var text = "CANARY-TEXT-" + UUID.randomUUID();
+        var email = "canary." + UUID.randomUUID() + "@example.test";
+        var jwt = "eyJabc." + UUID.randomUUID() + ".signature";
+        var token = "-test-" + UUID.randomUUID() + "-";
+        var query = "private-" + UUID.randomUUID();
+        var key = UUID.randomUUID().toString();
+        var client = ProbeConfiguration.client(port)
+                .mutate()
+                .defaultHeaders(headers -> headers.setBearerAuth(user))
+                .build();
+
+        var requests = new RequestChecks(output, json);
+        var body = "{\"name\":\"" + group + "\",\"memberIds\":[]}";
+        var malformed = "{\"text\":\"" + text + "\"";
+        requests.check("POST", groupRequest(client, key, body), 400, GROUPS);
+        requests.check(
+                "POST",
+                client.post().uri(MESSAGES).contentType(APPLICATION_JSON).body(malformed),
+                400,
+                MESSAGES);
+        requests.check(
+                "POST",
+                client.post().uri(MESSAGES).contentType(APPLICATION_JSON).body(malformed + "a".repeat(70000)),
+                413,
+                "UNMAPPED");
+        requests.check(
+                "GET",
+                client.get().uri("/v1/probe/fail").header("X-Probe-Failure", String.join(" ", text, group, email, jwt)),
+                500,
+                "/v1/probe/fail");
+        requests.check(
+                "GET",
+                client.get().uri("/v1/" + query).headers(headers -> headers.setBearerAuth(jwt)),
+                401,
+                "UNMAPPED");
+        requests.check("GET", client.get().uri("/v1/probe/forbidden"), 403, "/v1/probe/forbidden");
+        requests.check(
+                "GET",
+                client.get().uri("/v1/probe/invitations/" + token + "?q=" + query),
+                404,
+                "/v1/probe/invitations/{token}");
+        requests.check("GET", client.get().uri("/v1/probe/dispatch"), 404, "UNMAPPED");
+        requests.check(
+                "GET", client.get().uri(CONVERSATION, ProbeConversations.ORG, UUID.randomUUID()), 404, CONVERSATION);
+        requests.check("GET", client.get().uri(CONVERSATION, query, UUID.randomUUID()), 400, CONVERSATION);
+
+        var valid = body.replace("[]", "[\"" + UUID.randomUUID() + "\"]");
+        var createKey = UUID.randomUUID().toString();
+        for (int i = 0; i < 2; i++) {
+            var response = requests.check("POST", groupRequest(client, createKey, valid), 201, GROUPS);
+            assertThat(response.getHeaders().containsHeader("Idempotent-Replayed"))
+                    .isEqualTo(i == 1);
+            assertThat(response.getBody().get("name").asString()).isEqualTo(group);
+        }
+        requests.check("POST", groupRequest(client, createKey, body), 422, GROUPS);
+        for (int i = 0; i < 4; i++) {
+            requests.check("GET", client.get().uri(LIMITED + "?q=" + query), i < 3 ? 200 : 429, LIMITED);
+        }
+
+        // Exercise the configured formatters separately from the request logger.
+        var log = LoggerFactory.getLogger(LogPrivacyIT.class);
+        assertThat(log.isDebugEnabled()).isEqualTo(!json);
+        try (var ignored = MDC.putCloseable("route", "/test/" + token);
+                var privateField = MDC.putCloseable("body", group)) {
+            log.atLevel(json ? Level.INFO : Level.DEBUG)
+                    .addKeyValue("header", text)
+                    .log("Mask {} {}", email, jwt);
+        }
+        var logs = output.getAll().substring(start);
+        assertThat(logs)
+                .doesNotContain(
+                        group,
+                        text,
+                        email,
+                        jwt,
+                        token,
+                        query,
+                        key,
+                        createKey,
+                        user,
+                        "private exception message",
+                        "private cause",
+                        "private decoder message",
+                        "private denial reason",
+                        "private dispatch message",
+                        "probe=one-time",
+                        "MethodArgumentNotValidException",
+                        "HttpMessageNotReadableException")
+                .contains(
+                        "Mask [email] [jwt]",
+                        "/test/[secret]",
+                        "java.lang.IllegalStateException",
+                        "fixture.web.ProbeController.fail");
+        assertThat(logs.lines().filter(line -> line.contains("Request completed")))
+                .hasSize(17);
+        assertThat(logs.lines().filter(line -> line.contains("Request failed"))).hasSize(1);
+        assertThat(logs.lines().filter(line -> line.contains(ProbeConversations.ORG.toString())))
+                .hasSize(1);
+        if (json) {
+            logs.lines()
+                    .filter(line -> !line.isBlank())
+                    .forEach(line -> assertThat(JSON.readTree(line).isObject()).isTrue());
+        } else {
+            assertThat(logs).contains(" DEBUG ").doesNotContain("\"@timestamp\"");
+        }
+    }
+
+    private static RestClient.RequestBodySpec groupRequest(RestClient client, String key, String body) {
+        return client.post()
+                .uri(GROUPS)
+                .header("Idempotency-Key", key)
+                .contentType(APPLICATION_JSON)
+                .body(body);
+    }
+
+    private record RequestChecks(CapturedOutput output, boolean json) {
+        ResponseEntity<JsonNode> check(
+                String method, RestClient.RequestHeadersSpec<?> request, int status, String route) {
+            var trace = UUID.randomUUID().toString().replace("-", "");
+            var response = request.header("traceparent", "00-" + trace + "-00f067aa0ba902b7-01")
+                    .retrieve()
+                    .toEntity(JsonNode.class);
+            assertThat(response.getStatusCode().value()).isEqualTo(status);
+            if (status >= 400) {
+                assertThat(response.getBody().get("traceId").asString()).isEqualTo(trace);
+            }
+            // The client may receive a committed response before the filter unwinds.
+            await().pollDelay(Duration.ZERO).until(() -> output.getAll()
+                    .lines()
+                    .anyMatch(line -> line.contains(trace) && line.contains("Request completed")));
+            var lines =
+                    output.getAll().lines().filter(line -> line.contains(trace)).toList();
+            assertThat(lines).hasSize(status == 500 ? 2 : 1);
+            if (status == 500) {
+                assertThat(lines.stream().filter(line -> line.contains("ERROR")))
+                        .singleElement()
+                        .asString()
+                        .contains("Request failed");
+            }
+            var summaries = lines.stream()
+                    .filter(line -> line.contains("Request completed"))
+                    .toList();
+            assertThat(summaries).hasSize(1);
+            var line = summaries.getFirst();
+            if (json) {
+                var entry = JSON.readTree(line);
+                assertThat(entry.has("@timestamp")).isTrue();
+                assertThat(entry.get("logger_name").asString()).isEqualTo(RequestLogFilter.class.getName());
+                assertThat(entry.get("level").asString()).isEqualTo("INFO");
+                assertThat(entry.get("method").asString()).isEqualTo(method);
+                assertThat(entry.get("route").asString()).isEqualTo(route);
+                assertThat(entry.get("status").asInt()).isEqualTo(status);
+                assertThat(entry.get("durationMs").asLong()).isNotNegative();
+                assertThat(entry.get("traceId").asString()).isEqualTo(trace);
+                assertThat(entry.get("spanId").asString()).matches("[0-9a-f]{16}");
+            } else {
+                assertThat(line)
+                        .contains(
+                                " INFO ", "method=" + method, "route=" + route, "status=" + status, "traceId=" + trace)
+                        .containsPattern("spanId=[0-9a-f]{16}")
+                        .containsPattern("durationMs=[0-9]+");
+            }
+            return response;
+        }
+    }
+}
