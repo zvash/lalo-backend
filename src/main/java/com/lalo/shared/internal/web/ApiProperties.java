@@ -9,6 +9,10 @@ import org.springframework.util.unit.DataSize;
 record ApiProperties(
         URI problemTypeBase, @DefaultValue("64KB") DataSize maxRequestBody) {
     ApiProperties {
+        // Unknown-length bodies need one extra byte to detect overflow.
+        if (maxRequestBody.toBytes() < 1 || maxRequestBody.toBytes() >= Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("lalo.api.max-request-body must be between 1 and 2147483646 bytes");
+        }
         if (!"https".equalsIgnoreCase(problemTypeBase.getScheme())
                 || problemTypeBase.getHost() == null
                 || problemTypeBase.getUserInfo() != null
