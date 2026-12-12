@@ -13,6 +13,16 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void repositoryMethodsRequireOrgId() {
+        LaloArchitectureRules.repositoryMethodsRequireOrgId(ROOT).check(CLASSES);
+    }
+
+    @Test
+    void tenantScopeExceptionsNeedAReasonAndAreForbiddenInChat() {
+        LaloArchitectureRules.tenantScopeExceptions(ROOT).check(CLASSES);
+    }
+
+    @Test
     void moduleJdbcStaysInStorePackages() {
         LaloArchitectureRules.jdbcOnlyInStorePackages(ROOT).check(CLASSES);
     }

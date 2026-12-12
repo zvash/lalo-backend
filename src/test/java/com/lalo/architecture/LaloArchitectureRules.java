@@ -1,8 +1,23 @@
 package com.lalo.architecture;
 
+import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleNameEndingWith;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.lalo.shared.NotTenantScoped;
+import com.lalo.shared.OrgId;
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.properties.HasAnnotations;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Arrays;
 
 final class LaloArchitectureRules {
@@ -10,6 +25,71 @@ final class LaloArchitectureRules {
     private static final String[] JDBC_PACKAGES = {"org.springframework.jdbc..", "javax.sql..", "java.sql.."};
 
     private LaloArchitectureRules() {}
+
+    static ArchRule repositoryMethodsRequireOrgId(String root) {
+        var jdbcPackage = resideInAnyPackage(JDBC_PACKAGES);
+        DescribedPredicate<JavaClass> usesJdbc =
+                describe("use JDBC", type -> type.getDirectDependenciesFromSelf().stream()
+                        .anyMatch(dependency -> jdbcPackage.test(dependency.getTargetClass())));
+        var repositories = resideInAPackage(root + ".(*).internal.store..")
+                .and(simpleNameEndingWith("Repository").or(usesJdbc));
+        return methods()
+                .that()
+                .areDeclaredInClassesThat(repositories)
+                .and()
+                .areNotPrivate()
+                .and()
+                .areNotStatic()
+                .and()
+                .areNotAnnotatedWith(NotTenantScoped.class)
+                .and()
+                .areDeclaredInClassesThat()
+                .areNotAnnotatedWith(NotTenantScoped.class)
+                .should(new ArchCondition<>("take an OrgId directly or as a record component") {
+                    @Override
+                    public void check(JavaMethod method, ConditionEvents events) {
+                        if (method.getRawParameterTypes().stream().noneMatch(LaloArchitectureRules::carriesOrgId)) {
+                            events.add(SimpleConditionEvent.violated(
+                                    method, method.getFullName() + " has no OrgId parameter"));
+                        }
+                    }
+                })
+                .allowEmptyShould(true);
+    }
+
+    private static boolean carriesOrgId(JavaClass type) {
+        return type.isEquivalentTo(OrgId.class)
+                || (type.isRecord()
+                        && Arrays.stream(type.reflect().getRecordComponents())
+                                .anyMatch(component -> component.getType() == OrgId.class));
+    }
+
+    static ArchRule tenantScopeExceptions(String root) {
+        var chatPackage = resideInAPackage(root + ".chat..");
+        return classes()
+                .that()
+                .resideInAPackage(root + "..")
+                .should(new ArchCondition<>("use @NotTenantScoped only outside Chat and with a reason") {
+                    @Override
+                    public void check(JavaClass type, ConditionEvents events) {
+                        boolean inChat = chatPackage.test(type);
+                        checkTenantScopeException(type, inChat, events);
+                        type.getMethods().forEach(method -> checkTenantScopeException(method, inChat, events));
+                    }
+                });
+    }
+
+    private static void checkTenantScopeException(HasAnnotations<?> element, boolean inChat, ConditionEvents events) {
+        element.tryGetAnnotationOfType(NotTenantScoped.class).ifPresent(annotation -> {
+            if (inChat) {
+                events.add(SimpleConditionEvent.violated(
+                        element, element.getDescription() + " cannot use @NotTenantScoped in Chat"));
+            } else if (annotation.reason().isBlank()) {
+                events.add(SimpleConditionEvent.violated(
+                        element, element.getDescription() + " needs a non-blank @NotTenantScoped reason"));
+            }
+        });
+    }
 
     static ArchRule jdbcOnlyInStorePackages(String root) {
         return noClasses()

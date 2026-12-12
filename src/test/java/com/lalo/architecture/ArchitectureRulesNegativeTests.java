@@ -18,8 +18,38 @@ class ArchitectureRulesNegativeTests {
         var classes = new ClassFileImporter().importPackages(GOOD);
         LaloArchitectureRules.jdbcOnlyInStorePackages(GOOD).check(classes);
         LaloArchitectureRules.noJdbcIn(GOOD, "realtime", "shared").check(classes);
+        LaloArchitectureRules.repositoryMethodsRequireOrgId(GOOD).check(classes);
+        LaloArchitectureRules.tenantScopeExceptions(GOOD).check(classes);
         LaloArchitectureRules.rootCannotUseModuleInternals(GOOD).check(classes);
         LaloArchitectureRules.modulesCannotUseRoot(GOOD).check(classes);
+    }
+
+    @Test
+    void rejectsUnscopedRepositoryAndJdbcStoreMethods() {
+        var violations = LaloArchitectureRules.repositoryMethodsRequireOrgId(BAD)
+                .evaluate(BAD_CLASSES)
+                .getFailureReport()
+                .getDetails();
+        assertThat(violations)
+                .satisfiesExactlyInAnyOrder(
+                        v -> assertThat(v).contains("MessageRepository.findAll(java.util.UUID)"),
+                        v -> assertThat(v).contains("MessageRepository.insert("),
+                        v -> assertThat(v).contains("ConnectionStore.findAll()"));
+    }
+
+    @Test
+    void rejectsChatOptOutsAndBlankReasons() {
+        var violations = LaloArchitectureRules.tenantScopeExceptions(BAD)
+                .evaluate(BAD_CLASSES)
+                .getFailureReport()
+                .getDetails();
+        assertThat(violations)
+                .satisfiesExactlyInAnyOrder(
+                        v -> assertThat(v).contains("ConversationRepository", "cannot use @NotTenantScoped in Chat"),
+                        v -> assertThat(v)
+                                .contains("MessageRepository.readAll()", "cannot use @NotTenantScoped in Chat"),
+                        v -> assertThat(v)
+                                .contains("MembershipRepository.readAll()", "non-blank @NotTenantScoped reason"));
     }
 
     @Test
