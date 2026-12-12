@@ -13,6 +13,11 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void onlyIdentityAndSharedInternalsUseAccessDeniedException() {
+        LaloArchitectureRules.accessDeniedOnlyInIdentityAndSharedInternals(ROOT).check(CLASSES);
+    }
+
+    @Test
     void controllersBelongInWebAndReturnDtos() {
         ControllerArchitectureRules.controllersBelongInWeb(ROOT).check(CLASSES);
         ControllerArchitectureRules.handlersReturnWebDtos(ROOT).check(CLASSES);

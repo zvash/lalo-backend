@@ -2,12 +2,14 @@ package fixture.web;
 
 import com.lalo.shared.ApiException;
 import com.lalo.shared.CommonErrorCode;
+import com.lalo.shared.Visibility;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.net.URI;
+import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -38,9 +40,19 @@ class ProbeController {
                 .body(new GroupResponse(id, request.name(), Instant.parse("2026-12-08T09:30:00Z")));
     }
 
+    record ConversationResponse(UUID id) {}
+
     @GetMapping(value = "/v1/probe/conversations/{id}", produces = "application/json")
-    void conversation(@PathVariable UUID id) {
-        throw new ApiException(ProbeErrorCode.CONVERSATION_NOT_FOUND);
+    ConversationResponse conversation(@PathVariable UUID id, Principal caller) {
+        return conversation(ProbeConversations.ORG, id, caller);
+    }
+
+    @GetMapping("/v1/probe/orgs/{orgId}/conversations/{id}")
+    ConversationResponse conversation(@PathVariable UUID orgId, @PathVariable UUID id, Principal caller) {
+        var user = caller.getName();
+        ProbeConversations.requireMembership(orgId, user);
+        var visible = ProbeConversations.findForParticipant(orgId, id, user);
+        return new ConversationResponse(Visibility.orNotFound(visible, ProbeErrorCode.CONVERSATION_NOT_FOUND));
     }
 
     @PostMapping("/v1/probe/members")

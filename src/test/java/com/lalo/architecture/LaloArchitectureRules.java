@@ -19,12 +19,24 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Arrays;
+import org.springframework.security.access.AccessDeniedException;
 
 final class LaloArchitectureRules {
 
     private static final String[] JDBC_PACKAGES = {"org.springframework.jdbc..", "javax.sql..", "java.sql.."};
 
     private LaloArchitectureRules() {}
+
+    static ArchRule accessDeniedOnlyInIdentityAndSharedInternals(String root) {
+        return noClasses()
+                .that()
+                .resideInAPackage(root + "..")
+                .and()
+                .resideOutsideOfPackages(root + ".identity..", root + ".shared.internal..")
+                .should()
+                .dependOnClassesThat()
+                .areAssignableTo(AccessDeniedException.class);
+    }
 
     static ArchRule repositoryMethodsRequireOrgId(String root) {
         var jdbcPackage = resideInAnyPackage(JDBC_PACKAGES);
