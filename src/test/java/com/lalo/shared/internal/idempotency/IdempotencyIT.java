@@ -216,26 +216,24 @@ class IdempotencyIT {
     }
 
     @Test
-    void checksPermissionBeforeReservationAndChargesQuotaOnlyForNewWork() {
+    void checksPermissionBeforeReservationAndReplay() {
         var stored = IdempotencyKey.storeKey("https://issuer.example", "user", UUID.fromString(key));
-        assertThat(withHeader("X-Probe-Deny").getStatusCode().value()).isEqualTo(403);
-        assertThat(redis.hasKey(stored)).isFalse();
-        assertThat(withHeader("X-Probe-Limit").getStatusCode().value()).isEqualTo(429);
+        assertThat(deniedRequest().getStatusCode().value()).isEqualTo(403);
         assertThat(redis.hasKey(stored)).isFalse();
         var original = create(BODY);
         assertThat(original.getStatusCode().value()).isEqualTo(201);
-        var denied = withHeader("X-Probe-Deny");
+        var denied = deniedRequest();
         assertThat(denied.getStatusCode().value()).isEqualTo(403);
         assertThat(denied.getHeaders().containsHeader(REPLAY)).isFalse();
-        var replay = withHeader("X-Probe-Limit");
+        var replay = create(BODY);
         assertThat(replay.getHeaders().getFirst(REPLAY)).isEqualTo("true");
         assertThat(replay.getBody()).isEqualTo(original.getBody());
         assertThat(groups.calls()).isEqualTo(before + 1);
     }
 
-    private ResponseEntity<String> withHeader(String header) {
+    private ResponseEntity<String> deniedRequest() {
         return post(GROUPS, "test-user", key)
-                .header(header, "true")
+                .header("X-Probe-Deny", "true")
                 .body(BODY)
                 .retrieve()
                 .toEntity(String.class);
@@ -259,21 +257,28 @@ class IdempotencyIT {
     @Test
     @DisplayName("GRP-08: removal blocks both create and add-member replays without revealing the group")
     void rechecksAccessToReturnedAndTargetGroups() {
-        var location = create(BODY).getHeaders().getLocation().getPath();
+        var token = "test-" + UUID.randomUUID();
+        var location = post(GROUPS, token, key)
+                .body(BODY)
+                .retrieve()
+                .toEntity(String.class)
+                .getHeaders()
+                .getLocation()
+                .getPath();
         var id = UUID.fromString(location.substring(location.lastIndexOf('/') + 1));
         var target = location + "/members";
         var addKey = UUID.randomUUID().toString();
         var members = "[\"" + UUID.randomUUID() + "\"]";
-        var added = post(target, "test-user", addKey).body(members).retrieve().toEntity(String.class);
+        var added = post(target, token, addKey).body(members).retrieve().toEntity(String.class);
         assertThat(added.getStatusCode().value()).isEqualTo(200);
         var other = GROUPS + "/" + UUID.randomUUID() + "/members";
         assertProblem(
-                post(other, "test-user", addKey).body(members).retrieve().toEntity(String.class),
+                post(other, token, addKey).body(members).retrieve().toEntity(String.class),
                 422,
                 REUSED.replace(GROUPS, other));
         groups.removeCreator(id);
-        assertDenied(create(BODY), GROUPS);
-        assertDenied(post(target, "test-user", addKey).body(members).retrieve().toEntity(String.class), target);
+        assertDenied(post(GROUPS, token, key).body(BODY).retrieve().toEntity(String.class), GROUPS);
+        assertDenied(post(target, token, addKey).body(members).retrieve().toEntity(String.class), target);
         assertThat(groups.calls()).isEqualTo(before + 2);
     }
 

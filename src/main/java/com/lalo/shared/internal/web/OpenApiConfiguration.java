@@ -5,6 +5,7 @@ import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 
 import com.lalo.shared.CommonErrorCode;
 import com.lalo.shared.Idempotent;
+import com.lalo.shared.RateLimited;
 import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ArraySchema;
@@ -19,6 +20,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import java.math.BigDecimal;
 import java.util.List;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
@@ -88,20 +90,24 @@ class OpenApiConfiguration {
                         .required(true)
                         .schema(new StringSchema().format("uuid"))
                         .description("Use one UUID for each request. Send the same UUID when you retry."));
-                operation
-                        .getResponses()
-                        .putIfAbsent(
-                                "409",
-                                retryProblem(IDEMPOTENCY_KEY_IN_USE)
-                                        .addHeaderObject(
-                                                "Retry-After",
-                                                new Header()
-                                                        .description("Seconds to wait before retrying.")
-                                                        .schema(new IntegerSchema())));
+                operation.getResponses().putIfAbsent("409", withRetryAfter(IDEMPOTENCY_KEY_IN_USE));
                 operation.getResponses().putIfAbsent("422", retryProblem(IDEMPOTENCY_KEY_REUSED));
+            }
+            if (handler.hasMethodAnnotation(RateLimited.class)) {
+                operation.getResponses().putIfAbsent("429", withRetryAfter(RATE_LIMITED));
             }
             return operation;
         };
+    }
+
+    private static ApiResponse withRetryAfter(CommonErrorCode error) {
+        return retryProblem(error)
+                .addHeaderObject(
+                        "Retry-After",
+                        new Header()
+                                .description("Seconds to wait before retrying.")
+                                .required(true)
+                                .schema(new IntegerSchema().minimum(BigDecimal.ONE)));
     }
 
     private static ApiResponse retryProblem(CommonErrorCode error) {

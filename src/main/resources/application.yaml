@@ -22,6 +22,9 @@ spring:
       whitelabel:
         enabled: false
 
+server:
+  forward-headers-strategy: none
+
 springdoc:
   api-docs:
     enabled: false
@@ -41,6 +44,16 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  rate-limits:
+    enabled: true
+    fallback-retry: 5s
+    policies:
+      message-send:       { key: user, limits: [ { capacity: 10, period: 1s }, { capacity: 300, period: 1m } ] }
+      group-create:       { key: user, limits: [ { capacity: 20, period: 1h } ] }
+      group-add:          { key: user, limits: [ { capacity: 200, period: 1h } ] }
+      search:             { key: user, limits: [ { capacity: 30, period: 1m } ] }
+      realtime-ticket:    { key: user, limits: [ { capacity: 10, period: 1m } ] }
+      invitation-preview: { key: ip,   limits: [ { capacity: 30, period: 1m } ] }
   idempotency:
     ttl: 24h
     lock-timeout: 60s
