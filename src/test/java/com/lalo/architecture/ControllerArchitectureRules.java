@@ -19,10 +19,13 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.MethodIntrospector;
@@ -31,6 +34,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.ReflectionUtils.MethodFilter;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 final class ControllerArchitectureRules {
 
@@ -44,6 +49,82 @@ final class ControllerArchitectureRules {
             method -> AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class);
 
     private ControllerArchitectureRules() {}
+
+    // Let Spring combine class and method paths, including composed mapping annotations.
+    private static final class Mappings extends RequestMappingHandlerMapping {
+        Map<Method, RequestMappingInfo> forController(Class<?> controller) {
+            return MethodIntrospector.selectMethods(controller, (MethodIntrospector.MetadataLookup<RequestMappingInfo>)
+                    method -> getMappingForMethod(method, controller));
+        }
+    }
+
+    static ArchRule versionedRoutes() {
+        var mappings = new Mappings();
+        return classes()
+                .that(CONTROLLERS)
+                .should(new ArchCondition<>("use /v1/ or /ops/v1/ for every route") {
+                    @Override
+                    public void check(JavaClass controller, ConditionEvents events) {
+                        mappings.forController(controller.reflect()).forEach((method, mapping) -> {
+                            for (var path : mapping.getPatternValues()) {
+                                if (!path.startsWith("/v1/") && !path.startsWith("/ops/v1/")) {
+                                    events.add(SimpleConditionEvent.violated(method, method + " maps to " + path));
+                                }
+                            }
+                        });
+                    }
+                })
+                .allowEmptyShould(true);
+    }
+
+    static ArchRule uniquePublicSchemaNames() {
+        var mappings = new Mappings();
+        return classes()
+                .that(CONTROLLERS)
+                .should(new ArchCondition<>("use unique record names in public API schemas") {
+                    private final Map<String, Class<?>> names = new HashMap<>();
+
+                    @Override
+                    public void check(JavaClass controller, ConditionEvents events) {
+                        Class<?> type = controller.reflect();
+                        mappings.forController(type).forEach((method, mapping) -> {
+                            if (mapping.getPatternValues().stream().anyMatch(path -> path.startsWith("/v1/"))) {
+                                checkSchema(
+                                        GenericTypeResolver.resolveType(method.getGenericReturnType(), type), events);
+                                for (var parameter : method.getGenericParameterTypes()) {
+                                    checkSchema(GenericTypeResolver.resolveType(parameter, type), events);
+                                }
+                            }
+                        });
+                    }
+
+                    private void checkSchema(Type type, ConditionEvents events) {
+                        if (type instanceof ParameterizedType generic) {
+                            checkSchema(generic.getRawType(), events);
+                            for (var argument : generic.getActualTypeArguments()) {
+                                checkSchema(argument, events);
+                            }
+                        } else if (type instanceof Class<?> raw) {
+                            var dto = raw.isArray() ? raw.componentType() : raw;
+                            if (!dto.isRecord()) {
+                                return;
+                            }
+                            var previous = names.putIfAbsent(dto.getSimpleName(), dto);
+                            if (previous == null) {
+                                for (var field : dto.getRecordComponents()) {
+                                    checkSchema(field.getGenericType(), events);
+                                }
+                            } else if (previous != dto) {
+                                events.add(SimpleConditionEvent.violated(
+                                        dto,
+                                        previous.getName() + " and " + dto.getName() + " share schema name "
+                                                + dto.getSimpleName()));
+                            }
+                        }
+                    }
+                })
+                .allowEmptyShould(true);
+    }
 
     private static String webPackages(String root) {
         return root + ".(*).internal.web..";

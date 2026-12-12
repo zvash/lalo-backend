@@ -29,6 +29,8 @@
     <properties>
         <java.version>25</java.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
+        <springdoc.version>3.2.1</springdoc.version>
+        <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <objenesis.version>3.6</objenesis.version>
         <json.version>20260814</json.version>
         <netty.version>4.2.22.Final</netty.version>
@@ -70,6 +72,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>${springdoc.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -135,6 +142,12 @@
             </exclusions>
         </dependency>
 
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>${json-schema-validator.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.json</groupId>
             <artifactId>json</artifactId>

@@ -1,0 +1,102 @@
+package com.lalo.shared.internal.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import fixture.web.ProbeConfiguration;
+import fixture.web.ProbeWebTest;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+@ProbeWebTest
+class OpenApiDocumentIT {
+    private JsonNode document;
+    private String json;
+
+    @BeforeEach
+    void loadDocument(@LocalServerPort int port) {
+        var client = ProbeConfiguration.client(port);
+        var response = client.get().uri("/v3/api-docs").retrieve().toEntity(String.class);
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+        assertThat(response.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_JSON);
+        json = response.getBody();
+        document = new JsonMapper().readTree(json);
+    }
+
+    @Test
+    void generatesAStablePublicOpenApi31Document(@LocalServerPort int port) {
+        assertThat(OpenApiSchema.DOCUMENT.validate(document)).isEmpty();
+        assertThat(document.get("openapi").asString()).isEqualTo("3.1.0");
+        assertThat(document.at("/info/title").asString()).isEqualTo("Lalo API");
+        assertThat(document.at("/info/version").asString()).isEqualTo("1");
+        assertThat(document.at("/servers/0/url").asString()).isEqualTo("/");
+        assertThat(document.get("paths").propertyNames()).allMatch(path -> path.startsWith("/v1/"));
+        var repeated = ProbeConfiguration.client(port)
+                .get()
+                .uri("/v3/api-docs")
+                .retrieve()
+                .body(String.class);
+        assertThat(repeated).isEqualTo(json);
+    }
+
+    @Test
+    void requiresBearerAuthenticationExceptForInvitationPreview() {
+        var bearer = document.at("/components/securitySchemes/bearerAuth");
+        assertThat(bearer.get("type").asString()).isEqualTo("http");
+        assertThat(bearer.get("scheme").asString()).isEqualTo("bearer");
+        assertThat(bearer.get("bearerFormat").asString()).isEqualTo("JWT");
+        assertThat(document.at("/security/0/bearerAuth").isArray()).isTrue();
+        var paths = document.get("paths");
+        var preview = paths.get("/v1/invitations/{token}").get("get");
+        assertThat(preview.get("security").isArray()).isTrue();
+        assertThat(preview.get("security").isEmpty()).isTrue();
+        assertThat(paths.get("/v1/invitations/{token}/accept").get("post").has("security"))
+                .isFalse();
+    }
+
+    @Test
+    void usesSharedProblemResponsesAndAdds413OnlyForBodies() {
+        var paths = document.get("paths");
+        var responses = paths.get("/v1/probe/groups").at("/post/responses");
+        assertProblemSchema(document, responses.get("400"), "ValidationProblem");
+        for (var status : List.of("401", "404", "413", "500")) {
+            assertProblemSchema(document, responses.get(status), "Problem");
+        }
+        assertThat(paths.get("/v1/probe/conversations/{id}")
+                        .at("/get/responses")
+                        .has("413"))
+                .isFalse();
+    }
+
+    @Test
+    void describesProblemDetailsAndOptionalFieldErrors() {
+        var schemas = document.at("/components/schemas");
+        var problem = schemas.get("Problem");
+        assertThat(problem.get("type").asString()).isEqualTo("object");
+        assertThat(problem.get("required").values())
+                .extracting(node -> node.asString())
+                .containsExactlyInAnyOrder("type", "title", "status", "code", "traceId");
+        assertThat(problem.at("/properties/code/type").asString()).isEqualTo("string");
+        assertThat(problem.at("/properties/code/pattern").asString()).isEqualTo("^[A-Z][A-Z0-9_]*$");
+        assertThat(problem.at("/properties/code").has("enum")).isFalse();
+        assertThat(problem.at("/properties/traceId/pattern").asString()).isEqualTo("^[0-9a-f]{32}$");
+        assertThat(schemas.at("/ValidationProblem/allOf/0/$ref").asString()).isEqualTo("#/components/schemas/Problem");
+        assertThat(schemas.at("/ValidationProblem/properties/errors/items/$ref").asString())
+                .isEqualTo("#/components/schemas/FieldViolation");
+        assertThat(schemas.at("/FieldViolation/properties").propertyNames())
+                .containsExactlyInAnyOrder("field", "reason", "message");
+    }
+
+    private static void assertProblemSchema(JsonNode document, JsonNode response, String schema) {
+        var ref = response.get("$ref").asString();
+        assertThat(ref).startsWith("#/components/responses/");
+        assertThat(document.at(ref.substring(1))
+                        .at("/content/application~1problem+json/schema/$ref")
+                        .asString())
+                .isEqualTo("#/components/schemas/" + schema);
+    }
+}

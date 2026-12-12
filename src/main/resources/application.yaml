@@ -11,9 +11,30 @@ spring:
     problemdetails:
       enabled: false
   web:
+    resources:
+      # Only springdoc's local handler may serve Swagger UI, including its bundled WebJar.
+      add-mappings: false
     error:
       whitelabel:
         enabled: false
+
+springdoc:
+  api-docs:
+    enabled: false
+    version: openapi_3_1
+  swagger-ui:
+    enabled: false
+  packages-to-scan: com.lalo
+  paths-to-match: /v1/**
+  writer-with-order-by-keys: true
+  writer-with-default-pretty-printer: true
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+
+logging:
+  level:
+    # With static mappings off, this MVC logger would print raw paths for unmatched requests.
+    org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
   api:
