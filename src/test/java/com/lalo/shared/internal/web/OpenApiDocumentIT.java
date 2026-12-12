@@ -59,6 +59,27 @@ class OpenApiDocumentIT {
     }
 
     @Test
+    void documentsCursorAndLimitAsOptionalQueryParameters() {
+        var parameters = document.get("paths")
+                .get("/v1/probe/items")
+                .at("/get/parameters")
+                .values();
+        assertThat(parameters).extracting(p -> p.get("name").asString()).containsExactlyInAnyOrder("cursor", "limit");
+        for (var parameter : parameters) {
+            assertThat(parameter.get("in").asString()).isEqualTo("query");
+            assertThat(parameter.path("required").asBoolean(false)).isFalse();
+            var schema = parameter.get("schema");
+            if (parameter.get("name").asString().equals("limit")) {
+                assertThat(schema.path("minimum").asInt()).isEqualTo(1);
+                assertThat(schema.path("maximum").asInt()).isEqualTo(100);
+                assertThat(schema.path("default").asInt()).isEqualTo(50);
+            } else {
+                assertThat(schema.path("maxLength").asInt()).isEqualTo(512);
+            }
+        }
+    }
+
+    @Test
     void usesSharedProblemResponsesAndAdds413OnlyForBodies() {
         var paths = document.get("paths");
         var responses = paths.get("/v1/probe/groups").at("/post/responses");
