@@ -2,9 +2,12 @@ package com.lalo;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.EnvironmentAware;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
@@ -15,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Profile("local")
 class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
 
-    private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
+    private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]", "::1");
 
     private static final List<String> KEYS = List.of(
             "spring.datasource.url",
@@ -23,7 +26,8 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
             "spring.security.oauth2.resourceserver.jwt.issuer-uri",
             "lalo.identity.admin-client.server-url",
             "lalo.ops.issuer-uri",
-            "lalo.search.uris");
+            "lalo.search.uris",
+            "spring.data.redis.url");
 
     private Environment environment;
 
@@ -40,11 +44,40 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
                 continue;
             }
             for (String uri : value.split(",")) {
-                String host = URI.create(uri.trim().replaceFirst("^jdbc:", "")).getHost();
-                if (!LOCAL_HOSTS.contains(host)) {
-                    throw new IllegalStateException("Profile 'local' allows only localhost, but " + key + " = " + uri);
-                }
+                requireLocal(key, uriHost(key, uri.trim().replaceFirst("^jdbc:", "")));
             }
         }
+        var hostKey = "spring.data.redis.host";
+        requireLocal(hostKey, environment.getProperty(hostKey, "localhost"));
+
+        var binder = Binder.get(environment);
+        for (String key : List.of("spring.data.redis.sentinel.nodes", "spring.data.redis.cluster.nodes")) {
+            for (String node : binder.bind(key, Bindable.listOf(String.class)).orElse(List.of())) {
+                // Node settings are host:port pairs. Do not treat credentials or paths as part of a URI.
+                int separator = node.lastIndexOf(':');
+                if (separator <= 0 || !node.substring(separator + 1).matches("[0-9]+")) {
+                    throw invalid(key);
+                }
+                requireLocal(key, node.substring(0, separator));
+            }
+        }
+    }
+
+    private static String uriHost(String key, String value) {
+        try {
+            return URI.create(value).getHost();
+        } catch (IllegalArgumentException malformed) {
+            throw invalid(key);
+        }
+    }
+
+    private static void requireLocal(String key, String host) {
+        if (host == null || !LOCAL_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+            throw invalid(key);
+        }
+    }
+
+    private static IllegalStateException invalid(String key) {
+        return new IllegalStateException("Profile 'local' allows only loopback addresses for " + key);
     }
 }

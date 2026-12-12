@@ -7,7 +7,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 @Component
-final class TraceIds {
+public final class TraceIds {
     private static final String REQUEST_TRACE_ID = TraceIds.class.getName() + ".traceId";
 
     private final ObjectProvider<Tracer> tracer;
@@ -17,7 +17,7 @@ final class TraceIds {
     }
 
     // Tomcat can dispatch an error after the observation filter has closed the original span.
-    String forRequest(HttpServletRequest request) {
+    public String forRequest(HttpServletRequest request) {
         if (request.getAttribute(REQUEST_TRACE_ID) instanceof String id) {
             return id;
         }

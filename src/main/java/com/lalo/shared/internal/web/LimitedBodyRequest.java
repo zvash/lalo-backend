@@ -11,8 +11,9 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 
-/** Check an unknown-length body once and expose the accepted bytes to blocking MVC readers. */
-final class LimitedBodyRequest extends HttpServletRequestWrapper {
+/** Buffer a bounded body once for the request limit, fingerprint and blocking MVC readers. */
+public final class LimitedBodyRequest extends HttpServletRequestWrapper {
+    private final byte[] bytes;
     private final BodyStream stream;
     private boolean streamRequested;
     private @Nullable BufferedReader reader;
@@ -20,11 +21,22 @@ final class LimitedBodyRequest extends HttpServletRequestWrapper {
     LimitedBodyRequest(HttpServletRequest request, int maxBytes) throws IOException {
         super(request);
         var input = request.getInputStream();
-        var bytes = input.isFinished() ? new byte[0] : input.readNBytes(maxBytes + 1);
+        bytes = input.isFinished() ? new byte[0] : input.readNBytes(maxBytes + 1);
         if (bytes.length > maxBytes) {
             throw new PayloadTooLargeException();
         }
         stream = new BodyStream(bytes);
+    }
+
+    /** The limit filter has already checked the declared length or buffered the chunked body. */
+    public static HttpServletRequest buffer(HttpServletRequest request) throws IOException {
+        return request.getContentLengthLong() < 0
+                ? request
+                : new LimitedBodyRequest(request, Math.toIntExact(request.getContentLengthLong()));
+    }
+
+    public byte[] body() {
+        return bytes;
     }
 
     @Override

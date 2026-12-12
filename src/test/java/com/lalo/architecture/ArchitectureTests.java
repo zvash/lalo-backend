@@ -13,6 +13,11 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void everyPostHasOneRetryPolicy() {
+        ControllerArchitectureRules.postRetryPolicies().check(CLASSES);
+    }
+
+    @Test
     void onlyIdentityAndSharedInternalsUseAccessDeniedException() {
         LaloArchitectureRules.accessDeniedOnlyInIdentityAndSharedInternals(ROOT).check(CLASSES);
     }

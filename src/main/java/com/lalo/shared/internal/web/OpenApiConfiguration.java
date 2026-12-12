@@ -4,6 +4,8 @@ import static com.lalo.shared.CommonErrorCode.*;
 import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 
 import com.lalo.shared.CommonErrorCode;
+import com.lalo.shared.Idempotent;
+import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ArraySchema;
 import io.swagger.v3.oas.models.media.Content;
@@ -12,6 +14,7 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -79,8 +82,33 @@ class OpenApiConfiguration {
                                 Integer.toString(error.httpStatus()),
                                 new ApiResponse().$ref("#/components/responses/" + error.code()));
             }
+            if (handler.hasMethodAnnotation(Idempotent.class)) {
+                operation.addParametersItem(new HeaderParameter()
+                        .name(Idempotent.HEADER)
+                        .required(true)
+                        .schema(new StringSchema().format("uuid"))
+                        .description("Use one UUID for each request. Send the same UUID when you retry."));
+                operation
+                        .getResponses()
+                        .putIfAbsent(
+                                "409",
+                                retryProblem(IDEMPOTENCY_KEY_IN_USE)
+                                        .addHeaderObject(
+                                                "Retry-After",
+                                                new Header()
+                                                        .description("Seconds to wait before retrying.")
+                                                        .schema(new IntegerSchema())));
+                operation.getResponses().putIfAbsent("422", retryProblem(IDEMPOTENCY_KEY_REUSED));
+            }
             return operation;
         };
+    }
+
+    private static ApiResponse retryProblem(CommonErrorCode error) {
+        return new ApiResponse()
+                .description(error.title())
+                .content(new Content()
+                        .addMediaType(APPLICATION_PROBLEM_JSON_VALUE, new MediaType().schema(schemaRef("Problem"))));
     }
 
     private static Schema<?> schemaRef(String name) {

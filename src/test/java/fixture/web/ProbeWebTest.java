@@ -1,6 +1,7 @@
 package fixture.web;
 
 import com.lalo.PostgresTestConfiguration;
+import com.lalo.ValkeyTestConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -17,5 +18,5 @@ import org.springframework.context.annotation.Import;
             "springdoc.packages-to-scan=com.lalo,fixture.web",
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/"
         })
-@Import({PostgresTestConfiguration.class, ProbeConfiguration.class})
+@Import({PostgresTestConfiguration.class, ValkeyTestConfiguration.class, ProbeConfiguration.class})
 public @interface ProbeWebTest {}

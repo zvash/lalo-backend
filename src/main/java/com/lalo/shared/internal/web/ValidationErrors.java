@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import tools.jackson.databind.exc.MismatchedInputException;
 
-final class ValidationErrors {
+public final class ValidationErrors {
     private ValidationErrors() {}
 
     static ApiException body(List<FieldError> errors) {
@@ -83,7 +83,7 @@ final class ValidationErrors {
         return new FieldViolation(field, reason, message);
     }
 
-    static ApiException missing(String field) {
+    public static ApiException missing(String field) {
         return ApiException.validation(List.of(new FieldViolation(field, "NOT_NULL", "Enter a value.")));
     }
 
@@ -109,7 +109,7 @@ final class ValidationErrors {
         return ApiException.validation(List.of());
     }
 
-    static ApiException invalid(String field) {
+    public static ApiException invalid(String field) {
         return ApiException.validation(List.of(invalidFormat(field)));
     }
 
