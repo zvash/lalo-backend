@@ -5,7 +5,7 @@ MVNW := ./mvnw
 # make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
 TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 
-.PHONY: help up run down reset ps logs token test verify it test-ps test-clean format docs
+.PHONY: help up run down reset ps logs token test verify it openapi test-ps test-clean format docs
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -37,12 +37,15 @@ token: ## Print an access token: make token USER=mehmet
 test: ## Run unit and architecture tests without Docker
 	$(MVNW) test
 
-verify: ## All tests, including integration tests (same as CI)
+verify: ## Run all tests, including OpenAPI drift and compatibility checks
 	$(MVNW) verify
 
 it: ## Run one integration test class with make it T=DatabaseSetupIT
 	@test -n "$(strip $(T))" || { echo "Usage: make it T=<TestClassIT>" >&2; exit 1; }
 	$(MVNW) verify -Dit.test="$(strip $(T))" -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
+
+openapi: ## Regenerate api/openapi.json without changing the released contract
+	$(MVNW) verify -Dit.test=OpenApiContractIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dlalo.openapi.update=true
 
 test-ps: ## List the Testcontainers containers (not the compose ones)
 	docker ps -a --filter label=org.testcontainers=true
