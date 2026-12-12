@@ -7,6 +7,18 @@ spring:
   docker:
     compose:
       enabled: false
+  mvc:
+    problemdetails:
+      enabled: false
+  web:
+    error:
+      whitelabel:
+        enabled: false
+
+lalo:
+  api:
+    # Set LALO_API_PROBLEM_TYPE_BASE to the deployment's stable HTTPS documentation URL.
+    problem-type-base: ${LALO_API_PROBLEM_TYPE_BASE:https://localhost/errors/}
 
 management:
   tracing:

@@ -1,3 +1,7 @@
+lalo:
+  api:
+    problem-type-base: https://docs.lalo.example/errors/
+
 server:
   address: 127.0.0.1
   port: 8080

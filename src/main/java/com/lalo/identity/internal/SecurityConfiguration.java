@@ -1,17 +1,38 @@
 package com.lalo.identity.internal;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+        AuthenticationEntryPoint entryPoint = (request, response, failure) -> {
+            if (!response.isCommitted()) {
+                // Decoder descriptions may contain token data. Only send the standard challenge and error code.
+                String challenge =
+                        failure instanceof OAuth2AuthenticationException ? "Bearer error=\"invalid_token\"" : "Bearer";
+                response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
+                resolver.resolveException(request, response, null, failure);
+            }
+        };
+        AccessDeniedHandler denied = (request, response, failure) -> {
+            if (!response.isCommitted()) {
+                resolver.resolveException(request, response, null, failure);
+            }
+        };
         return http.authorizeHttpRequests(requests -> requests
                         // Actuator is only on the management port (8081), which the edge never exposes.
                         .requestMatchers("/actuator/**")
@@ -19,7 +40,12 @@ class SecurityConfiguration {
                         .anyRequest()
                         .authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
+                .exceptionHandling(
+                        errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(denied))
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(denied))
                 .build();
     }
 }
