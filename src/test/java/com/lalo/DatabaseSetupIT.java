@@ -12,7 +12,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest
 @Import(PostgresTestConfiguration.class)
-class DatabaseSetupTests {
+class DatabaseSetupIT {
 
     @Autowired
     JdbcClient jdbc;
