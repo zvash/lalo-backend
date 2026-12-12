@@ -13,6 +13,18 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void controllersBelongInWebAndReturnDtos() {
+        ControllerArchitectureRules.controllersBelongInWeb(ROOT).check(CLASSES);
+        ControllerArchitectureRules.handlersReturnWebDtos(ROOT).check(CLASSES);
+        ControllerArchitectureRules.dtoFieldsUseUuidForSharedIds(ROOT).check(CLASSES);
+    }
+
+    @Test
+    void webDoesNotDependOnStore() {
+        ControllerArchitectureRules.webCannotUseStore(ROOT).check(CLASSES);
+    }
+
+    @Test
     void repositoryMethodsRequireOrgId() {
         LaloArchitectureRules.repositoryMethodsRequireOrgId(ROOT).check(CLASSES);
     }
