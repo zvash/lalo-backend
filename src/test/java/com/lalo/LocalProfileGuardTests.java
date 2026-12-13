@@ -20,6 +20,7 @@ class LocalProfileGuardTests {
 
     @ParameterizedTest
     @CsvSource({
+        "spring.security.oauth2.resourceserver.jwt.jwk-set-uri, https://remote.test/certs",
         "spring.data.redis.host, remote.test",
         "spring.data.redis.host, redis://localhost",
         "spring.data.redis.url, redis://user:secret@remote.test:6379",

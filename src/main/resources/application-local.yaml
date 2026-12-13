@@ -38,7 +38,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8180/realms/lalo
-          audiences: [lalo-api]
+          jwk-set-uri: http://localhost:8180/realms/lalo/protocol/openid-connect/certs
   mail:
     host: localhost
     port: 1025
