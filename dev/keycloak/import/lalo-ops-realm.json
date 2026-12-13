@@ -1,9 +1,53 @@
 {
   "realm": "lalo-ops",
+  "passwordPolicy": "length(12) and notEmail(undefined) and notUsername(undefined) and passwordBlacklist(lalo-denylist.txt)",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxTemporaryLockouts": 0,
+  "bruteForceStrategy": "LINEAR",
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "defaultSignatureAlgorithm": "RS256",
+  "accessTokenLifespan": 300,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "ssoSessionIdleTimeout": 900,
+  "ssoSessionMaxLifespan": 28800,
+  "clientSessionIdleTimeout": 0,
+  "clientSessionMaxLifespan": 0,
+  "offlineSessionIdleTimeout": 900,
+  "offlineSessionMaxLifespanEnabled": true,
+  "offlineSessionMaxLifespan": 28800,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "en"
+  ],
+  "defaultLocale": "en",
+  "registrationAllowed": false,
+  "rememberMe": false,
+  "defaultOptionalClientScopes": [
+    "address",
+    "phone",
+    "microprofile-jwt"
+  ],
   "enabled": true,
   "sslRequired": "none",
-  "smtpServer": { "host": "mailpit", "port": "1025", "from": "noreply@lalo.test" },
-  "roles": { "realm": [ { "name": "lalo-operator" } ] },
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "noreply@lalo.test"
+  },
+  "roles": {
+    "realm": [
+      {
+        "name": "lalo-operator"
+      }
+    ]
+  },
   "clients": [
     {
       "clientId": "lalo-dev-cli",
@@ -11,7 +55,21 @@
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": true
+      "directAccessGrantsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email",
+        "roles",
+        "web-origins",
+        "acr"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "microprofile-jwt"
+      ],
+      "implicitFlowEnabled": false
     }
   ],
   "users": [
@@ -23,8 +81,16 @@
       "emailVerified": true,
       "firstName": "Operator",
       "lastName": "Local",
-      "realmRoles": [ "lalo-operator" ],
-      "credentials": [ { "type": "password", "value": "Local-dev-pass-1", "temporary": false } ]
+      "realmRoles": [
+        "lalo-operator"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Local-dev-pass-1",
+          "temporary": false
+        }
+      ]
     }
   ]
 }

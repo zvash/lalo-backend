@@ -29,6 +29,7 @@ services:
     ports: ["8180:8080"]
     volumes:
       - ./dev/keycloak/import:/opt/keycloak/data/import:ro    # realms lalo and lalo-ops with test accounts
+      - ./dev/keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
 
   opensearch:
     build: ./dev/opensearch                                  # OpenSearch 3.6 + analysis-icu plugin
