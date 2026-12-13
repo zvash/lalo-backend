@@ -1,11 +1,13 @@
 package fixture.identity;
 
-import com.lalo.identity.Permission;
+import com.lalo.identity.*;
 import com.lalo.identity.RequiresPermission;
 import com.lalo.shared.*;
 import java.net.URI;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -13,8 +15,26 @@ import org.springframework.web.bind.annotation.*;
 public class AccessProbeController {
     private final AccessProbeThings things;
 
-    AccessProbeController(AccessProbeThings things) {
+    private final SecurityAuditLog audit;
+
+    AccessProbeController(AccessProbeThings things, SecurityAuditLog audit) {
+        this.audit = audit;
         this.things = things;
+    }
+
+    @PostMapping("/audit")
+    @NotIdempotent(reason = "Each probe records a new action.")
+    @RequiresPermission(Permission.ORG_READ)
+    @Transactional
+    public ResponseEntity<Void> audit(@PathVariable UUID orgId, CurrentUser user) {
+        audit.append(new AuditEntry(
+                AuditAction.MEMBER_LEFT,
+                new OrgId(orgId),
+                user.userId(),
+                AuditTargetType.USER,
+                user.userId().value(),
+                Map.of()));
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/permissions/ORG_READ")

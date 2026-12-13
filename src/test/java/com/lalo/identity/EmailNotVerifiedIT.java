@@ -25,6 +25,21 @@ class EmailNotVerifiedIT extends AccountHttpTestSupport {
     }
 
     @Test
+    void unverifiedBeforeMembership() {
+        var token = issuer.token(c -> c.subject(subject).claim("email", email).claim("email_verified", false));
+        assertProblem(
+                fixture.web.ProbeConfiguration.client(port)
+                        .get()
+                        .uri("/v1/orgs/{orgId}/audit-log", java.util.UUID.randomUUID())
+                        .headers(h -> h.setBearerAuth(token))
+                        .retrieve()
+                        .toEntity(String.class),
+                403,
+                UNVERIFIED);
+        assertThat(links(subject)).isZero();
+    }
+
+    @Test
     void malformedEmailTakesPrecedence() {
         for (Object value : new Object[] {null, "", "  ", "malformed", "a@@b.com", 42}) {
             assertProblem(

@@ -1,0 +1,68 @@
+package com.lalo.identity.internal.store;
+
+import com.lalo.identity.AuditEntry;
+import com.lalo.identity.internal.audit.AuditPosition;
+import com.lalo.identity.internal.audit.AuditView;
+import com.lalo.shared.NotTenantScoped;
+import com.lalo.shared.OrgId;
+import java.time.ZoneOffset;
+import java.util.*;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+@Repository
+public class SecurityAuditLogRepository {
+    private final JdbcClient jdbc;
+    private final JsonMapper json;
+
+    SecurityAuditLogRepository(JdbcClient jdbc, JsonMapper json) {
+        this.jdbc = jdbc;
+        this.json = json;
+    }
+
+    @NotTenantScoped(reason = "Account actions have no organization.")
+    public void insert(UUID id, AuditEntry entry) {
+        jdbc.sql("""
+insert into iam.security_audit_log(id,actor_user_id,org_id,action,target_type,target_id,details)
+values(?,?,?,?,?,?,cast(? as jsonb))
+""")
+                .params(
+                        id,
+                        entry.actorUserId() == null ? null : entry.actorUserId().value(),
+                        entry.orgId() == null ? null : entry.orgId().value(),
+                        entry.action().name(),
+                        entry.targetType() == null ? null : entry.targetType().name(),
+                        entry.targetId(),
+                        json.writeValueAsString(entry.details()))
+                .update();
+    }
+
+    public List<AuditView> page(OrgId orgId, @Nullable AuditPosition after, int limitPlusOne) {
+        return jdbc.sql("""
+select id, occurred_at, actor_user_id, action, target_type, target_id, details
+from iam.security_audit_log
+where org_id = :orgId
+  and occurred_at >= (((now() at time zone 'UTC') - interval '1 year') at time zone 'UTC')
+  and (cast(:afterTime as timestamptz) is null
+       or (occurred_at, id) < (cast(:afterTime as timestamptz), cast(:afterId as uuid)))
+order by occurred_at desc, id desc
+limit :limit
+""")
+                .param("orgId", orgId.value())
+                .param("afterTime", after == null ? null : after.occurredAt().atOffset(ZoneOffset.UTC))
+                .param("afterId", after == null ? null : after.id())
+                .param("limit", limitPlusOne)
+                .query((rs, row) -> new AuditView(
+                        rs.getObject("id", UUID.class),
+                        rs.getTimestamp("occurred_at").toInstant(),
+                        rs.getString("action"),
+                        rs.getObject("actor_user_id", UUID.class),
+                        rs.getString("target_type"),
+                        rs.getObject("target_id", UUID.class),
+                        json.readValue(rs.getString("details"), new TypeReference<Map<String, String>>() {})))
+                .list();
+    }
+}

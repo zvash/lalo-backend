@@ -88,7 +88,9 @@ class IdentityOpenApiConfiguration {
     private static void addProblem(ApiResponses responses, String status, String code) {
         var existing = responses.putIfAbsent(status, new ApiResponse().$ref("#/components/responses/" + code));
         if (existing == null) return;
-        var description = existing.getDescription() == null ? existing.get$ref() : existing.getDescription();
+        var description = existing.getDescription() == null
+                ? existing.get$ref().substring(existing.get$ref().lastIndexOf('/') + 1) + "."
+                : existing.getDescription();
         existing.setDescription(description + " This can also mean " + code + ".");
         if (existing.getHeaders() != null && existing.getHeaders().containsKey("Retry-After")) {
             existing.getHeaders().get("Retry-After").required(false);

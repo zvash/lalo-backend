@@ -11,6 +11,16 @@
         },
         "description" : "Verify your email address first."
       },
+      "FORBIDDEN" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/Problem"
+            }
+          }
+        },
+        "description" : "You cannot do this."
+      },
       "INTERNAL_ERROR" : {
         "content" : {
           "application/problem+json" : {
@@ -21,6 +31,16 @@
         },
         "description" : "Something went wrong on our side."
       },
+      "NOT_A_MEMBER" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/Problem"
+            }
+          }
+        },
+        "description" : "You are no longer a member of this organization."
+      },
       "NOT_FOUND" : {
         "content" : {
           "application/problem+json" : {
@@ -30,6 +50,16 @@
           }
         },
         "description" : "We could not find this."
+      },
+      "ORGANIZATION_NOT_FOUND" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/Problem"
+            }
+          }
+        },
+        "description" : "We could not find this organization."
       },
       "PAYLOAD_TOO_LARGE" : {
         "content" : {
@@ -73,6 +103,57 @@
       }
     },
     "schemas" : {
+      "AuditEntryResponse" : {
+        "properties" : {
+          "action" : {
+            "description" : "Known actions include MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
+            "pattern" : "^[A-Z][A-Z0-9_]{0,63}$",
+            "type" : "string"
+          },
+          "actorUserId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "details" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "targetId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "targetType" : {
+            "description" : "Known targets include USER, INVITATION and ORGANIZATION. Accept new values.",
+            "pattern" : "^[A-Z][A-Z0-9_]{0,31}$",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "CursorPageAuditEntryResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AuditEntryResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "FieldViolation" : {
         "properties" : {
           "field" : {
@@ -280,6 +361,77 @@
           }
         },
         "tags" : [ "me-controller" ]
+      }
+    },
+    "/v1/orgs/{orgId}/audit-log" : {
+      "get" : {
+        "description" : "Returns the last year of organization activity, newest first. Use nextCursor to continue. Requires the AUDIT_READ permission (Owner, Admin).",
+        "operationId" : "list",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use nextCursor from the previous page.",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "description" : "Use nextCursor from the previous page.",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageAuditEntryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "summary" : "Read the organization security audit log",
+        "tags" : [ "audit-log-controller" ],
+        "x-lalo-permission" : "AUDIT_READ"
       }
     }
   },

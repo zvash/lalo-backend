@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
+import com.lalo.identity.spi.MembershipStatus;
+import com.lalo.identity.spi.OrganizationRole;
 import fixture.FreshLogging;
-import fixture.security.WhoAmIController;
+import fixture.identity.*;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProbeConversations;
 import fixture.web.ProbeWebTest;
@@ -18,11 +20,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.slf4j.event.Level;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -42,9 +46,18 @@ class LogPrivacyIT {
     @ExtendWith(FreshLogging.class)
     @DirtiesContext
     @ProbeWebTest
-    @Import(WhoAmIController.class)
+    @Import(AccessProbeConfiguration.class)
     @TestPropertySource(properties = "logging.level.root=INFO")
     class Production {
+        @Test
+        void audit(
+                @LocalServerPort int port,
+                CapturedOutput output,
+                @Autowired TestMemberships memberships,
+                @Autowired JdbcClient jdbc) {
+            checkAudit(port, output, memberships, jdbc);
+        }
+
         @Test
         @DisplayName("NFR-11: Logstash JSON at INFO keeps request data private")
         void json(@LocalServerPort int port, CapturedOutput output) {
@@ -56,15 +69,48 @@ class LogPrivacyIT {
     @ExtendWith(FreshLogging.class)
     @DirtiesContext
     @ProbeWebTest
-    @Import(WhoAmIController.class)
+    @Import(AccessProbeConfiguration.class)
     @ActiveProfiles("local")
     @TestPropertySource(properties = {"spring.docker.compose.enabled=false", "management.server.port=0"})
     class Local {
+        @Test
+        void audit(
+                @LocalServerPort int port,
+                CapturedOutput output,
+                @Autowired TestMemberships memberships,
+                @Autowired JdbcClient jdbc) {
+            checkAudit(port, output, memberships, jdbc);
+        }
+
         @Test
         @DisplayName("NFR-11: local plain text at DEBUG keeps request data private")
         void plainText(@LocalServerPort int port, CapturedOutput output) {
             checkPrivacy(port, output, false);
         }
+    }
+
+    private void checkAudit(int port, CapturedOutput output, TestMemberships memberships, JdbcClient jdbc) {
+        var r = new AccessRequests(port);
+        memberships.put(r.org, r.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
+        var marker = "Private-Agent-" + UUID.randomUUID();
+        var response = r.client
+                .post()
+                .uri(r.base + "/audit")
+                .header("User-Agent", marker)
+                .headers(h -> h.setBearerAuth(r.token))
+                .retrieve()
+                .toBodilessEntity();
+        assertThat(response.getStatusCode().value()).isEqualTo(204);
+        assertThat(jdbc.sql("select to_jsonb(a)::text from iam.security_audit_log a where org_id=?")
+                        .param(r.org.value())
+                        .query(String.class)
+                        .single())
+                .contains("MEMBER_LEFT")
+                .doesNotContain(marker);
+        assertThat(r.get("/v1/orgs/" + r.org.value() + "/audit-log").getBody())
+                .contains("MEMBER_LEFT")
+                .doesNotContain(marker);
+        assertThat(output.getAll()).doesNotContain(marker);
     }
 
     private void checkPrivacy(int port, CapturedOutput output, boolean json) {

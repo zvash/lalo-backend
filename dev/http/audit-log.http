@@ -1,0 +1,3 @@
+### Security audit log (Owner or Admin). Before milestone 8 every organization returns 404.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/audit-log?limit=20
+Authorization: Bearer {{token}}
