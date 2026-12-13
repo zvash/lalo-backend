@@ -25,8 +25,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.modulith.events.FailedEventPublications;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtException;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 class ResubmissionJobLockIT {
@@ -40,13 +38,6 @@ class ResubmissionJobLockIT {
 
     @TestConfiguration(proxyBeanMethods = false)
     static class InstanceTestConfiguration {
-        @Bean
-        JwtDecoder jwtDecoder() {
-            return token -> {
-                throw new JwtException("Invalid token");
-            };
-        }
-
         @Bean
         @Primary
         FailedEventPublications recordingPublications() {

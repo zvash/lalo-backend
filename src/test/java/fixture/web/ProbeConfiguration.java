@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.Ordered;
 import org.springframework.security.oauth2.jwt.BadJwtException;
@@ -40,7 +41,8 @@ public class ProbeConfiguration implements WebMvcConfigurer {
     }
 
     @Bean
-    JwtDecoder jwtDecoder() {
+    @Primary
+    JwtDecoder probeJwtDecoder() {
         return token -> {
             if (!token.startsWith("test-") || token.length() == 5) {
                 throw new BadJwtException("private decoder message");

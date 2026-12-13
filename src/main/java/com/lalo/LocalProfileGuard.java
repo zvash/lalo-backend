@@ -24,6 +24,7 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
             "spring.datasource.url",
             "spring.flyway.url",
             "spring.security.oauth2.resourceserver.jwt.issuer-uri",
+            "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
             "lalo.identity.admin-client.server-url",
             "lalo.ops.issuer-uri",
             "lalo.search.uris",
