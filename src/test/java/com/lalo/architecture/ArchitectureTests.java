@@ -13,6 +13,16 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void listenersDeclareStableIds() {
+        LaloArchitectureRules.listenersDeclareStableIds(ROOT).check(CLASSES);
+    }
+
+    @Test
+    void listenerIdsAreUnique() {
+        LaloArchitectureRules.listenerIdsAreUnique().check(CLASSES);
+    }
+
+    @Test
     void moduleListenersUseTheBoundedExecutor() {
         LaloArchitectureRules.moduleListenersUseTheBoundedExecutor()
                 .allowEmptyShould(true)

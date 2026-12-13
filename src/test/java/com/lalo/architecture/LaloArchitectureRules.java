@@ -19,6 +19,9 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.regex.Pattern;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,6 +31,61 @@ final class LaloArchitectureRules {
     private static final String[] JDBC_PACKAGES = {"org.springframework.jdbc..", "javax.sql..", "java.sql.."};
 
     private LaloArchitectureRules() {}
+
+    static ArchRule listenersDeclareStableIds(String root) {
+        return methods()
+                .that()
+                .areDeclaredInClassesThat()
+                .resideInAPackage(root + "..")
+                .and()
+                .areAnnotatedWith(ApplicationModuleListener.class)
+                .should(new ArchCondition<>("declare an ID starting with the owning module") {
+                    @Override
+                    public void check(JavaMethod method, ConditionEvents events) {
+                        var id = method.getAnnotationOfType(ApplicationModuleListener.class)
+                                .id();
+                        var owner = method.getOwner().getPackageName();
+                        var module = owner.equals(root)
+                                ? ""
+                                : owner.substring(root.length() + 1).split("\\.")[0];
+                        if (module.isEmpty() || !id.matches(Pattern.quote(module) + "\\.[a-z0-9-]+(\\.[a-z0-9-]+)*")) {
+                            events.add(SimpleConditionEvent.violated(
+                                    method,
+                                    method.getFullName() + " needs a listener ID of the form "
+                                            + (module.isEmpty() ? "<module>" : module) + ".<purpose>"));
+                        }
+                    }
+                })
+                .allowEmptyShould(true);
+    }
+
+    static ArchRule listenerIdsAreUnique() {
+        return methods()
+                .that()
+                .areAnnotatedWith(ApplicationModuleListener.class)
+                .should(new ArchCondition<>("declare globally unique listener IDs") {
+                    private final HashMap<String, JavaMethod> owners = new HashMap<>();
+
+                    @Override
+                    public void init(Collection<JavaMethod> methods) {
+                        owners.clear();
+                    }
+
+                    @Override
+                    public void check(JavaMethod method, ConditionEvents events) {
+                        var id = method.getAnnotationOfType(ApplicationModuleListener.class)
+                                .id();
+                        var previous = owners.putIfAbsent(id, method);
+                        if (previous != null) {
+                            events.add(SimpleConditionEvent.violated(
+                                    method,
+                                    method.getFullName() + " shares listener ID " + id + " with "
+                                            + previous.getFullName()));
+                        }
+                    }
+                })
+                .allowEmptyShould(true);
+    }
 
     static ArchRule moduleListenersUseTheBoundedExecutor() {
         return methods()

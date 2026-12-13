@@ -23,6 +23,29 @@ class ArchitectureRulesNegativeTests {
     }
 
     @Test
+    void rejectsMissingMalformedAndForeignListenerIds() {
+        LaloArchitectureRules.listenersDeclareStableIds(GOOD).check(new ClassFileImporter().importPackages(GOOD));
+        assertThat(LaloArchitectureRules.listenersDeclareStableIds(BAD)
+                        .evaluate(BAD_CLASSES)
+                        .getFailureReport()
+                        .getDetails())
+                .hasSize(3)
+                .anySatisfy(line -> assertThat(line).contains("UnnamedListener.missing", "search.<purpose>"))
+                .anySatisfy(line -> assertThat(line).contains("UnnamedListener.malformed", "search.<purpose>"))
+                .anySatisfy(line -> assertThat(line).contains("UnnamedListener.foreign", "search.<purpose>"));
+    }
+
+    @Test
+    void rejectsDuplicateListenerIdsAcrossClasses() {
+        var rule = LaloArchitectureRules.listenerIdsAreUnique();
+        rule.check(new ClassFileImporter().importPackages(GOOD));
+        assertThat(rule.evaluate(BAD_CLASSES).getFailureReport().getDetails())
+                .singleElement()
+                .asString()
+                .contains("search.index-message", "FirstListener.index", "SecondListener.index");
+    }
+
+    @Test
     void rejectsListenersThatUseTheDefaultExecutor() {
         var rule = LaloArchitectureRules.moduleListenersUseTheBoundedExecutor();
         rule.check(new ClassFileImporter().importClasses(ProbeListener.class));
