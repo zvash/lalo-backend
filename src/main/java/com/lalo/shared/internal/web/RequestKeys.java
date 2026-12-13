@@ -4,12 +4,15 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.lalo.shared.ApiException;
 import com.lalo.shared.CommonErrorCode;
+import com.lalo.shared.UserId;
+import com.lalo.shared.UserPrincipal;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
 import java.util.HexFormat;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.util.StringUtils;
@@ -17,6 +20,13 @@ import org.springframework.util.StringUtils;
 /** Shared caller checks and unambiguous digests for Valkey keys. */
 public final class RequestKeys {
     private RequestKeys() {}
+
+    public static @Nullable UserId authenticatedUserId(@Nullable Principal caller) {
+        if (caller instanceof UserPrincipal user && caller instanceof Authentication auth && auth.isAuthenticated()) {
+            return user.userId();
+        }
+        return null;
+    }
 
     public static Jwt verifiedJwt(@Nullable Principal caller) {
         if (!(caller instanceof JwtAuthenticationToken auth) || !auth.isAuthenticated()) {

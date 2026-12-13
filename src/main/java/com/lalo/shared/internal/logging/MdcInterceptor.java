@@ -1,5 +1,6 @@
 package com.lalo.shared.internal.logging;
 
+import com.lalo.shared.internal.web.RequestKeys;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
@@ -15,6 +16,10 @@ final class MdcInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        var userId = RequestKeys.authenticatedUserId(request.getUserPrincipal());
+        if (userId != null) {
+            MDC.put("userId", userId.value().toString());
+        }
         if (handler instanceof HandlerMethod
                 && request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String route) {
             MDC.put("route", route);

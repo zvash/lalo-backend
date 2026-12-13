@@ -23,6 +23,7 @@ final class RequestLogFilter extends OncePerRequestFilter {
         long start = System.nanoTime();
         MDC.put("route", "UNMAPPED");
         MDC.remove("orgId");
+        MDC.remove("userId");
         try {
             chain.doFilter(request, response);
         } finally {
@@ -37,6 +38,7 @@ final class RequestLogFilter extends OncePerRequestFilter {
                 // The enclosing observation filter owns traceId and spanId.
                 MDC.remove("route");
                 MDC.remove("orgId");
+                MDC.remove("userId");
             }
         }
     }

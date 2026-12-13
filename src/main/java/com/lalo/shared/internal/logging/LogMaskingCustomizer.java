@@ -8,7 +8,7 @@ public final class LogMaskingCustomizer implements StructuredLoggingJsonMembersC
     private static final Set<String> LOGSTASH = Set.of(
             "@timestamp", "@version", "message", "logger_name", "thread_name", "level", "level_value", "stack_trace");
     static final Set<String> REQUEST_FIELDS =
-            Set.of("traceId", "spanId", "route", "orgId", "method", "status", "durationMs");
+            Set.of("traceId", "spanId", "route", "orgId", "userId", "method", "status", "durationMs");
 
     @Override
     public void customize(JsonWriter.Members<Object> members) {

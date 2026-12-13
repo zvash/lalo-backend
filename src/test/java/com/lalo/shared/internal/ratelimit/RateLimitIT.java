@@ -3,10 +3,14 @@ package com.lalo.shared.internal.ratelimit;
 import static fixture.web.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.verify;
 
+import com.lalo.identity.internal.store.IdentityLinkRepository;
 import com.lalo.shared.ApiException;
 import com.lalo.shared.CommonErrorCode;
 import com.lalo.shared.RateLimiter;
+import fixture.security.WhoAmIController;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProbeWebTest;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -20,13 +24,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.client.RestClient;
 
 @ProbeWebTest
+@Import(WhoAmIController.class)
 class RateLimitIT {
     private static final String LIMITED = "/v1/probe/limited";
     private static final String GROUPS = "/v1/probe/groups";
@@ -37,6 +44,9 @@ class RateLimitIT {
     private final String user = UUID.randomUUID().toString();
     private RestClient client;
 
+    @MockitoSpyBean
+    IdentityLinkRepository links;
+
     @Autowired
     MeterRegistry meters;
 
@@ -46,7 +56,7 @@ class RateLimitIT {
     }
 
     @Test
-    void returnsTheExactProblemAndSeparatesIssuersAndSubjects() {
+    void returnsTheExactProblemAndSeparatesUsers() {
         for (int i = 0; i < 3; i++) {
             assertThat(get(user).getStatusCode().value()).isEqualTo(200);
         }
@@ -61,6 +71,23 @@ class RateLimitIT {
         assertThat(get("other-" + user).getStatusCode().value()).isEqualTo(200);
         assertThat(get(UUID.randomUUID().toString()).getStatusCode().value()).isEqualTo(200);
         assertThat(meters.get("lalo.ratelimit.fallback").counter().count()).isZero();
+    }
+
+    @Test
+    void renewedTokenSharesTheLaloBucketWithOneFindPerRequest(@Autowired StringRedisTemplate redis) {
+        var id = client.get()
+                .uri("/v1/probe/whoami")
+                .headers(headers -> headers.setBearerAuth("test-" + user))
+                .retrieve()
+                .body(String.class);
+        assertThat(UUID.fromString(id).toString()).isNotEqualTo(user);
+        for (int i = 0; i < 4; i++) {
+            clearInvocations(links);
+            var response = get(i % 2 == 0 ? user : user + ".renewed");
+            assertThat(response.getStatusCode().value()).isEqualTo(i < 3 ? 200 : 429);
+            verify(links).find("https://issuer.example", user, user + "@probe.test");
+            assertThat(redis.hasKey("lalo:rl:probe:" + id)).isTrue();
+        }
     }
 
     @Test

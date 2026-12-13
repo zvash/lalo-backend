@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
 import fixture.FreshLogging;
+import fixture.security.WhoAmIController;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProbeConversations;
 import fixture.web.ProbeWebTest;
@@ -20,6 +21,7 @@ import org.slf4j.event.Level;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,6 +42,7 @@ class LogPrivacyIT {
     @ExtendWith(FreshLogging.class)
     @DirtiesContext
     @ProbeWebTest
+    @Import(WhoAmIController.class)
     @TestPropertySource(properties = "logging.level.root=INFO")
     class Production {
         @Test
@@ -53,6 +56,7 @@ class LogPrivacyIT {
     @ExtendWith(FreshLogging.class)
     @DirtiesContext
     @ProbeWebTest
+    @Import(WhoAmIController.class)
     @ActiveProfiles("local")
     @TestPropertySource(properties = {"spring.docker.compose.enabled=false", "management.server.port=0"})
     class Local {
@@ -78,7 +82,9 @@ class LogPrivacyIT {
                 .defaultHeaders(headers -> headers.setBearerAuth(user))
                 .build();
 
-        var requests = new RequestChecks(output, json);
+        var id = client.get().uri("/v1/probe/whoami").retrieve().body(String.class);
+        var requests = new RequestChecks(output, json, UUID.fromString(id));
+        requests.check("GET", ProbeConfiguration.client(port).get().uri(LIMITED), 401, "UNMAPPED");
         var body = "{\"name\":\"" + group + "\",\"memberIds\":[]}";
         var malformed = "{\"text\":\"" + text + "\"";
         requests.check("POST", groupRequest(client, key, body), 400, GROUPS);
@@ -163,7 +169,7 @@ class LogPrivacyIT {
                         "java.lang.IllegalStateException",
                         "fixture.web.ProbeController.fail");
         assertThat(logs.lines().filter(line -> line.contains("Request completed")))
-                .hasSize(17);
+                .hasSize(19);
         assertThat(logs.lines().filter(line -> line.contains("Request failed"))).hasSize(1);
         assertThat(logs.lines().filter(line -> line.contains(ProbeConversations.ORG.toString())))
                 .hasSize(1);
@@ -184,7 +190,7 @@ class LogPrivacyIT {
                 .body(body);
     }
 
-    private record RequestChecks(CapturedOutput output, boolean json) {
+    private record RequestChecks(CapturedOutput output, boolean json, UUID userId) {
         ResponseEntity<JsonNode> check(
                 String method, RestClient.RequestHeadersSpec<?> request, int status, String route) {
             var trace = UUID.randomUUID().toString().replace("-", "");
@@ -213,6 +219,13 @@ class LogPrivacyIT {
                     .toList();
             assertThat(summaries).hasSize(1);
             var line = summaries.getFirst();
+            if (route.equals("UNMAPPED")) {
+                assertThat(line).doesNotContain("userId", userId.toString());
+            } else if (json) {
+                assertThat(JSON.readTree(line).get("userId").asString()).isEqualTo(userId.toString());
+            } else {
+                assertThat(line).contains("userId=" + userId);
+            }
             if (json) {
                 var entry = JSON.readTree(line);
                 assertThat(entry.has("@timestamp")).isTrue();
