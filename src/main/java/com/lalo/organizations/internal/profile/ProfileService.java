@@ -29,6 +29,13 @@ public class ProfileService {
         }
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    void applyEmail(UserId id, String email, long version) {
+        if (!profiles.applyEmail(id, email, version) && !profiles.exists(id)) {
+            throw new IllegalStateException("Profile missing");
+        }
+    }
+
     public UserProfile require(UserId id) {
         return profiles.require(id);
     }

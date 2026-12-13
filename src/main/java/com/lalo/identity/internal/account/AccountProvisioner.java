@@ -1,6 +1,7 @@
 package com.lalo.identity.internal.account;
 
 import com.lalo.identity.CurrentUser;
+import com.lalo.identity.events.AccountEmailChanged;
 import com.lalo.identity.events.AccountProvisioned;
 import com.lalo.identity.internal.store.IdentityLinkRepository;
 import com.lalo.shared.UserId;
@@ -31,7 +32,7 @@ class AccountProvisioner {
     CurrentUser resolve(AccountClaims claims) {
         var link = links.find(claims.issuer(), claims.subject(), claims.email());
         if (link.isPresent()) {
-            return existing(link.get());
+            return existing(link.get(), claims);
         }
         return transactions.execute(status -> provision(claims));
     }
@@ -43,18 +44,44 @@ class AccountProvisioner {
             return new CurrentUser(id, claims.email());
         }
         // READ COMMITTED gives this statement a fresh snapshot after the winning insert commits.
-        return existing(
-                links.find(claims.issuer(), claims.subject(), claims.email()).orElseThrow());
+        return reconcile(claims);
     }
 
-    private CurrentUser existing(IdentityLinkRepository.Link link) {
-        // Until versioned email changes land, never authenticate with a conflicting address.
-        if (!link.status().equals("ACTIVE") || !link.sameEmail()) {
+    private CurrentUser existing(IdentityLinkRepository.Link link, AccountClaims claims) {
+        requireActive(link);
+        if (!link.sameEmail() || claims.issuedAt().isAfter(link.emailTokenIat())) {
+            return transactions.execute(status -> reconcile(claims));
+        }
+        return accepted(link, link.email());
+    }
+
+    private CurrentUser reconcile(AccountClaims claims) {
+        var link = links.lock(claims.issuer(), claims.subject(), claims.email());
+        requireActive(link);
+        if (!claims.issuedAt().isAfter(link.emailTokenIat())) {
+            if (!link.sameEmail()) {
+                throw new InvalidBearerTokenException("Invalid account.");
+            }
+            return accepted(link, link.email());
+        }
+
+        var address = links.advanceEmail(link.userId(), claims.email(), claims.issuedAt());
+        if (address.version() > link.emailVersion()) {
+            events.publishEvent(new AccountEmailChanged(link.userId(), address.email(), address.version()));
+        }
+        return accepted(link, address.email());
+    }
+
+    private static void requireActive(IdentityLinkRepository.Link link) {
+        if (!link.status().equals("ACTIVE")) {
             throw new InvalidBearerTokenException("Invalid account.");
         }
+    }
+
+    private CurrentUser accepted(IdentityLinkRepository.Link link, String email) {
         if (link.touchDue()) {
             links.touch(link.userId());
         }
-        return new CurrentUser(link.userId(), link.email());
+        return new CurrentUser(link.userId(), email);
     }
 }

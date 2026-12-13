@@ -191,24 +191,25 @@ class ProvisioningIT extends AccountHttpTestSupport {
 
     @Test
     void onlyTouchesDueAccounts() {
-        var id = success(get(token()));
+        var jwt = token();
+        var id = success(get(jwt));
         jdbc.sql("update iam.identity_link set last_seen_at=now()-interval '59 minutes' where user_id=?")
                 .param(id)
                 .update();
         var before = version(id);
-        success(get(token()));
+        success(get(jwt));
         assertThat(version(id)).isEqualTo(before);
         jdbc.sql("update iam.identity_link set last_seen_at=now()-interval '1 hour' where user_id=?")
                 .param(id)
                 .update();
-        assertThat(burst(token())).isEqualTo(id);
+        assertThat(burst(jwt)).isEqualTo(id);
         var after = version(id);
         assertThat(jdbc.sql("select last_seen_at > now()-interval '1 minute' from iam.identity_link where user_id=?")
                         .param(id)
                         .query(Boolean.class)
                         .single())
                 .isTrue();
-        success(get(token()));
+        success(get(jwt));
         assertThat(version(id)).isEqualTo(after);
         assertSingleAccount();
     }
