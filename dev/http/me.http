@@ -1,0 +1,10 @@
+### Profile of the signed-in user (creates it on the first call)
+GET {{baseUrl}}/v1/me
+Authorization: Bearer {{token}}
+
+### Change the profile
+PATCH {{baseUrl}}/v1/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"displayName": "Mehmet K.", "timeZone": "Europe/Istanbul", "locale": "en"}

@@ -66,7 +66,7 @@ public final class ValidationErrors {
                 error.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
         var reason =
                 switch (constraint) {
-                    case "NotBlank" -> "NOT_BLANK";
+                    case "NotBlank", "NullOrNotBlank" -> "NOT_BLANK";
                     case "NotNull" -> "NOT_NULL";
                     case "NotEmpty" -> "NOT_EMPTY";
                     case "Size", "CodePointLength" -> "SIZE";
