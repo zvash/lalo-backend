@@ -2,7 +2,7 @@ package com.lalo.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.lalo.PostgresTestConfiguration;
+import com.lalo.IsolatedPostgresTestConfiguration;
 import fixture.keycloak.DevKeycloak;
 import fixture.web.ProbeConfiguration;
 import java.util.UUID;
@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"lalo.api.problem-type-base=https://docs.lalo.example/errors/", "lalo.events.resubmission.cron=-"
         })
-@Import(PostgresTestConfiguration.class)
+@Import(IsolatedPostgresTestConfiguration.class)
 @DirtiesContext // Release the database pool after this dedicated Keycloak context.
 class KeycloakTokenIT {
     private static final String PASSWORD = "Local-dev-pass-1";

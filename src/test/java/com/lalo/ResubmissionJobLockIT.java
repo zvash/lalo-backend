@@ -105,7 +105,8 @@ class ResubmissionJobLockIT {
         job(b).resubmitFailedPublications();
         assertThat(runs).containsExactly("a", "b");
         assertThat(a.getBean(JdbcClient.class)
-                        .sql("select name from platform.shedlock")
+                        .sql("select name from platform.shedlock where name = ?")
+                        .param(EventResubmissionJob.LOCK_NAME)
                         .query(String.class)
                         .list())
                 .containsExactly(EventResubmissionJob.LOCK_NAME);

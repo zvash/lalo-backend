@@ -4,7 +4,7 @@ import static fixture.keycloak.DevKeycloak.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.lalo.PostgresTestConfiguration;
+import com.lalo.IsolatedPostgresTestConfiguration;
 import com.lalo.identity.internal.store.*;
 import com.lalo.identity.spi.*;
 import com.lalo.shared.*;
@@ -30,20 +30,19 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(
-        properties = "logging.level.com.lalo.identity.internal.keycloak=DEBUG",
+        properties = {"logging.level.com.lalo.identity.internal.keycloak=DEBUG"},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestMemberships.class)
+@Import({TestMemberships.class, IsolatedPostgresTestConfiguration.class})
 @DirtiesContext
 @ExtendWith(OutputCaptureExtension.class)
 @DisplayName("ID-13: import account events without sharing them with organizations")
 class KeycloakEventImportIT {
-    private static final PostgreSQLContainer DB = PostgresTestConfiguration.container();
+    @Autowired
+    PostgreSQLContainer db;
 
     @DynamicPropertySource
     static void setup(DynamicPropertyRegistry registry) {
         CONTAINER.start();
-        DB.start();
-        PostgresTestConfiguration.properties(DB).forEach(registry::add);
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> baseUrl() + "/realms/lalo");
         registry.add(
                 "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
@@ -99,7 +98,7 @@ class KeycloakEventImportIT {
 
     @BeforeEach
     void clearCheckpoints() {
-        new fixture.db.OwnerJdbc(DB)
+        new fixture.db.OwnerJdbc(db)
                 .client()
                 .sql("delete from iam.keycloak_event_cursor")
                 .update();
