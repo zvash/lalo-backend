@@ -23,6 +23,7 @@ spring:
     name: lalo-backend
   datasource:
     hikari:
+      maximum-pool-size: 6  # TRD 4.4, two listener workers per instance
       data-source-properties:
         logServerErrorDetail: false
   data:
