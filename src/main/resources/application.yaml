@@ -85,6 +85,11 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  audit:
+    partitions:
+      cron: "0 17 3 * * *"
+      lock-at-most-for: 5m
+      lock-at-least-for: 1m
   events:
     resubmission:
       cron: "0 * * * * *"
