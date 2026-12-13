@@ -8,6 +8,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.lalo.identity.events.AccountProvisioned;
 import com.lalo.shared.NotTenantScoped;
 import com.lalo.shared.OrgId;
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -22,15 +23,70 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.regex.Pattern;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 final class LaloArchitectureRules {
 
     private static final String[] JDBC_PACKAGES = {"org.springframework.jdbc..", "javax.sql..", "java.sql.."};
 
     private LaloArchitectureRules() {}
+
+    static ArchRule synchronousProvisioning(String root) {
+        return methods()
+                .that()
+                .areMetaAnnotatedWith(EventListener.class)
+                .should(
+                        new ArchCondition<>(
+                                "create one profile synchronously and handle other module events asynchronously") {
+                            private int handlers;
+
+                            @Override
+                            public void init(Collection<JavaMethod> methods) {
+                                handlers = 0;
+                            }
+
+                            @Override
+                            public void check(JavaMethod method, ConditionEvents events) {
+                                var target = method.reflect();
+                                var listener = AnnotatedElementUtils.findMergedAnnotation(target, EventListener.class);
+                                var types = listener.classes().length == 0
+                                        ? target.getParameterTypes()
+                                        : listener.classes();
+                                for (var type : types) {
+                                    if (type == AccountProvisioned.class) {
+                                        if (!method.getOwner().getPackageName().startsWith(root + ".organizations.")
+                                                || AnnotatedElementUtils.hasAnnotation(target, Async.class)
+                                                || AnnotatedElementUtils.hasAnnotation(
+                                                        target.getDeclaringClass(), Async.class)
+                                                || AnnotatedElementUtils.hasAnnotation(
+                                                        target, TransactionalEventListener.class)) {
+                                            events.add(SimpleConditionEvent.violated(
+                                                    method,
+                                                    method.getFullName() + " must run synchronously in Organizations"));
+                                        } else handlers++;
+                                    } else if (type.getPackageName().startsWith(root + ".")
+                                            && type.getPackageName().contains(".events")
+                                            && !method.isAnnotatedWith(ApplicationModuleListener.class)) {
+                                        events.add(SimpleConditionEvent.violated(
+                                                method, method.getFullName() + " must use @ApplicationModuleListener"));
+                                    }
+                                }
+                            }
+
+                            @Override
+                            public void finish(ConditionEvents events) {
+                                if (handlers != 1)
+                                    events.add(SimpleConditionEvent.violated(
+                                            this,
+                                            "Expected one synchronous AccountProvisioned handler, found " + handlers));
+                            }
+                        });
+    }
 
     static ArchRule listenersDeclareStableIds(String root) {
         return methods()

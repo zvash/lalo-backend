@@ -13,6 +13,11 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void synchronousProvisioning() {
+        LaloArchitectureRules.synchronousProvisioning(ROOT).check(CLASSES);
+    }
+
+    @Test
     void listenersDeclareStableIds() {
         LaloArchitectureRules.listenersDeclareStableIds(ROOT).check(CLASSES);
     }

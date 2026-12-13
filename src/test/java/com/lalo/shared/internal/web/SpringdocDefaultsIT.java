@@ -11,7 +11,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -30,15 +29,11 @@ class SpringdocDefaultsIT {
 
     @Test
     void signedInUsersCannotLoadTheBundledSwaggerUiDirectly(@LocalServerPort int port) {
-        given(jwtDecoder.decode("test"))
-                .willReturn(Jwt.withTokenValue("test")
-                        .header("alg", "none")
-                        .subject("user")
-                        .build());
+        given(jwtDecoder.decode("test-user")).willReturn(ProbeConfiguration.probeJwt("test-user"));
         var response = ProbeConfiguration.client(port)
                 .get()
                 .uri("/webjars/swagger-ui/index.html")
-                .headers(headers -> headers.setBearerAuth("test"))
+                .headers(headers -> headers.setBearerAuth("test-user"))
                 .retrieve()
                 .toEntity(String.class);
         assertProblem(response, 404, NOT_FOUND);

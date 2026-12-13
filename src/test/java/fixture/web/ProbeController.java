@@ -29,6 +29,7 @@ import java.util.stream.IntStream;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -159,13 +160,14 @@ class ProbeController {
     record ConversationResponse(UUID id) {}
 
     @GetMapping(value = "/v1/probe/conversations/{id}", produces = "application/json")
-    ConversationResponse conversation(@PathVariable UUID id, Principal caller) {
+    ConversationResponse conversation(@PathVariable UUID id, JwtAuthenticationToken caller) {
         return conversation(ProbeConversations.ORG, id, caller);
     }
 
     @GetMapping("/v1/probe/orgs/{orgId}/conversations/{id}")
-    ConversationResponse conversation(@PathVariable UUID orgId, @PathVariable UUID id, Principal caller) {
-        var user = caller.getName();
+    ConversationResponse conversation(@PathVariable UUID orgId, @PathVariable UUID id, JwtAuthenticationToken caller) {
+        // The in-memory membership fixtures are keyed by token subject.
+        var user = caller.getToken().getSubject();
         ProbeConversations.requireMembership(orgId, user);
         var visible = ProbeConversations.findForParticipant(orgId, id, user);
         return new ConversationResponse(Visibility.orNotFound(visible, ProbeErrorCode.CONVERSATION_NOT_FOUND));

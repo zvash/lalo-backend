@@ -43,17 +43,25 @@ public class ProbeConfiguration implements WebMvcConfigurer {
     @Bean
     @Primary
     JwtDecoder probeJwtDecoder() {
-        return token -> {
-            if (!token.startsWith("test-") || token.length() == 5) {
-                throw new BadJwtException("private decoder message");
-            }
-            boolean otherIssuer = token.startsWith("test-other-");
-            return Jwt.withTokenValue(token)
-                    .header("alg", "none")
-                    .issuer(otherIssuer ? "https://other.example" : "https://issuer.example")
-                    .subject(token.substring(otherIssuer ? "test-other-".length() : "test-".length()))
-                    .build();
-        };
+        return ProbeConfiguration::probeJwt;
+    }
+
+    public static Jwt probeJwt(String token) {
+        if (!token.startsWith("test-") || token.length() == 5) {
+            throw new BadJwtException("private decoder message");
+        }
+        boolean otherIssuer = token.startsWith("test-other-");
+        String subject = token.substring(otherIssuer ? "test-other-".length() : "test-".length());
+        return Jwt.withTokenValue(token)
+                .header("alg", "none")
+                .issuer(otherIssuer ? "https://other.example" : "https://issuer.example")
+                .subject(subject)
+                .issuedAt(java.time.Instant.now())
+                .claim("typ", "Bearer")
+                .claim("email", subject + (otherIssuer ? "@other.probe.test" : "@probe.test"))
+                .claim("email_verified", true)
+                .claim("name", "Canary Name " + subject)
+                .build();
     }
 
     @Bean
