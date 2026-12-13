@@ -83,6 +83,14 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  events:
+    resubmission:
+      cron: "0 * * * * *"
+      min-age: 1m # From the original publication time.
+      batch-size: 500
+      max-in-flight: 500 # Only RESUBMITTED rows count.
+      lock-at-most-for: 2m
+      lock-at-least-for: 20s
   rate-limits:
     enabled: true
     fallback-retry: 5s
