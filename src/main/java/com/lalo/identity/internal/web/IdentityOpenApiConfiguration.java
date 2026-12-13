@@ -1,13 +1,20 @@
 package com.lalo.identity.internal.web;
 
 import com.lalo.identity.CurrentUser;
+import com.lalo.identity.RequiresPermission;
 import com.lalo.identity.internal.IdentityErrorCode;
+import com.lalo.identity.internal.access.RolePermissions;
+import com.lalo.identity.spi.OrganizationRole;
+import com.lalo.shared.CommonErrorCode;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import java.util.Locale;
+import java.util.stream.Collectors;
 import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.OperationCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +24,37 @@ import org.springframework.context.annotation.Configuration;
 @ConditionalOnBooleanProperty("springdoc.api-docs.enabled")
 class IdentityOpenApiConfiguration {
     @Bean
+    OperationCustomizer permissionNotes() {
+        return (operation, handler) -> {
+            var required = handler.getMethodAnnotation(RequiresPermission.class);
+            if (required == null) return operation;
+            operation.addExtension("x-lalo-permission", required.value().name());
+            var roles = RolePermissions.rolesWith(required.value());
+            var names = roles.stream()
+                    .map(role ->
+                            role.name().charAt(0) + role.name().substring(1).toLowerCase(Locale.ROOT))
+                    .collect(Collectors.joining(", "));
+            var extra =
+                    switch (required.value()) {
+                        case ORG_UPDATE -> " Changing the slug also requires ORG_UPDATE_SLUG.";
+                        case MEMBER_INVITE -> " Inviting an Admin also requires ADMIN_INVITE.";
+                        case MEMBER_REMOVE -> " Removing an Admin or Owner also requires ADMIN_REMOVE.";
+                        case ORG_READ -> " Member details require MEMBER_DETAILS_READ.";
+                        default -> "";
+                    };
+            var prefix = operation.getDescription() == null ? "" : operation.getDescription() + " ";
+            operation.setDescription(
+                    prefix + "Requires the " + required.value() + " permission (" + names + ")." + extra);
+            var responses = operation.getResponses();
+            addProblem(responses, "404", IdentityErrorCode.ORGANIZATION_NOT_FOUND.code());
+            addProblem(responses, "403", IdentityErrorCode.NOT_A_MEMBER.code());
+            if (roles.size() != OrganizationRole.values().length || !extra.isEmpty())
+                addProblem(responses, "403", CommonErrorCode.FORBIDDEN.code());
+            return operation;
+        };
+    }
+
+    @Bean
     OpenApiCustomizer accountResponses() {
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(CurrentUser.class);
         return api -> {
@@ -25,6 +63,16 @@ class IdentityOpenApiConfiguration {
             api.getComponents()
                     .addResponses(unverified.code(), problem(unverified.title()))
                     .addResponses(conflict, problem("We could not set up your profile. Contact support."));
+            if (api.getPaths().values().stream()
+                    .flatMap(path -> path.readOperations().stream())
+                    .anyMatch(op ->
+                            op.getExtensions() != null && op.getExtensions().containsKey("x-lalo-permission"))) {
+                for (var error : java.util.List.of(
+                        IdentityErrorCode.NOT_A_MEMBER,
+                        IdentityErrorCode.ORGANIZATION_NOT_FOUND,
+                        CommonErrorCode.FORBIDDEN))
+                    api.getComponents().addResponses(error.code(), problem(error.title()));
+            }
             for (var path : api.getPaths().values()) {
                 for (var operation : path.readOperations()) {
                     var security = operation.getSecurity() == null ? api.getSecurity() : operation.getSecurity();

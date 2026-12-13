@@ -25,7 +25,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @PropertySource("classpath:probe.properties")
 @Import({ProbeController.class, ProbeGroups.class})
 public class ProbeConfiguration implements WebMvcConfigurer {
-    // Stand-in for the milestone 7 permission interceptor.
+    // Shared tests use this stand-in. Identity tests use the real interceptor.
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new HandlerInterceptor() {

@@ -1,5 +1,6 @@
 package fixture.web;
 
+import com.lalo.identity.internal.IdentityErrorCode;
 import com.lalo.shared.ApiException;
 import java.util.List;
 import java.util.Map;
@@ -53,10 +54,10 @@ public final class ProbeConversations {
     static void requireMembership(UUID orgId, String user) {
         var membership = MEMBERSHIPS.getOrDefault(orgId, Map.of()).get(user);
         if (membership == null) {
-            throw new ApiException(ProbeErrorCode.ORGANIZATION_NOT_FOUND);
+            throw new ApiException(IdentityErrorCode.ORGANIZATION_NOT_FOUND);
         }
         if (membership != Membership.ACTIVE) {
-            throw new ApiException(ProbeErrorCode.NOT_A_MEMBER);
+            throw new ApiException(IdentityErrorCode.NOT_A_MEMBER);
         }
     }
 
