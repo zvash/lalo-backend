@@ -32,6 +32,14 @@ public class IdentityLinkRepository {
         }
     }
 
+    public Optional<UserId> existingUser(String issuer, String subject) {
+        return jdbc.sql("select user_id from iam.identity_link where issuer=? and subject=?")
+                .params(issuer, subject)
+                .query(UUID.class)
+                .optional()
+                .map(UserId::new);
+    }
+
     public Optional<Link> find(String issuer, String subject, String email) {
         return find(issuer, subject, email, false);
     }

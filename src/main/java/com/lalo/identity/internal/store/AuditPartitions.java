@@ -27,19 +27,19 @@ public class AuditPartitions {
     // Compare actual bounds and expected instants in the same session time zone. Stop at the first gap.
     public int ahead() {
         return jdbc.sql("""
-with bounds as (
- select pg_get_expr(c.relpartbound,c.oid) as actual
- from pg_inherits h join pg_class c on c.oid=h.inhrelid
- where h.inhparent='iam.security_audit_log'::regclass and not h.inhdetachpending
-   and c.relnamespace='iam'::regnamespace and c.relkind='r'
-), months as (
- select n, date_trunc('month',now() at time zone 'UTC') + make_interval(months => n) as start_at
- from generate_series(0,(select count(*)::int from bounds)) n
-)
-select greatest(0,min(n)-1)
-from months where not exists (
- select from bounds where actual=format('FOR VALUES FROM (%L) TO (%L)',
- start_at at time zone 'UTC',(start_at + interval '1 month') at time zone 'UTC'))
-""").query(Integer.class).single();
+                with bounds as (
+                 select pg_get_expr(c.relpartbound,c.oid) as actual
+                 from pg_inherits h join pg_class c on c.oid=h.inhrelid
+                 where h.inhparent='iam.security_audit_log'::regclass and not h.inhdetachpending
+                   and c.relnamespace='iam'::regnamespace and c.relkind='r'
+                ), months as (
+                 select n, date_trunc('month',now() at time zone 'UTC') + make_interval(months => n) as start_at
+                 from generate_series(0,(select count(*)::int from bounds)) n
+                )
+                select greatest(0,min(n)-1)
+                from months where not exists (
+                 select from bounds where actual=format('FOR VALUES FROM (%L) TO (%L)',
+                 start_at at time zone 'UTC',(start_at + interval '1 month') at time zone 'UTC'))
+                """).query(Integer.class).single();
     }
 }

@@ -5,6 +5,7 @@ import com.lalo.identity.internal.audit.AuditPosition;
 import com.lalo.identity.internal.audit.AuditView;
 import com.lalo.shared.NotTenantScoped;
 import com.lalo.shared.OrgId;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
@@ -26,9 +27,9 @@ public class SecurityAuditLogRepository {
     @NotTenantScoped(reason = "Account actions have no organization.")
     public void insert(UUID id, AuditEntry entry) {
         jdbc.sql("""
-insert into iam.security_audit_log(id,actor_user_id,org_id,action,target_type,target_id,details)
-values(?,?,?,?,?,?,cast(? as jsonb))
-""")
+                insert into iam.security_audit_log(id,actor_user_id,org_id,action,target_type,target_id,details)
+                values(?,?,?,?,?,?,cast(? as jsonb))
+                """)
                 .params(
                         id,
                         entry.actorUserId() == null ? null : entry.actorUserId().value(),
@@ -40,17 +41,36 @@ values(?,?,?,?,?,?,cast(? as jsonb))
                 .update();
     }
 
+    @NotTenantScoped(reason = "Keycloak account events are global.")
+    public void insertImported(UUID id, AuditEntry entry, Instant occurredAt, String sourceId) {
+        jdbc.sql("""
+                insert into iam.security_audit_log(id,actor_user_id,action,target_type,target_id,details,occurred_at,source_event_id)
+                values(?,?,?,?,?,cast(? as jsonb),?,?)
+                on conflict(source_event_id,occurred_at) where source_event_id is not null do nothing
+                """)
+                .params(
+                        id,
+                        entry.actorUserId() == null ? null : entry.actorUserId().value(),
+                        entry.action().name(),
+                        entry.targetType() == null ? null : entry.targetType().name(),
+                        entry.targetId(),
+                        json.writeValueAsString(entry.details()),
+                        occurredAt.atOffset(ZoneOffset.UTC),
+                        sourceId)
+                .update();
+    }
+
     public List<AuditView> page(OrgId orgId, @Nullable AuditPosition after, int limitPlusOne) {
         return jdbc.sql("""
-select id, occurred_at, actor_user_id, action, target_type, target_id, details
-from iam.security_audit_log
-where org_id = :orgId
-  and occurred_at >= (((now() at time zone 'UTC') - interval '1 year') at time zone 'UTC')
-  and (cast(:afterTime as timestamptz) is null
-       or (occurred_at, id) < (cast(:afterTime as timestamptz), cast(:afterId as uuid)))
-order by occurred_at desc, id desc
-limit :limit
-""")
+                select id, occurred_at, actor_user_id, action, target_type, target_id, details
+                from iam.security_audit_log
+                where org_id = :orgId
+                  and occurred_at >= (((now() at time zone 'UTC') - interval '1 year') at time zone 'UTC')
+                  and (cast(:afterTime as timestamptz) is null
+                       or (occurred_at, id) < (cast(:afterTime as timestamptz), cast(:afterId as uuid)))
+                order by occurred_at desc, id desc
+                limit :limit
+                """)
                 .param("orgId", orgId.value())
                 .param("afterTime", after == null ? null : after.occurredAt().atOffset(ZoneOffset.UTC))
                 .param("afterId", after == null ? null : after.id())

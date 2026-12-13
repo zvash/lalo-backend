@@ -182,7 +182,32 @@
     "port": "1025",
     "from": "noreply@lalo.test"
   },
+  "eventsEnabled": true,
+  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "UPDATE_CREDENTIAL"],
+  "eventsExpiration": 604800,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "clientScopeMappings": {
+    "realm-management": [
+      {"client": "lalo-backend-events", "roles": ["view-events"]}
+    ]
+  },
   "clients": [
+    {
+      "clientId": "lalo-backend-events",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "local-backend-events",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"],
+      "optionalClientScopes": []
+    },
     {
       "clientId": "lalo-dev-cli",
       "protocol": "openid-connect",
@@ -299,6 +324,12 @@
     }
   ],
   "users": [
+    {
+      "username": "service-account-lalo-backend-events",
+      "enabled": true,
+      "serviceAccountClientId": "lalo-backend-events",
+      "clientRoles": {"realm-management": ["view-events"]}
+    },
     {
       "id": "00000000-0000-4000-8000-100000000001",
       "username": "olivia@acme.test",
