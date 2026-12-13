@@ -1,10 +1,10 @@
 package com.lalo.identity.internal;
 
+import com.lalo.identity.internal.account.AccountAuthenticationConverter;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -18,7 +18,9 @@ class SecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+            HttpSecurity http,
+            AccountAuthenticationConverter converter,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
         AuthenticationEntryPoint entryPoint = (request, response, failure) -> {
             if (!response.isCommitted()) {
                 // Decoder descriptions may contain token data. Only send the standard challenge and error code.
@@ -51,7 +53,7 @@ class SecurityConfiguration {
                 .exceptionHandling(
                         errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(denied))
                 .oauth2ResourceServer(resourceServer -> resourceServer
-                        .jwt(Customizer.withDefaults())
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(denied))
                 .build();

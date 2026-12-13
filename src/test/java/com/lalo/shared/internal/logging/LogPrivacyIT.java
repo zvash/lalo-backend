@@ -138,6 +138,8 @@ class LogPrivacyIT {
         var logs = output.getAll().substring(start);
         assertThat(logs)
                 .doesNotContain(
+                        user.substring(5) + "@probe.test",
+                        "Canary Name " + user.substring(5),
                         group,
                         text,
                         email,

@@ -23,6 +23,20 @@ class ArchitectureRulesNegativeTests {
     }
 
     @Test
+    void synchronousProvisioning() {
+        assertThat(LaloArchitectureRules.synchronousProvisioning(BAD)
+                        .evaluate(BAD_CLASSES)
+                        .getFailureReport()
+                        .toString())
+                .contains(
+                        "SyncListener.second",
+                        "SyncListener.other",
+                        "DuplicateProvisioning.asynchronous",
+                        "DuplicateProvisioning.afterCommit",
+                        "found 2");
+    }
+
+    @Test
     void rejectsMissingMalformedAndForeignListenerIds() {
         LaloArchitectureRules.listenersDeclareStableIds(GOOD).check(new ClassFileImporter().importPackages(GOOD));
         assertThat(LaloArchitectureRules.listenersDeclareStableIds(BAD)
