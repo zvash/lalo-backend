@@ -1,4 +1,22 @@
 spring:
+  modulith:
+    events:
+      # TRD 6.5. Completed publications are deleted, so message text does not stay in the table.
+      completion-mode: delete
+      completion: in-listener      # delete in the listener transaction
+      # Another instance may still be processing the event.
+      republish-outstanding-events-on-restart: false
+      jdbc:
+        schema: modulith
+        use-legacy-structure: false  # PostgreSQL v2
+        # Flyway owns the table (TRD 7.5). Spring Modulith 2.2 runs its own DDL when this property is missing.
+        schema-initialization:
+          enabled: false
+      staleness:
+        check-interval: 1m    # monitor every instance
+        published: 5m
+        processing: 5m
+        resubmitted: 5m
   main:
     banner-mode: "off"
   application:
@@ -55,6 +73,7 @@ logging:
       stacktrace:
         printer: com.lalo.shared.internal.logging.SafeStackTracePrinter
   level:
+    org.springframework.modulith.events.core.DefaultEventPublicationRegistry: WARN
     org.springframework.jdbc: INFO
     org.postgresql: INFO
     org.springframework.security: INFO
