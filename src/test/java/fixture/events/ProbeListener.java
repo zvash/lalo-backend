@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Async;
 
 /** Fails the first {@code event.failures()} deliveries. Records each effect once, like an idempotent listener. */
 public class ProbeListener {
@@ -21,6 +22,7 @@ public class ProbeListener {
     private volatile CountDownLatch gate = new CountDownLatch(0);
 
     @ApplicationModuleListener(id = ID)
+    @Async("listenerExecutor")
     public void on(ProbeEvent event) throws InterruptedException {
         int attempt =
                 attempts.computeIfAbsent(event.id(), id -> new AtomicInteger()).incrementAndGet();

@@ -5,15 +5,34 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
+import fixture.events.ProbeListener;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
+import org.springframework.modulith.events.ApplicationModuleListener;
 
 class ArchitectureRulesNegativeTests {
 
     private static final String GOOD = "fixture.arch.good";
     private static final String BAD = "fixture.arch.bad";
     private static final JavaClasses BAD_CLASSES = new ClassFileImporter().importPackages(BAD);
+
+    static class UnqualifiedListener {
+        @ApplicationModuleListener(id = "fixture.unqualified")
+        void handle(String event) {}
+    }
+
+    @Test
+    void rejectsListenersThatUseTheDefaultExecutor() {
+        var rule = LaloArchitectureRules.moduleListenersUseTheBoundedExecutor();
+        rule.check(new ClassFileImporter().importClasses(ProbeListener.class));
+        assertThat(rule.evaluate(new ClassFileImporter().importClasses(UnqualifiedListener.class))
+                        .getFailureReport()
+                        .getDetails())
+                .singleElement()
+                .asString()
+                .contains("UnqualifiedListener.handle", "listenerExecutor");
+    }
 
     @Test
     void checksComposedAndUnrestrictedPostMappingsAndOptOutReasons() {

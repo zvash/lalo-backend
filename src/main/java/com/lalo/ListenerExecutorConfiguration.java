@@ -1,0 +1,33 @@
+package com.lalo;
+
+import io.micrometer.core.instrument.MeterRegistry;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+
+@Configuration(proxyBeanMethods = false)
+class ListenerExecutorConfiguration {
+    // Keep Boot's applicationTaskExecutor available for MVC and unrelated async work.
+    @Bean(defaultCandidate = false)
+    ThreadPoolTaskExecutor listenerExecutor(MeterRegistry meters) {
+        var rejected = meters.counter("lalo.events.rejected");
+        var executor = new ThreadPoolTaskExecutor();
+        executor.setThreadNamePrefix("lalo-listener-");
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(500); // One full retry batch, without borrowing connections while queued.
+        executor.setRejectedExecutionHandler((task, pool) -> {
+            rejected.increment();
+            // Spring submits void @Async methods as futures. Leave the durable publication for stale recovery
+            // without throwing through the commit callback or interrupting the rest of a retry batch.
+            if (task instanceof Future<?> future) {
+                future.cancel(false);
+            } else {
+                throw new RejectedExecutionException("Listener executor unavailable");
+            }
+        });
+        return executor;
+    }
+}

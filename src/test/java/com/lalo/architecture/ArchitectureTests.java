@@ -13,6 +13,13 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void moduleListenersUseTheBoundedExecutor() {
+        LaloArchitectureRules.moduleListenersUseTheBoundedExecutor()
+                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
     void everyPostHasOneRetryPolicy() {
         ControllerArchitectureRules.postRetryPolicies().check(CLASSES);
     }

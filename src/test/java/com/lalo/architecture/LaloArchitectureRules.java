@@ -19,6 +19,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Arrays;
+import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.access.AccessDeniedException;
 
 final class LaloArchitectureRules {
@@ -26,6 +28,19 @@ final class LaloArchitectureRules {
     private static final String[] JDBC_PACKAGES = {"org.springframework.jdbc..", "javax.sql..", "java.sql.."};
 
     private LaloArchitectureRules() {}
+
+    static ArchRule moduleListenersUseTheBoundedExecutor() {
+        return methods()
+                .that()
+                .areAnnotatedWith(ApplicationModuleListener.class)
+                .should()
+                .haveRawReturnType(void.class)
+                .andShould()
+                .beAnnotatedWith(describe(
+                        "@Async(\"listenerExecutor\")",
+                        annotation -> annotation.getRawType().isEquivalentTo(Async.class)
+                                && annotation.as(Async.class).value().equals("listenerExecutor")));
+    }
 
     static ArchRule accessDeniedOnlyInIdentityAndSharedInternals(String root) {
         return noClasses()
