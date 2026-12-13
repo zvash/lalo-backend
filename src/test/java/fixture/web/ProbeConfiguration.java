@@ -52,6 +52,10 @@ public class ProbeConfiguration implements WebMvcConfigurer {
         }
         boolean otherIssuer = token.startsWith("test-other-");
         String subject = token.substring(otherIssuer ? "test-other-".length() : "test-".length());
+        // A second token for the same probe account.
+        if (subject.endsWith(".renewed")) {
+            subject = subject.substring(0, subject.length() - ".renewed".length());
+        }
         return Jwt.withTokenValue(token)
                 .header("alg", "none")
                 .issuer(otherIssuer ? "https://other.example" : "https://issuer.example")

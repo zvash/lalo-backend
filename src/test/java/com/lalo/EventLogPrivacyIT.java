@@ -3,6 +3,9 @@ package com.lalo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.lalo.identity.events.AccountEmailChanged;
+import com.lalo.identity.events.AccountProvisioned;
+import com.lalo.shared.UserId;
 import fixture.FreshLogging;
 import fixture.events.EventProbe;
 import fixture.events.EventRows;
@@ -94,6 +97,23 @@ class EventLogPrivacyIT {
 
         @Autowired
         EventResubmissionJob job;
+
+        @Test
+        void protectsEmailDuringMissingProfileFailureAndRetry(CapturedOutput output) {
+            int start = output.getAll().length();
+            var id = new UserId(UUID.randomUUID());
+            var canary = "private-" + UUID.randomUUID();
+            var change = new AccountEmailChanged(id, canary + "@example.test", 1);
+            probe.publish(change);
+            await().until(() -> repository.countByStatus(Status.FAILED) == 1);
+            await().until(() -> output.getAll().substring(start).contains("AccountEmailChangedListener.on"));
+
+            probe.publish(new AccountProvisioned(id, id.value() + "@example.test", "Test User", null));
+            ((MutableClock) clock).advance(Duration.ofMinutes(2));
+            job.resubmitFailedPublications();
+            await().until(() -> rows.count("organizations.apply-email-change") == 0);
+            assertThat(output.getAll().substring(start)).doesNotContain(canary);
+        }
 
         @Test
         void protectsEventAndExceptionDuringRecovery(CapturedOutput output) {

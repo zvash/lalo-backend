@@ -33,12 +33,20 @@ public class IdentityLinkRepository {
     }
 
     public Optional<Link> find(String issuer, String subject, String email) {
+        return find(issuer, subject, email, false);
+    }
+
+    public Link lock(String issuer, String subject, String email) {
+        return find(issuer, subject, email, true).orElseThrow();
+    }
+
+    private Optional<Link> find(String issuer, String subject, String email, boolean lock) {
         return jdbc.sql("""
                     select user_id, email, email_token_iat, email_version, status,
                            email = cast(? as public.citext) as same_email,
                            last_seen_at <= now() - interval '1 hour' as touch_due
                     from iam.identity_link where issuer = ? and subject = ?
-                    """)
+                    """ + (lock ? " for update" : ""))
                 .params(email, issuer, subject)
                 .query((rs, row) -> new Link(
                         new UserId(rs.getObject("user_id", UUID.class)),
@@ -60,6 +68,29 @@ public class IdentityLinkRepository {
                         .params(id.value(), issuer, subject, email, issuedAt.atOffset(ZoneOffset.UTC))
                         .update()
                 == 1;
+    }
+
+    public record AcceptedEmail(String email, long version) {
+        @Override
+        public String toString() {
+            return "AcceptedEmail[version=" + version + "]";
+        }
+    }
+
+    public AcceptedEmail advanceEmail(UserId id, String email, Instant issuedAt) {
+        return jdbc.sql("""
+                update iam.identity_link
+                set email_token_iat = :iat,
+                    email = case when email <> cast(:email as public.citext) then :email else email end,
+                    email_version = email_version + case when email <> cast(:email as public.citext) then 1 else 0 end
+                where user_id = :id and status = 'ACTIVE' and email_token_iat < :iat
+                returning email, email_version
+                """)
+                .param("id", id.value())
+                .param("email", email)
+                .param("iat", issuedAt.atOffset(ZoneOffset.UTC))
+                .query((rs, row) -> new AcceptedEmail(rs.getString(1), rs.getLong(2)))
+                .single();
     }
 
     public boolean touch(UserId id) {

@@ -144,11 +144,16 @@ class ProvisioningIT extends AccountHttpTestSupport {
         var owner = success(get(token()));
         var other = UUID.randomUUID().toString();
         var jwt = issuer.token(c -> c.subject(other).claim("email", email.toUpperCase(java.util.Locale.ROOT)));
+        // The successful owner's summary may finish after the client receives its response.
+        await().until(() -> output.getAll().contains("\"userId\":\"" + owner + "\""));
+        int start = output.getAll().length();
         var conflict = get(jwt);
         assertProblem(conflict, 409, """
                     {"type":"https://docs.lalo.example/errors/profile-email-conflict","title":"We could not set up your profile. Contact support.","status":409,"code":"PROFILE_EMAIL_CONFLICT"}
                     """);
-        assertThat(output.getAll()).doesNotContain(subject, owner.toString(), jwt);
+        await().until(() -> output.getAll().substring(start).contains("\"status\":409"));
+        assertThat(output.getAll()).doesNotContain(subject, other, jwt);
+        assertThat(output.getAll().substring(start)).doesNotContain("userId", owner.toString());
         assertThat(links(other)).isZero();
         assertThat(profiles()).isOne();
         jdbc.sql("update org.user_profile set email=? where user_id=?")
@@ -191,24 +196,25 @@ class ProvisioningIT extends AccountHttpTestSupport {
 
     @Test
     void onlyTouchesDueAccounts() {
-        var id = success(get(token()));
+        var jwt = token();
+        var id = success(get(jwt));
         jdbc.sql("update iam.identity_link set last_seen_at=now()-interval '59 minutes' where user_id=?")
                 .param(id)
                 .update();
         var before = version(id);
-        success(get(token()));
+        success(get(jwt));
         assertThat(version(id)).isEqualTo(before);
         jdbc.sql("update iam.identity_link set last_seen_at=now()-interval '1 hour' where user_id=?")
                 .param(id)
                 .update();
-        assertThat(burst(token())).isEqualTo(id);
+        assertThat(burst(jwt)).isEqualTo(id);
         var after = version(id);
         assertThat(jdbc.sql("select last_seen_at > now()-interval '1 minute' from iam.identity_link where user_id=?")
                         .param(id)
                         .query(Boolean.class)
                         .single())
                 .isTrue();
-        success(get(token()));
+        success(get(jwt));
         assertThat(version(id)).isEqualTo(after);
         assertSingleAccount();
     }

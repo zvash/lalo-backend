@@ -25,6 +25,21 @@ public class UserProfileRepository {
                     """).params(id.value(), email, name, name, zone, locale).update() == 1;
     }
 
+    public boolean applyEmail(UserId id, String email, long version) {
+        return jdbc.sql("""
+                update org.user_profile
+                set email = ?, email_version = ?, updated_at = now()
+                where user_id = ? and email_version < ?
+                """).params(email, version, id.value(), version).update() == 1;
+    }
+
+    public boolean exists(UserId id) {
+        return jdbc.sql("select exists(select 1 from org.user_profile where user_id = ?)")
+                .param(id.value())
+                .query(Boolean.class)
+                .single();
+    }
+
     public UserProfile require(UserId id) {
         return jdbc.sql("""
             select user_id, email, full_name, display_name, time_zone, locale
