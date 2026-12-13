@@ -75,6 +75,8 @@ logging:
         printer: com.lalo.shared.internal.logging.SafeStackTracePrinter
   level:
     org.springframework.modulith.events.core.DefaultEventPublicationRegistry: WARN
+    # Modulith 2.2 includes the exception message at INFO. The async handler logs safe frames.
+    "[org.springframework.modulith.events.support.CompletionRegisteringAdvisor$CompletionRegisteringMethodInterceptor]": WARN
     org.springframework.jdbc: INFO
     org.postgresql: INFO
     org.springframework.security: INFO

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
+import fixture.FreshLogging;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProbeConversations;
 import fixture.web.ProbeWebTest;
@@ -12,14 +13,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.AfterAllCallback;
-import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.extension.ExtensionContext;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.slf4j.event.Level;
-import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -38,27 +35,6 @@ class LogPrivacyIT {
     private static final String LIMITED = "/v1/probe/limited";
     private static final String CONVERSATION = "/v1/probe/orgs/{orgId}/conversations/{id}";
     private static final JsonMapper JSON = new JsonMapper();
-
-    // Boot initializes Logback and its console format once per JVM, even for different Spring test contexts.
-    static class FreshLogging implements BeforeAllCallback, AfterAllCallback {
-        private static final String FORMAT = "CONSOLE_LOG_STRUCTURED_FORMAT";
-        private String previous;
-
-        @Override
-        public void beforeAll(ExtensionContext context) {
-            previous = System.clearProperty(FORMAT);
-            LoggingSystem.get(getClass().getClassLoader()).cleanUp();
-        }
-
-        @Override
-        public void afterAll(ExtensionContext context) {
-            if (previous == null) {
-                System.clearProperty(FORMAT);
-            } else {
-                System.setProperty(FORMAT, previous);
-            }
-        }
-    }
 
     @Nested
     @ExtendWith(FreshLogging.class)
