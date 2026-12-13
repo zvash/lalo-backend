@@ -6,6 +6,7 @@ import static org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 import com.lalo.shared.CommonErrorCode;
 import com.lalo.shared.Idempotent;
 import com.lalo.shared.RateLimited;
+import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ArraySchema;
@@ -27,48 +28,48 @@ import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBooleanProperty("springdoc.api-docs.enabled")
-class OpenApiConfiguration {
+@Order(0)
+class OpenApiConfiguration implements OpenApiCustomizer {
     private static final String BEARER = "bearerAuth";
     private static final List<CommonErrorCode> ERRORS =
             List.of(VALIDATION_FAILED, UNAUTHENTICATED, NOT_FOUND, PAYLOAD_TOO_LARGE, INTERNAL_ERROR);
 
-    @Bean
-    OpenApiCustomizer publicApi() {
-        return api -> {
-            api.setInfo(new Info().title("Lalo API").version("1"));
-            api.setServers(List.of(new Server().url("/")));
-            api.setSecurity(List.of(new SecurityRequirement().addList(BEARER)));
-            var preview = api.getPaths().get("/v1/invitations/{token}");
-            if (preview != null && preview.getGet() != null) {
-                preview.getGet().setSecurity(List.of());
-            }
+    // Set default and public route security before modules add bearer-specific responses.
+    @Override
+    public void customise(OpenAPI api) {
+        api.setInfo(new Info().title("Lalo API").version("1"));
+        api.setServers(List.of(new Server().url("/")));
+        api.setSecurity(List.of(new SecurityRequirement().addList(BEARER)));
+        var preview = api.getPaths().get("/v1/invitations/{token}");
+        if (preview != null && preview.getGet() != null) {
+            preview.getGet().setSecurity(List.of());
+        }
 
-            var components = api.getComponents()
-                    .addSecuritySchemes(
-                            BEARER,
-                            new SecurityScheme()
-                                    .type(SecurityScheme.Type.HTTP)
-                                    .scheme("bearer")
-                                    .bearerFormat("JWT"))
-                    .addSchemas("Problem", problem())
-                    .addSchemas("FieldViolation", fieldViolation())
-                    .addSchemas(
-                            "ValidationProblem",
-                            new ObjectSchema()
-                                    .addAllOfItem(schemaRef("Problem"))
-                                    .addProperty("errors", new ArraySchema().items(schemaRef("FieldViolation"))));
-            for (var error : ERRORS) {
-                var schema = error == VALIDATION_FAILED ? "ValidationProblem" : "Problem";
-                var content = new Content()
-                        .addMediaType(APPLICATION_PROBLEM_JSON_VALUE, new MediaType().schema(schemaRef(schema)));
-                components.addResponses(
-                        error.code(),
-                        new ApiResponse().description(error.title()).content(content));
-            }
-        };
+        var components = api.getComponents()
+                .addSecuritySchemes(
+                        BEARER,
+                        new SecurityScheme()
+                                .type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer")
+                                .bearerFormat("JWT"))
+                .addSchemas("Problem", problem())
+                .addSchemas("FieldViolation", fieldViolation())
+                .addSchemas(
+                        "ValidationProblem",
+                        new ObjectSchema()
+                                .addAllOfItem(schemaRef("Problem"))
+                                .addProperty("errors", new ArraySchema().items(schemaRef("FieldViolation"))));
+        for (var error : ERRORS) {
+            var schema = error == VALIDATION_FAILED ? "ValidationProblem" : "Problem";
+            var content = new Content()
+                    .addMediaType(APPLICATION_PROBLEM_JSON_VALUE, new MediaType().schema(schemaRef(schema)));
+            components.addResponses(
+                    error.code(), new ApiResponse().description(error.title()).content(content));
+        }
     }
 
     @Bean

@@ -54,6 +54,14 @@ class OpenApiDocumentIT {
         var preview = paths.get("/v1/invitations/{token}").get("get");
         assertThat(preview.get("security").isArray()).isTrue();
         assertThat(preview.get("security").isEmpty()).isTrue();
+        assertThat(preview.get("responses").propertyNames()).doesNotContain("403", "409");
+        for (var operation : paths.get("/v1/me").values()) {
+            assertThat(operation.has("parameters")).isFalse();
+            assertThat(operation.at("/responses/403/$ref").asString())
+                    .isEqualTo("#/components/responses/EMAIL_NOT_VERIFIED");
+            assertThat(operation.at("/responses/409/$ref").asString())
+                    .isEqualTo("#/components/responses/PROFILE_EMAIL_CONFLICT");
+        }
         assertThat(paths.get("/v1/invitations/{token}/accept").get("post").has("security"))
                 .isFalse();
     }
@@ -97,7 +105,10 @@ class OpenApiDocumentIT {
         assertThat(create.at("/responses/409/headers/Retry-After/schema/type").asString())
                 .isEqualTo("integer");
         var echo = paths.get("/v1/probe/echo").get("post");
-        assertThat(echo.toString()).doesNotContain("Idempotency-Key", "409", "422");
+        assertThat(create.at("/responses/409/description").asString()).contains("PROFILE_EMAIL_CONFLICT");
+        assertThat(echo.toString()).doesNotContain("Idempotency-Key", "422");
+        assertThat(echo.at("/responses/409/$ref").asString())
+                .isEqualTo("#/components/responses/PROFILE_EMAIL_CONFLICT");
     }
 
     @Test

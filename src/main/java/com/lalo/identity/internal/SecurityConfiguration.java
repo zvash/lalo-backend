@@ -49,6 +49,8 @@ class SecurityConfiguration {
                         .permitAll()
                         .anyRequest()
                         .authenticated())
+                // The stateless API accepts bearer tokens only. Missing tokens must reach the 401 entry point.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**"))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(
                         errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(denied))

@@ -1,6 +1,16 @@
 {
   "components" : {
     "responses" : {
+      "EMAIL_NOT_VERIFIED" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/Problem"
+            }
+          }
+        },
+        "description" : "Verify your email address first."
+      },
       "INTERNAL_ERROR" : {
         "content" : {
           "application/problem+json" : {
@@ -30,6 +40,16 @@
           }
         },
         "description" : "The request is too large."
+      },
+      "PROFILE_EMAIL_CONFLICT" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/Problem"
+            }
+          }
+        },
+        "description" : "We could not set up your profile. Contact support."
       },
       "UNAUTHENTICATED" : {
         "content" : {
@@ -68,6 +88,30 @@
         "required" : [ "field", "message", "reason" ],
         "type" : "object"
       },
+      "MeResponse" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "locale" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Problem" : {
         "properties" : {
           "code" : {
@@ -101,6 +145,31 @@
         "required" : [ "code", "status", "title", "traceId", "type" ],
         "type" : "object"
       },
+      "UpdateMeRequest" : {
+        "description" : "Missing and null fields stay unchanged. Change your email in Keycloak.",
+        "properties" : {
+          "displayName" : {
+            "maxLength" : 100,
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : [ "string", "null" ]
+          },
+          "fullName" : {
+            "maxLength" : 100,
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : [ "string", "null" ]
+          },
+          "locale" : {
+            "description" : "A BCP 47 language tag.",
+            "maxLength" : 35,
+            "type" : [ "string", "null" ]
+          },
+          "timeZone" : {
+            "description" : "UTC or a named IANA region.",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "ValidationProblem" : {
         "allOf" : [ {
           "$ref" : "#/components/schemas/Problem"
@@ -129,7 +198,91 @@
     "version" : "1"
   },
   "openapi" : "3.1.0",
-  "paths" : { },
+  "paths" : {
+    "/v1/me" : {
+      "get" : {
+        "operationId" : "get",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "me-controller" ]
+      },
+      "patch" : {
+        "operationId" : "update",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateMeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    }
+  },
   "security" : [ {
     "bearerAuth" : [ ]
   } ],
