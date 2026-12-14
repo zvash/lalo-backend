@@ -26,11 +26,32 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
             "lalo.events.resubmission.cron=-"
         })
 @Import({IsolatedPostgresTestConfiguration.class, IsolatedValkeyTestConfiguration.class, MailTestConfiguration.class})
-@DirtiesContext
+@TestExecutionListeners(
+        listeners = IsolationSuitesIT.CloseAfterBoth.class,
+        mergeMode = TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
 @Tag("isolation")
 @Execution(ExecutionMode.SAME_THREAD)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class IsolationSuitesIT {
+    // Nested classes inherit @DirtiesContext and would close the shared database after the first suite.
+    public static class CloseAfterBoth implements TestExecutionListener {
+        @Override
+        public void afterTestClass(TestContext test) {
+            if (test.getTestClass() == IsolationSuitesIT.class)
+                test.markApplicationContextDirty(DirtiesContext.HierarchyMode.CURRENT_LEVEL);
+        }
+    }
+
+    @Nested
+    class ConversationIsolation {
+        @Test
+        @DisplayName("NFR-10 conversation coverage")
+        void coverage(@Autowired WebApplicationContext shared) {
+            require(shared == context, "shared context");
+            passed(fixture.isolation.conversation.ConversationCase.findings(doc, ConversationIsolationCatalog.CASES));
+        }
+    }
+
     @DynamicPropertySource
     static void keycloak(DynamicPropertyRegistry registry) {
         DevKeycloak.CONTAINER.start();

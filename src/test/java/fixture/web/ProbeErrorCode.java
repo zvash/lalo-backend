@@ -2,7 +2,7 @@ package fixture.web;
 
 import com.lalo.shared.ErrorCode;
 
-enum ProbeErrorCode implements ErrorCode {
+public enum ProbeErrorCode implements ErrorCode {
     CONVERSATION_NOT_FOUND(404, "We could not find this conversation."),
     NOT_ACTIVE_MEMBERS(422, "Some people are not active members of this organization.");
 
