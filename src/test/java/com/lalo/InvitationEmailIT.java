@@ -57,4 +57,46 @@ class InvitationEmailIT extends InvitationMailSupport {
         outcome("SKIPPED", 1);
         assertThat(box.messages(address).size()).isZero();
     }
+
+    @Test
+    void resendAndDuplicate(
+            @org.springframework.beans.factory.annotation.Autowired
+                    org.testcontainers.postgresql.PostgreSQLContainer db) {
+        create();
+        var old = offers.path(owner.org, id);
+        offers.expire(id);
+        var event = new com.lalo.organizations.events.InvitationResent(id, owner.org, owner.user, 2);
+        sender.hold();
+        try {
+            expect(owner.send("POST", owner.path + "/invitations/" + id + "/resend", null, UUID.randomUUID()), 200);
+            org.awaitility.Awaitility.await()
+                    .until(() -> rows.jdbc()
+                                    .sql(
+                                            "select count(*) from modulith.event_publication where serialized_event like ? and status='PROCESSING'")
+                                    .param("%" + id + "%")
+                                    .query(Integer.class)
+                                    .single()
+                            == 1);
+            probe.publish(event);
+            org.awaitility.Awaitility.await().until(() -> fixture.db.LockWaits.count(db) > 0);
+        } finally {
+            sender.release();
+        }
+        publish();
+        outcome("SKIPPED", 1);
+        probe.publish(event);
+        outcome("SKIPPED", 1);
+        assertThat(rows.jdbc()
+                        .sql("select status||attempts from notify.email_log where dedupe_key=?")
+                        .param("invitation:" + id + ":2")
+                        .query(String.class)
+                        .single())
+                .isEqualTo("SENT1");
+        var messages = box.messages(address);
+        assertThat(messages.size()).isOne();
+        var next = "/v1/invitations/" + Mailbox.tokenIn(messages.getFirst());
+        assertThat(next.equals(old)).isFalse();
+        expect(owner.get(next), 200);
+        expect(owner.get(old), 404);
+    }
 }

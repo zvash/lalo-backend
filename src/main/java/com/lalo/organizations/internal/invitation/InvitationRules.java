@@ -22,4 +22,11 @@ final class InvitationRules {
             case PENDING -> {}
         }
     }
+
+    static void requireResendable(StoredInvitation row, java.time.Instant at) {
+        if (row.status() != InvitationStatus.PENDING) throw new ApiException(INVITATION_NOT_PENDING);
+        if (row.sendNumber() >= 5) throw new ApiException(INVITATION_SEND_LIMIT);
+        var next = row.lastSentAt().plusSeconds(300);
+        if (next.isAfter(at)) throw ApiException.rateLimited(java.time.Duration.between(at, next));
+    }
 }

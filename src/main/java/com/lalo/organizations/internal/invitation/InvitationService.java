@@ -122,4 +122,51 @@ public class InvitationService {
                         : offers.get(a))
                 .toList();
     }
+
+    private StoredInvitation lockManaged(UserId caller, OrgId org, UUID id) {
+        var locked = organizations.lock(org);
+        access.check(caller, org, Permission.INVITATION_MANAGE);
+        locked.orElseThrow();
+        if (!invitations.lock(org, id)) throw InvitationRules.notFound();
+        return invitations.stored(org, id).orElseThrow(InvitationRules::notFound);
+    }
+
+    @Transactional
+    public InvitationView resend(UserId caller, OrgId org, UUID id) {
+        var row = lockManaged(caller, org, id);
+        if (row.role() == InvitationRole.ADMIN) access.check(caller, org, Permission.ADMIN_INVITE);
+        var at = invitations.databaseTime(org);
+        InvitationRules.requireResendable(row, at);
+        var view = invitations.restart(org, id, at);
+        audit.append(new AuditEntry(
+                AuditAction.INVITATION_RESENT,
+                org,
+                caller,
+                AuditTargetType.INVITATION,
+                id,
+                Map.of("role", row.role().name())));
+        events.publishEvent(new InvitationResent(id, org, caller, row.sendNumber() + 1));
+        return view;
+    }
+
+    @Transactional
+    public void revoke(UserId caller, OrgId org, UUID id) {
+        var row = lockManaged(caller, org, id);
+        switch (row.status()) {
+            case REVOKED, EXPIRED -> {
+                return;
+            }
+            case ACCEPTED -> throw new ApiException(OrganizationsErrorCode.INVITATION_NOT_PENDING);
+            case PENDING -> {}
+        }
+        invitations.revoke(org, id);
+        audit.append(new AuditEntry(
+                AuditAction.INVITATION_REVOKED,
+                org,
+                caller,
+                AuditTargetType.INVITATION,
+                id,
+                Map.of("role", row.role().name())));
+        events.publishEvent(new InvitationRevoked(id, org, caller));
+    }
 }

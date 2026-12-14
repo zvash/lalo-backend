@@ -28,4 +28,11 @@ public record InvitationQueries(InvitationRepository invitations, CursorCodec co
                 mapper,
                 codec);
     }
+
+    public InvitationRole offeredRole(OrgId org, java.util.UUID id) {
+        return invitations
+                .stored(org, id)
+                .orElseThrow(InvitationRules::notFound)
+                .role();
+    }
 }

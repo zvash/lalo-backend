@@ -7,6 +7,8 @@ public enum OrganizationsErrorCode implements ErrorCode {
     INVITATION_ALREADY_USED(409, "This invitation was already used."),
     INVITATION_EXPIRED(410, "This invitation has expired."),
     INVITATION_EMAIL_MISMATCH(403, "This invitation is for a different email address."),
+    INVITATION_NOT_PENDING(409, "You can only change a pending invitation."),
+    INVITATION_SEND_LIMIT(409, "This invitation was sent too many times."),
     INVITATION_NOT_FOUND(404, "We could not find this invitation."),
     PROFILE_EMAIL_CONFLICT(409, "We could not set up your profile. Contact support."),
     MEMBER_NOT_FOUND(404, "We could not find this member."),

@@ -304,4 +304,19 @@ class OrganizationEventsModuleIT {
                     .isEqualTo(3);
         }
     }
+
+    @Test
+    void managementEvents(Scenario scenario, PublishedEvents events) {
+        seed();
+        var offers = new fixture.organizations.InvitationRows(jdbc, invitationTx, links);
+        var id = offers.create(org, owner, "a@b.test", "MEMBER");
+        offers.expire(id);
+        scenario.stimulate(() -> invites.resend(owner, org, id))
+                .andWaitForEventOfType(InvitationResent.class)
+                .matching(e -> e.invitationId().equals(id))
+                .toArriveAndVerify(e -> assertThat(e).isEqualTo(new InvitationResent(id, org, owner, 2)));
+        invites.revoke(owner, org, id);
+        invites.revoke(owner, org, id);
+        assertThat(events.ofType(InvitationRevoked.class)).containsExactly(new InvitationRevoked(id, org, owner));
+    }
 }

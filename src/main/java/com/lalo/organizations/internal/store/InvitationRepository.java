@@ -186,17 +186,52 @@ returning i.email, o.name, p.display_name, i.expires_at
         if (status != null) sql.param("status", status.name());
         if (after != null)
             sql.param("at", java.sql.Timestamp.from(after.createdAt())).param("id", after.id());
-        return sql.query((rs, n) -> new InvitationView(
-                        rs.getObject(1, UUID.class),
-                        rs.getString(2),
-                        InvitationRole.valueOf(rs.getString(3)),
-                        InvitationStatus.valueOf(rs.getString(4)),
-                        rs.getObject(5, UUID.class),
-                        rs.getTimestamp(6).toInstant(),
-                        rs.getTimestamp(7).toInstant(),
-                        rs.getTimestamp(8).toInstant(),
-                        rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant(),
-                        rs.getObject(10, UUID.class)))
-                .list();
+        return sql.query(VIEW).list();
+    }
+
+    private static final org.springframework.jdbc.core.RowMapper<InvitationView> VIEW = (rs, n) -> new InvitationView(
+            rs.getObject(1, UUID.class),
+            rs.getString(2),
+            InvitationRole.valueOf(rs.getString(3)),
+            InvitationStatus.valueOf(rs.getString(4)),
+            rs.getObject(5, UUID.class),
+            rs.getTimestamp(6).toInstant(),
+            rs.getTimestamp(7).toInstant(),
+            rs.getTimestamp(8).toInstant(),
+            rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant(),
+            rs.getObject(10, UUID.class));
+
+    public Optional<StoredInvitation> stored(OrgId org, UUID id) {
+        return jdbc.sql("select role,status,send_number,last_sent_at from org.invitation where org_id=? and id=?")
+                .params(org.value(), id)
+                .query((r, n) -> new StoredInvitation(
+                        InvitationRole.valueOf(r.getString(1)),
+                        InvitationStatus.valueOf(r.getString(2)),
+                        r.getInt(3),
+                        r.getTimestamp(4).toInstant()))
+                .optional();
+    }
+
+    public InvitationView restart(OrgId org, UUID id, Instant at) {
+        return jdbc.sql("""
+ update org.invitation set send_number=send_number+1,token_hash=null,last_sent_at=?,expires_at=?
+ where org_id=? and id=? and status='PENDING'
+ returning id,email,role,status,invited_by,created_at,last_sent_at,expires_at,accepted_at,accepted_by
+ """)
+                .params(
+                        java.sql.Timestamp.from(at),
+                        java.sql.Timestamp.from(at.plus(Duration.ofDays(7))),
+                        org.value(),
+                        id)
+                .query(VIEW)
+                .single();
+    }
+
+    public void revoke(OrgId org, UUID id) {
+        if (jdbc.sql(
+                                "update org.invitation set status='REVOKED',ended_at=statement_timestamp() where org_id=? and id=? and status='PENDING'")
+                        .params(org.value(), id)
+                        .update()
+                != 1) throw new IllegalStateException();
     }
 }
