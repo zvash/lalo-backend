@@ -7,11 +7,14 @@ import com.lalo.PostgresTestConfiguration;
 import com.lalo.organizations.events.*;
 import com.lalo.organizations.internal.membership.*;
 import com.lalo.organizations.internal.organization.*;
+import com.lalo.shared.ApiException;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import com.lalo.shared.UuidV7;
 import fixture.organizations.MembershipRows;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +24,10 @@ import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.PublishedEvents;
 import org.springframework.modulith.test.Scenario;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionTemplate;
 
+@org.springframework.test.context.TestPropertySource(properties = "lalo.organizations.max-members=3")
 @ApplicationModuleTest(mode = ApplicationModuleTest.BootstrapMode.DIRECT_DEPENDENCIES)
 @Import(PostgresTestConfiguration.class)
 class OrganizationEventsModuleIT {
@@ -66,10 +72,11 @@ class OrganizationEventsModuleIT {
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.lalo.identity.SecurityAuditLog audit;
 
-    final OrgId org = new OrgId(UUID.randomUUID());
+    OrgId org;
     final UserId member = new UserId(UUID.randomUUID());
 
     void seed() {
+        org = new OrgId(ids.generateId());
         var rows = new MembershipRows(jdbc);
         rows.put(
                 org,
@@ -125,5 +132,95 @@ class OrganizationEventsModuleIT {
                 .isEqualTo("ACTIVE");
         assertThat(events.ofType(MemberRemoved.class)).isEmpty();
         assertThat(events.ofType(MemberRoleChanged.class)).isEmpty();
+    }
+
+    @Autowired
+    TransactionTemplate tx;
+
+    UserId candidate() {
+        var user = new UserId(ids.generateId());
+        new MembershipRows(jdbc).profile(user);
+        return user;
+    }
+
+    boolean join(UserId user) {
+        return tx.execute(status -> memberships.join(org, user, MemberRole.ADMIN));
+    }
+
+    @Test
+    void limitAndRejoin(PublishedEvents events) {
+        seed();
+        var third = candidate();
+        var fourth = candidate();
+        assertThatThrownBy(() -> memberships.join(org, third, MemberRole.ADMIN))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertThat(join(third)).isTrue();
+        assertThat(join(member)).isFalse();
+        assertThatThrownBy(() -> join(fourth)).hasMessage("MEMBER_LIMIT_REACHED");
+        assertThat(jdbc.sql("select role from org.membership where org_id=? and user_id=?")
+                        .params(org.value(), member.value())
+                        .query(String.class)
+                        .single())
+                .isEqualTo("MEMBER");
+        assertThat(jdbc.sql("select count(*) from org.membership where org_id=?")
+                        .param(org.value())
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(3);
+        memberships.leave(member, org);
+        memberships.remove(owner, org, third);
+        assertThat(join(fourth)).isTrue();
+        assertThat(join(member)).isTrue();
+        assertThat(jdbc.sql("""
+            select role='ADMIN' and status='ACTIVE' and ended_at is null and ended_by is null
+            from org.membership where org_id=? and user_id=?
+            """)
+                        .params(org.value(), member.value())
+                        .query(Boolean.class)
+                        .single())
+                .isTrue();
+        assertThat(events.ofType(MemberJoined.class))
+                .containsExactly(
+                        new MemberJoined(org, third, MemberRole.ADMIN),
+                        new MemberJoined(org, fourth, MemberRole.ADMIN),
+                        new MemberJoined(org, member, MemberRole.ADMIN));
+    }
+
+    @org.junit.jupiter.api.RepeatedTest(10)
+    void lastPlace() throws Exception {
+        seed();
+        assertThat(jdbc.sql("select count(*) from org.membership where org_id=?")
+                        .param(org.value())
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(2);
+        var barrier = new CyclicBarrier(2);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var tasks = List.of(candidate(), candidate()).stream()
+                    .map(user -> pool.submit(() -> tx.execute(status -> {
+                        try {
+                            barrier.await(10, TimeUnit.SECONDS);
+                        } catch (Exception e) {
+                            throw new IllegalStateException(e);
+                        }
+                        return memberships.join(org, user, MemberRole.ADMIN);
+                    })))
+                    .toList();
+            int won = 0;
+            for (var task : tasks) {
+                try {
+                    assertThat(task.get()).isTrue();
+                    won++;
+                } catch (ExecutionException e) {
+                    assertThat(e.getCause()).isInstanceOf(ApiException.class).hasMessage("MEMBER_LIMIT_REACHED");
+                }
+            }
+            assertThat(won).isOne();
+            assertThat(jdbc.sql("select count(*) from org.membership where org_id=? and status='ACTIVE'")
+                            .param(org.value())
+                            .query(Integer.class)
+                            .single())
+                    .isEqualTo(3);
+        }
     }
 }

@@ -8,10 +8,12 @@ import com.lalo.identity.AccessPolicy;
 import com.lalo.identity.AuditEntry;
 import com.lalo.identity.Permission;
 import com.lalo.identity.SecurityAuditLog;
+import com.lalo.organizations.events.MemberJoined;
 import com.lalo.organizations.events.MemberRemoved;
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.events.MemberRoleChanged;
 import com.lalo.organizations.events.RemovalReason;
+import com.lalo.organizations.internal.OrganizationsErrorCode;
 import com.lalo.organizations.internal.store.MembershipRepository;
 import com.lalo.organizations.internal.store.OrganizationRepository;
 import com.lalo.shared.ApiException;
@@ -20,8 +22,10 @@ import com.lalo.shared.UserId;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+@org.springframework.boot.context.properties.EnableConfigurationProperties(OrganizationLimits.class)
 @Service
 public class MembershipService {
     private final OrganizationRepository organizations;
@@ -30,7 +34,10 @@ public class MembershipService {
     private final ApplicationEventPublisher events;
     private final AccessPolicy access;
 
+    private final OrganizationLimits limits;
+
     MembershipService(
+            OrganizationLimits limits,
             OrganizationRepository organizations,
             MembershipRepository memberships,
             SecurityAuditLog audit,
@@ -41,6 +48,7 @@ public class MembershipService {
         this.audit = audit;
         this.events = events;
         this.access = access;
+        this.limits = limits;
     }
 
     @Transactional
@@ -87,5 +95,16 @@ public class MembershipService {
         var locked = organizations.lock(org);
         access.check(caller, org, permission);
         locked.orElseThrow(IllegalStateException::new);
+    }
+    /** Invitation acceptance and direct add must first lock the organization and recheck authority in this transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean join(OrgId org, UserId user, MemberRole role) {
+        organizations.lock(org).orElseThrow(IllegalStateException::new);
+        if (memberships.findActive(org, user).isPresent()) return false; // milestone 9 decides the response
+        if (memberships.activeCount(org) >= limits.maxMembers())
+            throw new ApiException(OrganizationsErrorCode.MEMBER_LIMIT_REACHED);
+        memberships.upsertActive(org, user, role); // reuses an ended row: new joined_at, clears ended_*
+        events.publishEvent(new MemberJoined(org, user, role));
+        return true;
     }
 }

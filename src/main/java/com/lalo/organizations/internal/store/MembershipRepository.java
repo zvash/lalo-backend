@@ -183,4 +183,23 @@ order by m.joined_at,m.org_id limit ?
                         .update()
                 != 1) throw new IllegalStateException();
     }
+
+    public long activeCount(OrgId org) {
+        return jdbc.sql("select count(*) from org.membership where org_id=? and status='ACTIVE'")
+                .param(org.value())
+                .query(Long.class)
+                .single();
+    }
+
+    public void upsertActive(OrgId org, UserId user, MemberRole role) {
+        if (jdbc.sql("""
+            insert into org.membership (org_id,user_id,role,joined_at)
+            values (?,?,?,clock_timestamp())
+            on conflict (org_id,user_id) do update
+            set role=excluded.role, status='ACTIVE', joined_at=excluded.joined_at,
+                ended_at=null, ended_by=null
+            where membership.status <> 'ACTIVE'
+            """).params(org.value(), user.value(), role.name()).update() != 1)
+            throw new IllegalStateException();
+    }
 }

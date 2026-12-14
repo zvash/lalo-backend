@@ -85,6 +85,8 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  organizations:
+    max-members: 10000  # ORG-16, operators can change it
   identity:
     events-client:
       client-id: lalo-backend-events

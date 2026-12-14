@@ -6,6 +6,7 @@ public enum OrganizationsErrorCode implements ErrorCode {
     PROFILE_EMAIL_CONFLICT(409, "We could not set up your profile. Contact support."),
     MEMBER_NOT_FOUND(404, "We could not find this member."),
     LAST_OWNER(409, "An organization needs at least one Owner."),
+    MEMBER_LIMIT_REACHED(409, "This organization has reached its member limit."),
     SLUG_TAKEN(409, "This short name is already in use.");
     private final int httpStatus;
     private final String title;
