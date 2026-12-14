@@ -5,7 +5,7 @@ MVNW := ./mvnw
 # make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
 TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 
-.PHONY: help up run down reset ps logs token test verify it openapi test-ps test-clean format docs
+.PHONY: help up run down reset ps logs token seed test verify it openapi test-ps test-clean format docs
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -33,6 +33,9 @@ token: ## Print an access token: make token USER=mehmet
 	@curl -sf http://localhost:8180/realms/lalo/protocol/openid-connect/token \
 		-d grant_type=password -d client_id=lalo-dev-cli \
 		--data-urlencode username=$(TOKEN_USER) -d password=Local-dev-pass-1 | jq -r .access_token
+
+seed: ## Create the sample organizations and members (TRD 14.8)
+	@dev/seed/seed.sh
 
 test: ## Run unit and architecture tests without Docker
 	$(MVNW) test

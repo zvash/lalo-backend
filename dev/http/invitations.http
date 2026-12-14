@@ -9,3 +9,36 @@ Idempotency-Key: {{idempotencyKey}}
 ### Pending invitations
 GET {{baseUrl}}/v1/orgs/{{orgId}}/invitations?status=PENDING
 Authorization: Bearer {{token}}
+
+### F2 step 2. Open Mailpit at http://localhost:8025 and copy the part after # into invitationToken.
+### Preview is public. Do not send an Authorization header.
+GET {{baseUrl}}/v1/invitations/{{invitationToken}}
+
+### F2 step 3. Sign in as Ines with make token USER=ines and use the result as inviteeToken.
+POST {{baseUrl}}/v1/invitations/{{invitationToken}}/accept
+Authorization: Bearer {{inviteeToken}}
+
+### Check Ines's organizations
+GET {{baseUrl}}/v1/orgs
+Authorization: Bearer {{inviteeToken}}
+
+### Check active members as Olivia
+GET {{baseUrl}}/v1/orgs/{{orgId}}/members?status=ACTIVE
+Authorization: Bearer {{token}}
+
+### Create a separate pending invitation. Copy items[0].invitationId to invitationId.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/invitations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: {{$uuid}}
+
+{"emails":["pending@acme.test"],"role":"MEMBER"}
+
+### Wait at least five minutes before requesting a fresh link.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/invitations/{{invitationId}}/resend
+Authorization: Bearer {{token}}
+Idempotency-Key: {{$uuid}}
+
+### Revoke the pending invitation
+DELETE {{baseUrl}}/v1/orgs/{{orgId}}/invitations/{{invitationId}}
+Authorization: Bearer {{token}}

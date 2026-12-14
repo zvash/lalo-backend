@@ -30,7 +30,7 @@ Content-Type: application/json
 
 {"description":"Design team"}
 
-### Change another member's role after they join (milestone 9)
+### Change another member's role after they join
 PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/{{userId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
