@@ -1,0 +1,41 @@
+package com.lalo;
+
+import static fixture.isolation.IsolationCase.*;
+import static fixture.isolation.Resource.*;
+
+import fixture.isolation.IsolationCatalog;
+import java.util.*;
+
+/** TRD 12.4: one entry per public operation. Add the entry in the pull request that adds the operation. */
+final class TenantIsolationCatalog {
+    static final IsolationCatalog CASES = IsolationCatalog.of(
+            // Organizations (milestone 8)
+            tenant("GET /v1/orgs/{orgId}"),
+            tenant("PATCH /v1/orgs/{orgId}").body(Map.of("name", "Intruder")),
+            tenant("GET /v1/orgs/{orgId}/members"),
+            tenant("PATCH /v1/orgs/{orgId}/members/{userId}")
+                    .body(Map.of("role", "ADMIN"))
+                    .resource("userId", A_MEMBER),
+            tenant("DELETE /v1/orgs/{orgId}/members/{userId}").resource("userId", A_MEMBER),
+            tenant("POST /v1/orgs/{orgId}/leave"),
+            // Invitations (milestone 9)
+            tenant("GET /v1/orgs/{orgId}/invitations"),
+            tenant("POST /v1/orgs/{orgId}/invitations")
+                    .body(Map.of("emails", List.of("intruder@isolation.test"), "role", "MEMBER")),
+            tenant("POST /v1/orgs/{orgId}/invitations/{id}/resend").resource("id", A_INVITATION),
+            tenant("DELETE /v1/orgs/{orgId}/invitations/{id}").resource("id", A_INVITATION),
+            // Identity (milestone 7)
+            tenant("GET /v1/orgs/{orgId}/audit-log"),
+            // No organization in the request (Q6)
+            ownData("GET /v1/me", "USR-01: own profile and active memberships", Check.PROFILE),
+            ownData("PATCH /v1/me", "USR-02: changes only the caller", Check.PATCH_PROFILE)
+                    .body(Map.of("displayName", "Changed Gus")),
+            ownData("GET /v1/orgs", "USR-04: own active organizations", Check.MY_ORGS),
+            ownData("POST /v1/orgs", "ORG-01: a taken slug never names its holder", Check.SLUG_CONFLICT)
+                    .body(Map.of("name", "Other", "slug", "acme-sample")),
+            token("GET /v1/invitations/{token}", "ORG-06: the token holder sees three fields", Check.PREVIEW),
+            token(
+                    "POST /v1/invitations/{token}/accept",
+                    "ORG-05: another verified address cannot use it",
+                    Check.MISMATCH));
+}

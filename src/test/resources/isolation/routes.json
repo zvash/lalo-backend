@@ -1,0 +1,16 @@
+{
+  "security": [{"bearerAuth":[]}],
+  "paths":{
+    "/v1/x/{orgId}/{id}":{
+      "parameters":[{"$ref":"#/components/parameters/org"},{"name":"id","in":"path","required":true,"schema":{"format":"uuid"}}],
+      "post":{"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Input"}}}}},
+      "delete":{}
+    },
+    "/v1/me":{"get":{}},
+    "/v1/invitations/{token}":{"get":{"security":[],"parameters":[{"name":"token","in":"path","required":true,"schema":{"type":"string"}}]}}
+  },
+  "components":{
+    "parameters":{"org":{"in":"path","name":"orgId","required":true,"schema":{"format":"uuid"}}},
+    "schemas":{"Input":{"type":"object","required":["name"]}}
+  }
+}
