@@ -64,7 +64,9 @@ docs: ## Write the module diagrams and canvases to target/spring-modulith-docs
 	$(MVNW) test -Dtest=DocumentationTests
 
 isolation: ## Run tenant and conversation isolation checks
+	@mkdir -p target && touch target/isolation-start
 	$(MVNW) verify -Dgroups=isolation -DfailIfNoTests=true
+	@bash dev/isolation/check-reports.sh target/isolation-start
 
 smoke: ## Check F1, F2 and ID-05 against a running stack (TRD 14.10)
 	@$(MVNW) -Psmoke test-compile failsafe:integration-test failsafe:verify
