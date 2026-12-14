@@ -5,21 +5,37 @@ import com.lalo.organizations.internal.organization.Slug;
 import com.lalo.shared.CodePointLength;
 import com.lalo.shared.NullOrNotBlank;
 import com.lalo.shared.Text;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 import org.jspecify.annotations.Nullable;
 
 record UpdateOrganizationRequest(
-        @Nullable @NullOrNotBlank @CodePointLength(max = 100) @Pattern(regexp = Text.SINGLE_LINE_PATTERN)
+        @Schema(
+                types = {"string", "null"},
+                maxLength = 100)
+        @Nullable
+        @NullOrNotBlank
+        @CodePointLength(max = 100)
+        @Pattern(regexp = Text.SINGLE_LINE_PATTERN)
         String name,
 
-        @Nullable @NullOrNotBlank @Size(min = 3, max = 40) @Pattern(regexp = Slug.PATTERN)
+        @Schema(types = {"string", "null"})
+        @Nullable
+        @NullOrNotBlank
+        @Size(min = 3, max = 40)
+        @Pattern(regexp = Slug.PATTERN)
         String slug,
 
-        @Nullable @CodePointLength(max = 500) String description) {
+        @Schema(
+                types = {"string", "null"},
+                maxLength = 500)
+        @Nullable
+        @CodePointLength(max = 500)
+        String description) {
     UpdateOrganizationRequest {
         name = Text.singleLine(name);
         slug = Slug.normalize(slug);
-        description = Text.multiLine(description); // Q3
+        description = Text.multiLine(description);
     }
 
     OrganizationChanges changes() {

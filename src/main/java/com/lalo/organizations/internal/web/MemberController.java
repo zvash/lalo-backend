@@ -11,8 +11,14 @@ import com.lalo.shared.ApiException;
 import com.lalo.shared.CommonErrorCode;
 import com.lalo.shared.CursorPage;
 import com.lalo.shared.CursorQuery;
+import com.lalo.shared.FieldViolation;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -33,20 +39,17 @@ class MemberController {
         this.access = access;
     }
 
-    @io.swagger.v3.oas.annotations.Operation(
+    @Operation(
             description =
                     "Member details require MEMBER_DETAILS_READ. Members see active users only. Owners and Admins see all statuses by default.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-            responseCode = "200",
-            description = "Members in user ID order.",
-            useReturnTypeSchema = true)
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+    @ApiResponse(responseCode = "200", description = "Members in user ID order.", useReturnTypeSchema = true)
+    @ApiResponse(
             responseCode = "403",
             description = "FORBIDDEN when a Member requests LEFT or REMOVED.",
             content =
-                    @io.swagger.v3.oas.annotations.media.Content(
+                    @Content(
                             mediaType = "application/problem+json",
-                            schema = @io.swagger.v3.oas.annotations.media.Schema(ref = "#/components/schemas/Problem")))
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.ORG_READ)
     @GetMapping("/v1/orgs/{orgId}/members")
     CursorPage<MemberResponse> list(
@@ -57,7 +60,7 @@ class MemberController {
         var org = new OrgId(orgId);
         boolean details = access.allows(me.userId(), org, Permission.MEMBER_DETAILS_READ); // TRD 12.3, Q14
         if (!details && status != null && status != MemberStatus.ACTIVE)
-            throw new ApiException(CommonErrorCode.FORBIDDEN); // Q8
+            throw new ApiException(CommonErrorCode.FORBIDDEN);
         return members.page(org, details ? status : MemberStatus.ACTIVE, query, row -> MemberResponse.of(row, details));
     }
 
@@ -66,17 +69,31 @@ class MemberController {
     MemberResponse changeRole(
             CurrentUser me,
             @PathVariable UUID orgId,
-            @PathVariable UUID userId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId,
             @Valid @RequestBody ChangeRoleRequest request) {
         return MemberResponse.of(
-                service.changeRole(me.userId(), new OrgId(orgId), new UserId(userId), request.role()), true);
+                service.changeRole(me.userId(), new OrgId(orgId), parseUser(userId), request.role()), true);
     }
 
     @RequiresPermission(Permission.MEMBER_REMOVE)
     @DeleteMapping("/v1/orgs/{orgId}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    ResponseEntity<Void> remove(CurrentUser me, @PathVariable UUID orgId, @PathVariable UUID userId) {
-        service.remove(me.userId(), new OrgId(orgId), new UserId(userId));
+    ResponseEntity<Void> remove(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId) {
+        service.remove(me.userId(), new OrgId(orgId), parseUser(userId));
         return ResponseEntity.noContent().build();
+    }
+
+    private static UserId parseUser(String userId) {
+        try {
+            var id = UUID.fromString(userId);
+            if (id.toString().equalsIgnoreCase(userId)) return new UserId(id);
+        } catch (IllegalArgumentException ignored) {
+            /* Use the same error for every malformed UUID. */
+        }
+        throw ApiException.validation(
+                java.util.List.of(new FieldViolation("userId", "INVALID_FORMAT", "Use the correct format.")));
     }
 }

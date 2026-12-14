@@ -33,6 +33,7 @@ class RoleChangeIT {
     @Test
     void changes() {
         rows.put(r.org, r.user, OWNER, ACTIVE);
+        error(r.send("DELETE", r.path + "/members/1-2-3-4-5", null, null), 400, "VALIDATION_FAILED");
         var target = new OrgRequests(port);
         error(r.role(r.path, target.user, "ADMIN"), 404, "MEMBER_NOT_FOUND");
         for (var status : List.of(LEFT, REMOVED)) {

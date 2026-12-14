@@ -12,6 +12,7 @@ import com.lalo.shared.Idempotent;
 import com.lalo.shared.NotIdempotent;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.RateLimited;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
@@ -32,12 +33,12 @@ class OrganizationController {
         this.members = members;
     }
 
-    @io.swagger.v3.oas.annotations.Operation(
+    @Operation(
             description = "Creates an organization with the caller as Owner. A duplicate slug returns 409 SLUG_TAKEN.")
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping(path = "/v1/orgs", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Idempotent(replayAccess = OrganizationReplayAccess.class) // Q10
-    @RateLimited("org-create") // Q10
+    @Idempotent(replayAccess = OrganizationReplayAccess.class)
+    @RateLimited("org-create")
     ResponseEntity<OrganizationResponse> create(CurrentUser me, @Valid @RequestBody CreateOrganizationRequest request) {
         var created = organizations.create(me.userId(), request.toNew());
         return ResponseEntity.created(URI.create("/v1/orgs/" + created.id())).body(OrganizationResponse.of(created));

@@ -153,9 +153,11 @@
       "CreateOrganizationRequest" : {
         "properties" : {
           "description" : {
-            "type" : "string"
+            "maxLength" : 500,
+            "type" : [ "string", "null" ]
           },
           "name" : {
+            "maxLength" : 100,
             "minLength" : 1,
             "pattern" : "[^\\u2028\\u2029]*",
             "type" : "string"
@@ -264,7 +266,7 @@
           },
           "endedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "joinedAt" : {
             "format" : "date-time",
@@ -348,7 +350,7 @@
             "type" : "string"
           },
           "description" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "uuid",
@@ -428,17 +430,19 @@
       "UpdateOrganizationRequest" : {
         "properties" : {
           "description" : {
-            "type" : "string"
+            "maxLength" : 500,
+            "type" : [ "string", "null" ]
           },
           "name" : {
+            "maxLength" : 100,
             "pattern" : "[^\\u2028\\u2029]*",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "slug" : {
             "maxLength" : 40,
             "minLength" : 3,
             "pattern" : "[a-z0-9]+(-[a-z0-9]+)*",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
         "type" : "object"

@@ -51,14 +51,9 @@ public class OrganizationService {
         if (!organizations.insert(id, request, creator)) throw new ApiException(OrganizationsErrorCode.SLUG_TAKEN);
         memberships.insertActive(id, creator, MemberRole.OWNER);
         audit.append(new AuditEntry(
-                AuditAction.ORGANIZATION_CREATED,
-                id,
-                creator,
-                AuditTargetType.ORGANIZATION,
-                id.value(),
-                Map.of())); // Q7
+                AuditAction.ORGANIZATION_CREATED, id, creator, AuditTargetType.ORGANIZATION, id.value(), Map.of()));
         events.publishEvent(new OrganizationCreated(id, creator));
-        events.publishEvent(new MemberJoined(id, creator, MemberRole.OWNER)); // Q6
+        events.publishEvent(new MemberJoined(id, creator, MemberRole.OWNER));
         return organizations.view(id, creator).orElseThrow();
     }
 
@@ -84,7 +79,7 @@ public class OrganizationService {
                     caller,
                     AuditTargetType.ORGANIZATION,
                     org.value(),
-                    Map.of())); // Q7; no slug in details (F9)
+                    Map.of()));
         return organizations.view(org, caller).orElseThrow();
     }
 }

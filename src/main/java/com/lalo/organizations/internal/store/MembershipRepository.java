@@ -58,10 +58,10 @@ public class MembershipRepository {
     public Map<UserId, String> displayNames(OrgId org, Collection<UserId> users) {
         return jdbc
                 .sql("""
-select m.user_id,p.display_name from org.membership m join org.organization o on m.org_id=o.id
-join org.user_profile p using(user_id)
-where m.org_id=:org and o.status='ACTIVE' and m.user_id in (:ids)
-""")
+            select m.user_id,p.display_name from org.membership m join org.organization o on m.org_id=o.id
+            join org.user_profile p using(user_id)
+            where m.org_id=:org and o.status='ACTIVE' and m.user_id in (:ids)
+            """)
                 .param("org", org.value())
                 .param("ids", users.stream().map(UserId::value).toList())
                 .query((rs, n) -> Map.entry(new UserId(rs.getObject(1, UUID.class)), rs.getString(2)))
@@ -72,11 +72,11 @@ where m.org_id=:org and o.status='ACTIVE' and m.user_id in (:ids)
 
     public List<DirectoryMember> activePage(OrgId org, @Nullable UserId after, int limit) {
         return jdbc.sql("""
-select m.user_id,p.full_name,p.display_name,p.email,m.role,m.joined_at
-from org.membership m join org.organization o on m.org_id=o.id join org.user_profile p using(user_id)
-where m.org_id=? and o.status='ACTIVE' and m.status='ACTIVE'
-and (?::uuid is null or m.user_id>?) order by m.user_id limit ?
-""")
+            select m.user_id,p.full_name,p.display_name,p.email,m.role,m.joined_at
+            from org.membership m join org.organization o on m.org_id=o.id join org.user_profile p using(user_id)
+            where m.org_id=? and o.status='ACTIVE' and m.status='ACTIVE'
+            and (?::uuid is null or m.user_id>?) order by m.user_id limit ?
+            """)
                 .params(org.value(), after == null ? null : after.value(), after == null ? null : after.value(), limit)
                 .query((rs, n) -> new DirectoryMember(
                         new UserId(rs.getObject(1, UUID.class)),
@@ -98,12 +98,12 @@ and (?::uuid is null or m.user_id>?) order by m.user_id limit ?
     public List<MyOrganization> activeOrganizations(UserId user, @Nullable MyOrganizationPosition after, int limit) {
         var time = after == null ? null : java.sql.Timestamp.from(after.joinedAt());
         return jdbc.sql("""
-select m.org_id,o.name,o.slug,m.role,m.joined_at from org.membership m
-join org.organization o on o.id=m.org_id
-where m.user_id=? and m.status='ACTIVE' and o.status='ACTIVE'
-and (?::timestamptz is null or (m.joined_at,m.org_id)>(?,?))
-order by m.joined_at,m.org_id limit ?
-""")
+            select m.org_id,o.name,o.slug,m.role,m.joined_at from org.membership m
+            join org.organization o on o.id=m.org_id
+            where m.user_id=? and m.status='ACTIVE' and o.status='ACTIVE'
+            and (?::timestamptz is null or (m.joined_at,m.org_id)>(?,?))
+            order by m.joined_at,m.org_id limit ?
+            """)
                 .params(user.value(), time, time, after == null ? null : after.id(), limit)
                 .query((rs, n) -> new MyOrganization(
                         rs.getObject(1, UUID.class),

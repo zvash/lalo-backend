@@ -20,12 +20,13 @@ import com.lalo.shared.ApiException;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import java.util.Map;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@org.springframework.boot.context.properties.EnableConfigurationProperties(OrganizationLimits.class)
+@EnableConfigurationProperties(OrganizationLimits.class)
 @Service
 public class MembershipService {
     private final OrganizationRepository organizations;
@@ -96,6 +97,7 @@ public class MembershipService {
         access.check(caller, org, permission);
         locked.orElseThrow(IllegalStateException::new);
     }
+
     /** Invitation acceptance and direct add must first lock the organization and recheck authority in this transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean join(OrgId org, UserId user, MemberRole role) {

@@ -35,10 +35,10 @@ public class OrganizationRepository {
 
     public Optional<OrganizationView> view(OrgId org, UserId user) {
         return jdbc.sql("""
-select o.id,o.name,o.slug,o.description,o.created_at,m.role from org.organization o
-join org.membership m on m.org_id=o.id
-where o.id=? and m.user_id=? and o.status='ACTIVE' and m.status='ACTIVE'
-""")
+            select o.id,o.name,o.slug,o.description,o.created_at,m.role from org.organization o
+            join org.membership m on m.org_id=o.id
+            where o.id=? and m.user_id=? and o.status='ACTIVE' and m.status='ACTIVE'
+            """)
                 .params(org.value(), user.value())
                 .query((rs, n) -> new OrganizationView(
                         rs.getObject(1, UUID.class),
@@ -49,6 +49,7 @@ where o.id=? and m.user_id=? and o.status='ACTIVE' and m.status='ACTIVE'
                         MemberRole.valueOf(rs.getString(6))))
                 .optional();
     }
+
     /** Serializes changes to one organization and its memberships (Q5). Call first in the transaction (F4). */
     public Optional<LockedOrganization> lock(OrgId org) {
         return jdbc.sql("""

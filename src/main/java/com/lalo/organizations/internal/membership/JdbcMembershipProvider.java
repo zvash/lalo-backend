@@ -7,13 +7,14 @@ import com.lalo.organizations.internal.store.MembershipRepository;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import java.util.Optional;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 @Component
 class JdbcMembershipProvider implements MembershipProvider {
     private final MembershipRepository memberships;
 
-    JdbcMembershipProvider(@org.springframework.context.annotation.Lazy MembershipRepository memberships) {
+    JdbcMembershipProvider(@Lazy MembershipRepository memberships) {
         this.memberships = memberships;
     }
 

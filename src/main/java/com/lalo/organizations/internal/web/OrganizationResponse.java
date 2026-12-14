@@ -2,12 +2,18 @@ package com.lalo.organizations.internal.web;
 
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.internal.organization.OrganizationView;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 record OrganizationResponse(
-        UUID id, String name, String slug, @Nullable String description, Instant createdAt, MemberRole role) {
+        UUID id,
+        String name,
+        String slug,
+        @Schema(types = {"string", "null"}) @Nullable String description,
+        Instant createdAt,
+        MemberRole role) {
     @Override
     public String toString() {
         return "OrganizationResponse[<redacted>]";

@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"lalo.api.problem-type-base=https://docs.lalo.example/errors/", "lalo.events.resubmission.cron=-"
         })
-@Import(IsolatedPostgresTestConfiguration.class)
+@Import({IsolatedPostgresTestConfiguration.class, com.lalo.ValkeyTestConfiguration.class})
 @DirtiesContext // Release the database pool after this dedicated Keycloak context.
 class KeycloakTokenIT {
     private static final String PASSWORD = "Local-dev-pass-1";
@@ -88,5 +88,46 @@ class KeycloakTokenIT {
                 .headers(h -> h.setBearerAuth(token))
                 .retrieve()
                 .toEntity(String.class);
+    }
+
+    @Test
+    @DisplayName("F1: Olivia signs in, reads her profile and creates Acme Design as Owner")
+    void firstOrganization() throws Exception {
+        var token = token("lalo", "olivia@acme.test");
+        assertThat(profile(token).get("memberships")).isEmpty();
+        var created = client.post()
+                .uri("/v1/orgs")
+                .headers(h -> h.setBearerAuth(token))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("name", "Acme Design", "slug", "acme-design"))
+                .retrieve()
+                .toEntity(String.class);
+        assertThat(created.getStatusCode().value()).as(created.getBody()).isEqualTo(201);
+        var body = JSON.readTree(created.getBody());
+        String id = body.get("id").asString();
+        assertThat(created.getHeaders().getLocation().getPath()).isEqualTo("/v1/orgs/" + id);
+        var detail = read(token, "/v1/orgs/" + id);
+        assertThat(detail).isEqualTo(body);
+        assertThat(detail.get("role").asString()).isEqualTo("OWNER");
+        var mine = read(token, "/v1/orgs").get("items");
+        var joined = profile(token).get("memberships");
+        assertThat(mine.at("/0/id").asString()).isEqualTo(id);
+        assertThat(joined.at("/0/orgId").asString()).isEqualTo(id);
+        for (var list : java.util.List.of(mine, joined)) {
+            assertThat(list).hasSize(1);
+            assertThat(list.at("/0/role").asString()).isEqualTo("OWNER");
+            assertThat(list.at("/0/slug").asString()).isEqualTo("acme-design");
+        }
+    }
+
+    private JsonNode read(String token, String path) {
+        var response = client.get()
+                .uri(path)
+                .headers(h -> h.setBearerAuth(token))
+                .retrieve()
+                .toEntity(String.class);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        return JSON.readTree(response.getBody());
     }
 }

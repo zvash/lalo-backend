@@ -42,6 +42,10 @@ class MemberListIT {
     @Test
     void visibility() {
         seed(OWNER);
+        assertThat(expect(r.get(path + "?status=INVALID"), 400)
+                        .at("/errors/0/field")
+                        .asString())
+                .isEqualTo("status");
         for (var role : List.of(OWNER, ADMIN)) {
             rows.put(r.org, r.user, role, ACTIVE);
             var items = expect(r.get(path), 200).get("items");
