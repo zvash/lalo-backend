@@ -68,4 +68,23 @@ public class OrganizationService {
             return new IllegalStateException();
         });
     }
+
+    @Transactional
+    public OrganizationView update(UserId caller, OrgId org, OrganizationChanges changes) {
+        var locked = organizations.lock(org);
+        access.check(caller, org, Permission.ORG_UPDATE); // the caller may have been demoted
+        var current = locked.orElseThrow(IllegalStateException::new);
+        boolean slugChange = changes.slug() != null && !changes.slug().equals(current.slug());
+        if (slugChange) access.check(caller, org, Permission.ORG_UPDATE_SLUG); // 403 FORBIDDEN for an Admin
+        if (!organizations.update(org, changes)) throw new ApiException(OrganizationsErrorCode.SLUG_TAKEN);
+        if (slugChange)
+            audit.append(new AuditEntry(
+                    AuditAction.ORGANIZATION_SLUG_CHANGED,
+                    org,
+                    caller,
+                    AuditTargetType.ORGANIZATION,
+                    org.value(),
+                    Map.of())); // Q7; no slug in details (F9)
+        return organizations.view(org, caller).orElseThrow();
+    }
 }

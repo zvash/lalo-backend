@@ -106,7 +106,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "description" : "Known actions include ORGANIZATION_CREATED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
+            "description" : "Known actions include ORGANIZATION_CREATED, ORGANIZATION_SLUG_CHANGED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
             "pattern" : "^[A-Z][A-Z0-9_]{0,63}$",
             "type" : "string"
           },
@@ -359,6 +359,24 @@
         },
         "type" : "object"
       },
+      "UpdateOrganizationRequest" : {
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "name" : {
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : "string"
+          },
+          "slug" : {
+            "maxLength" : 40,
+            "minLength" : 3,
+            "pattern" : "[a-z0-9]+(-[a-z0-9]+)*",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ValidationProblem" : {
         "allOf" : [ {
           "$ref" : "#/components/schemas/Problem"
@@ -390,7 +408,7 @@
   "paths" : {
     "/v1/me" : {
       "get" : {
-        "operationId" : "get",
+        "operationId" : "get_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -424,7 +442,7 @@
         "tags" : [ "me-controller" ]
       },
       "patch" : {
-        "operationId" : "update",
+        "operationId" : "update_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -640,7 +658,7 @@
     "/v1/orgs/{orgId}" : {
       "get" : {
         "description" : "Requires the ORG_READ permission (Owner, Admin, Member).",
-        "operationId" : "get_1",
+        "operationId" : "get",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
@@ -683,6 +701,65 @@
         },
         "tags" : [ "organization-controller" ],
         "x-lalo-permission" : "ORG_READ"
+      },
+      "patch" : {
+        "description" : "Requires the ORG_UPDATE permission (Owner, Admin). Changing the slug also requires ORG_UPDATE_SLUG.",
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateOrganizationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "organization-controller" ],
+        "x-lalo-permission" : "ORG_UPDATE"
       }
     },
     "/v1/orgs/{orgId}/audit-log" : {

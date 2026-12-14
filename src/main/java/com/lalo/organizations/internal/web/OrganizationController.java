@@ -51,4 +51,11 @@ class OrganizationController {
     OrganizationResponse get(CurrentUser me, @PathVariable UUID orgId) {
         return OrganizationResponse.of(organizations.get(me.userId(), new OrgId(orgId)));
     }
+
+    @RequiresPermission(Permission.ORG_UPDATE)
+    @PatchMapping(path = "/v1/orgs/{orgId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    OrganizationResponse update(
+            CurrentUser me, @PathVariable UUID orgId, @Valid @RequestBody UpdateOrganizationRequest request) {
+        return OrganizationResponse.of(organizations.update(me.userId(), new OrgId(orgId), request.changes()));
+    }
 }
