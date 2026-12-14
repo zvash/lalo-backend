@@ -20,6 +20,29 @@ class RequestMappingConventionsTests {
     }
 
     @Test
+    @DisplayName("ID-10: every endpoint under /v1/orgs/{orgId} has @RequiresPermission")
+    void organizationPermissions() {
+        ControllerArchitectureRules.organizationRoutesRequirePermission().check(APPLICATION);
+    }
+
+    @Test
+    void detectsMissingRenamedMisplacedAndComposedMappings() {
+        var fixtures = new ClassFileImporter().importPackages("fixture.arch.permissions");
+        var details = ControllerArchitectureRules.organizationRoutesRequirePermission()
+                .evaluate(fixtures)
+                .getFailureReport()
+                .getDetails();
+        assertThat(details)
+                .extracting(line -> line.substring(line.indexOf("/v1")))
+                .containsExactlyInAnyOrder(
+                        "/v1/orgs/{orgId} has no @RequiresPermission",
+                        "/v1/orgs/{id}/users must name the organization variable orgId",
+                        "/v1/me/details has @RequiresPermission but no {orgId}",
+                        "/v1/orgs/{orgId}/composed has no @RequiresPermission",
+                        "/v1/orgs/{orgId}/custom has no @RequiresPermission");
+    }
+
+    @Test
     void publicSchemaNamesAreUnique() {
         ControllerArchitectureRules.uniquePublicSchemaNames().check(APPLICATION);
     }

@@ -7,6 +7,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.lalo.identity.RequiresPermission;
+import com.lalo.identity.internal.access.OrganizationRoute;
 import com.lalo.shared.ConversationId;
 import com.lalo.shared.CursorPage;
 import com.lalo.shared.Idempotent;
@@ -59,6 +61,26 @@ final class ControllerArchitectureRules {
             return MethodIntrospector.selectMethods(controller, (MethodIntrospector.MetadataLookup<RequestMappingInfo>)
                     method -> getMappingForMethod(method, controller));
         }
+    }
+
+    static ArchRule organizationRoutesRequirePermission() {
+        var mappings = new Mappings();
+        return classes()
+                .that(CONTROLLERS)
+                .should(new ArchCondition<>("protect every organization route with @RequiresPermission") {
+                    @Override
+                    public void check(JavaClass controller, ConditionEvents events) {
+                        mappings.forController(controller.reflect()).forEach((method, mapping) -> {
+                            boolean annotated = AnnotatedElementUtils.hasAnnotation(method, RequiresPermission.class);
+                            for (var path : mapping.getPatternValues()) {
+                                OrganizationRoute.violation(path, annotated)
+                                        .ifPresent(reason -> events.add(SimpleConditionEvent.violated(
+                                                method, method + " " + path + " " + reason)));
+                            }
+                        });
+                    }
+                })
+                .allowEmptyShould(true);
     }
 
     static ArchRule postRetryPolicies() {

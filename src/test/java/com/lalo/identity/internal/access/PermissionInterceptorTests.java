@@ -1,0 +1,82 @@
+package com.lalo.identity.internal.access;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.lalo.identity.*;
+import com.lalo.shared.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.*;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerMapping;
+
+class PermissionInterceptorTests {
+    @RestController
+    static class Routes {
+        public void plain() {}
+
+        @RequiresPermission(Permission.AUDIT_READ)
+        public void guarded() {}
+    }
+
+    static class Principal extends TestingAuthenticationToken implements UserPrincipal {
+        final UserId id = new UserId(UUID.randomUUID());
+
+        Principal() {
+            super("probe", "", "ROLE_USER");
+        }
+
+        public UserId userId() {
+            return id;
+        }
+    }
+
+    final Principal user = new Principal();
+    final UUID org = UUID.randomUUID();
+    final MockHttpServletRequest request = new MockHttpServletRequest();
+    final List<Object> checks = new ArrayList<>();
+    final PermissionInterceptor guard = new PermissionInterceptor((u, o, p) -> checks.addAll(List.of(u, o, p)));
+
+    boolean handle(String name, String route) throws Exception {
+        request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, route);
+        return guard.preHandle(request, new MockHttpServletResponse(), new HandlerMethod(new Routes(), name));
+    }
+
+    @Test
+    void skipsOtherRoutes() throws Exception {
+        assertThat(guard.preHandle(request, new MockHttpServletResponse(), new Object()))
+                .isTrue();
+        assertThat(handle("plain", "/v1/orgs")).isTrue();
+        assertThat(checks).isEmpty();
+    }
+
+    @Test
+    void invalidMappings() {
+        request.setUserPrincipal(user);
+        assertThatThrownBy(() -> handle("plain", "/v1/orgs/{orgId}")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> handle("guarded", "/v1/orgs/{id}/{orgId}")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> handle("guarded", "/v1/orgs/{orgId}")).isInstanceOf(IllegalStateException.class);
+        assertThat(checks).isEmpty();
+    }
+
+    @Test
+    void validatesBeforePolicy() throws Exception {
+        var route = "/v1/orgs/{orgId:[a-fA-F0-9-]{36}}";
+        assertThatThrownBy(() -> handle("guarded", route)).hasMessage("UNAUTHENTICATED");
+        request.setUserPrincipal(user);
+        request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, Map.of("orgId", "1-2-3-4-5"));
+        assertThatThrownBy(() -> handle("guarded", route)).isInstanceOfSatisfying(ApiException.class, e -> {
+            assertThat(e.getMessage()).isEqualTo("VALIDATION_FAILED");
+            assertThat(e.properties().get("errors"))
+                    .isEqualTo(List.of(new FieldViolation("orgId", "INVALID_FORMAT", "Use the correct format.")));
+        });
+        assertThat(checks).isEmpty();
+        request.setAttribute(
+                HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE,
+                Map.of("orgId", org.toString().toUpperCase(Locale.ROOT)));
+        assertThat(handle("guarded", route)).isTrue();
+        assertThat(checks).containsExactly(user.id, new OrgId(org), Permission.AUDIT_READ);
+    }
+}

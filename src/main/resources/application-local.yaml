@@ -1,4 +1,8 @@
 lalo:
+  identity:
+    events-client:
+      server-url: http://localhost:8180
+      client-secret: local-backend-events
   api:
     problem-type-base: https://docs.lalo.example/errors/
 

@@ -9,8 +9,12 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -130,6 +134,85 @@ public final class DevKeycloak {
         assertThat(response.statusCode()).isEqualTo(status);
         String location = response.headers().firstValue("Location").orElse("");
         return location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    public static String eventsSecret() {
+        try {
+            for (var client : JSON.readTree(Files.readString(Path.of("dev/keycloak/import/lalo-realm.json")))
+                    .get("clients")) {
+                if (client.get("clientId").asString().equals("lalo-backend-events"))
+                    return client.get("secret").asString();
+            }
+            throw new IllegalStateException("Missing event client");
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static String eventsToken() throws Exception {
+        return form(
+                        "lalo",
+                        "token",
+                        Map.of(
+                                "client_id",
+                                "lalo-backend-events",
+                                "client_secret",
+                                eventsSecret(),
+                                "grant_type",
+                                "client_credentials"),
+                        200)
+                .get("access_token")
+                .asString();
+    }
+
+    public static int eventAccess(String token, String path, String method) throws Exception {
+        return send(HttpRequest.newBuilder(URI.create(baseUrl() + "/admin/realms/lalo/" + path))
+                        .header("Authorization", "Bearer " + token)
+                        .header("Content-Type", "application/json")
+                        .method(method, HttpRequest.BodyPublishers.ofString("{}")))
+                .statusCode();
+    }
+    // Exercise the actual UPDATE_PASSWORD action with a fresh test user. Keep cookies on this container only.
+    public static void changeOwnPassword(String email, String current, String updated) throws Exception {
+        var cookies = new LinkedHashMap<String, String>();
+        var page = send(HttpRequest.newBuilder(URI.create(baseUrl()
+                + "/realms/lalo/protocol/openid-connect/auth?client_id=lalo-web&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&response_type=code&scope=openid&kc_action=UPDATE_PASSWORD&code_challenge_method=S256&code_challenge="
+                + "a".repeat(43))));
+        remember(page, cookies);
+        page = submit(
+                page,
+                cookies,
+                "username=" + URLEncoder.encode(email, UTF_8) + "&password=" + URLEncoder.encode(current, UTF_8));
+        var next = page.headers().firstValue("location").orElseThrow();
+        assertThat(next.startsWith(baseUrl() + "/realms/lalo/login-actions/required-action"))
+                .isTrue();
+        page = send(HttpRequest.newBuilder(URI.create(next)).header("Cookie", String.join("; ", cookies.values())));
+        remember(page, cookies);
+        var value = URLEncoder.encode(updated, UTF_8);
+        page = submit(page, cookies, "password-new=" + value + "&password-confirm=" + value);
+        assertThat(page.statusCode()).isEqualTo(302);
+    }
+
+    private static HttpResponse<String> submit(HttpResponse<String> page, Map<String, String> cookies, String body)
+            throws Exception {
+        var action = Pattern.compile("<form[^>]*action=\"([^\"]+)").matcher(page.body());
+        assertThat(action.find()).isTrue();
+        var url = action.group(1).replace("&amp;", "&");
+        assertThat(url.startsWith(baseUrl() + "/realms/lalo/login-actions/")).isTrue();
+        var response = send(HttpRequest.newBuilder(URI.create(url))
+                .header("Cookie", String.join("; ", cookies.values()))
+                .header("Origin", baseUrl())
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body)));
+        remember(response, cookies);
+        return response;
+    }
+
+    private static void remember(HttpResponse<String> response, Map<String, String> cookies) {
+        for (var header : response.headers().allValues("Set-Cookie")) {
+            var pair = header.split(";", 2)[0];
+            cookies.put(pair.split("=", 2)[0], pair);
+        }
     }
 
     public static String resetPassword(String id, String password, int status) throws Exception {

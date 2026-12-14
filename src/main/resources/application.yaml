@@ -85,6 +85,18 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  identity:
+    events-client:
+      client-id: lalo-backend-events
+  audit:
+    import:
+      cron: "0 * * * * *"
+      lock-at-most-for: 5m
+      lock-at-least-for: 10s
+    partitions:
+      cron: "0 17 3 * * *"
+      lock-at-most-for: 5m
+      lock-at-least-for: 1m
   events:
     resubmission:
       cron: "0 * * * * *"

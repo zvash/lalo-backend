@@ -1,0 +1,78 @@
+package com.lalo.identity;
+
+import static com.lalo.identity.AuditTargetType.*;
+
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import java.util.*;
+import org.jspecify.annotations.Nullable;
+
+/** Identifiers must come from authorized state. Account events have no organization. */
+public record AuditEntry(
+        AuditAction action,
+        @Nullable OrgId orgId,
+        @Nullable UserId actorUserId,
+        @Nullable AuditTargetType targetType,
+        @Nullable UUID targetId,
+        Map<String, String> details) {
+    public AuditEntry {
+        Objects.requireNonNull(action);
+        if ((targetType == null) != (targetId == null)) throw new IllegalArgumentException("Incomplete audit target");
+        details = Map.copyOf(details);
+        if (details.size() > 16
+                || details.entrySet().stream()
+                        .anyMatch(e -> !e.getKey().matches("[a-z][a-zA-Z0-9]*")
+                                || e.getValue().contains("@")
+                                || e.getValue().codePointCount(0, e.getValue().length()) > 200))
+            throw new IllegalArgumentException("Invalid audit details");
+        boolean sameUser = actorUserId != null && actorUserId.value().equals(targetId);
+        boolean valid =
+                switch (action) {
+                    case SIGN_IN -> orgId == null && targetType == null && details.isEmpty();
+                    case SIGN_IN_FAILED ->
+                        orgId == null
+                                && actorUserId == null
+                                && (targetType == null || targetType == USER)
+                                && details.isEmpty();
+                    case PASSWORD_CHANGED ->
+                        orgId == null
+                                && (targetType == null || targetType == USER)
+                                && (details.equals(Map.of("by", "OPERATOR"))
+                                        ? actorUserId == null
+                                        : details.isEmpty() && (sameUser || actorUserId == null && targetId == null));
+                    case ACCOUNT_DISABLED -> orgId == null && targetType == USER && details.isEmpty();
+                    case MEMBER_ROLE_CHANGED ->
+                        orgId != null
+                                && actorUserId != null
+                                && targetType == USER
+                                && details.keySet().equals(Set.of("from", "to"))
+                                && ROLES.containsAll(details.values())
+                                && !details.get("from").equals(details.get("to"));
+                    case MEMBER_REMOVED ->
+                        orgId != null
+                                && targetType == USER
+                                && (actorUserId != null && details.isEmpty()
+                                        || details.equals(Map.of("reason", "ACCOUNT_DELETED")));
+                    case MEMBER_LEFT -> orgId != null && targetType == USER && sameUser && details.isEmpty();
+                    case INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED, INVITATION_ACCEPTED ->
+                        orgId != null
+                                && actorUserId != null
+                                && targetType == INVITATION
+                                && invitationDetails(details, targetId);
+                };
+        if (!valid) throw new IllegalArgumentException("Invalid audit entry");
+    }
+
+    private static final Set<String> ROLES = Set.of("OWNER", "ADMIN", "MEMBER");
+
+    private static boolean invitationDetails(Map<String, String> details, UUID id) {
+        return Set.of("role", "invitationId").containsAll(details.keySet())
+                && Set.of("ADMIN", "MEMBER").contains(details.getOrDefault("role", ""))
+                && id.toString().equals(details.getOrDefault("invitationId", id.toString()));
+    }
+
+    @Override
+    public String toString() {
+        return "AuditEntry[action=" + action + ", orgId=" + orgId + ", detailKeys=" + details.keySet() + "]";
+    }
+}
