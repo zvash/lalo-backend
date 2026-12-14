@@ -23,19 +23,24 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class DevKeycloak {
-    public static final GenericContainer<?> CONTAINER = new GenericContainer<>(TestImages.KEYCLOAK)
-            .withCommand("start-dev", "--import-realm")
-            .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
-            .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
-            .withCopyFileToContainer(MountableFile.forHostPath("dev/keycloak/import/"), "/opt/keycloak/data/import/")
-            .withCopyFileToContainer(
-                    MountableFile.forHostPath("dev/keycloak/password-blacklists/"),
-                    "/opt/keycloak/data/password-blacklists/")
-            .withExposedPorts(8080)
-            .waitingFor(Wait.forHttp("/realms/lalo/.well-known/openid-configuration")
-                    .forStatusCode(200)
-                    .withStartupTimeout(Duration.ofMinutes(3)))
-            .withReuse(true);
+    public static final GenericContainer<?> CONTAINER = freshContainer().withReuse(true);
+
+    public static GenericContainer<?> freshContainer() {
+        return new GenericContainer<>(TestImages.KEYCLOAK)
+                .withCommand("start-dev", "--import-realm")
+                .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
+                .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
+                .withCopyFileToContainer(
+                        MountableFile.forHostPath("dev/keycloak/import/"), "/opt/keycloak/data/import/")
+                .withCopyFileToContainer(
+                        MountableFile.forHostPath("dev/keycloak/password-blacklists/"),
+                        "/opt/keycloak/data/password-blacklists/")
+                .withExposedPorts(8080)
+                .waitingFor(Wait.forHttp("/realms/lalo/.well-known/openid-configuration")
+                        .forStatusCode(200)
+                        .withStartupTimeout(Duration.ofMinutes(3)));
+    }
+
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String CLI = "lalo-dev-cli";
