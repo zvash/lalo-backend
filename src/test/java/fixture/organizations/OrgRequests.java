@@ -43,4 +43,16 @@ public class OrgRequests extends AccessRequests {
     public static void error(ResponseEntity<String> response, int status, String code) {
         assertThat(expect(response, status).path("code").asString()).isEqualTo(code);
     }
+
+    public ResponseEntity<String> role(String path, com.lalo.shared.UserId user, String role) {
+        return patch(path + "/members/" + user.value(), Map.of("role", role));
+    }
+
+    public ResponseEntity<String> remove(String path, com.lalo.shared.UserId user) {
+        return send("DELETE", path + "/members/" + user.value(), null, null);
+    }
+
+    public ResponseEntity<String> leave(String path) {
+        return send("POST", path + "/leave", null, null);
+    }
 }

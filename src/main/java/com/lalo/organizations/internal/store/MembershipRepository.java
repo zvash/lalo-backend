@@ -114,12 +114,15 @@ order by m.joined_at,m.org_id limit ?
                 .list();
     }
 
-    public List<MemberView> page(OrgId org, @Nullable MemberStatus status, @Nullable UUID after, int limit) {
-        return jdbc.sql("""
+    private static final String MEMBER_SELECT = """
             select m.user_id,p.full_name,p.display_name,p.email,m.role,m.status,m.joined_at,m.ended_at
             from org.membership m join org.user_profile p using(user_id)
             join org.organization o on o.id=m.org_id
             where m.org_id=:org and o.status='ACTIVE'
+                """;
+
+    public List<MemberView> page(OrgId org, @Nullable MemberStatus status, @Nullable UUID after, int limit) {
+        return jdbc.sql(MEMBER_SELECT + """
                 and (cast(:status as text) is null or m.status=:status)
                 and (cast(:after as uuid) is null or m.user_id>:after)
             order by m.user_id limit :limit
@@ -128,18 +131,56 @@ order by m.joined_at,m.org_id limit ?
                 .param("status", status == null ? null : status.name())
                 .param("after", after)
                 .param("limit", limit)
-                .query((rs, n) -> {
-                    var ended = rs.getTimestamp(8);
-                    return new MemberView(
-                            rs.getObject(1, UUID.class),
-                            rs.getString(2),
-                            rs.getString(3),
-                            rs.getString(4),
-                            MemberRole.valueOf(rs.getString(5)),
-                            MemberStatus.valueOf(rs.getString(6)),
-                            rs.getTimestamp(7).toInstant(),
-                            ended == null ? null : ended.toInstant());
-                })
+                .query(MembershipRepository::member)
                 .list();
+    }
+
+    private static MemberView member(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        var ended = rs.getTimestamp(8);
+        return new MemberView(
+                rs.getObject(1, UUID.class),
+                rs.getString(2),
+                rs.getString(3),
+                rs.getString(4),
+                MemberRole.valueOf(rs.getString(5)),
+                MemberStatus.valueOf(rs.getString(6)),
+                rs.getTimestamp(7).toInstant(),
+                ended == null ? null : ended.toInstant());
+    }
+
+    public Optional<MembershipRow> findActive(OrgId org, UserId user) {
+        return find(org, user).filter(m -> m.status() == MemberStatus.ACTIVE);
+    }
+
+    public MemberView view(OrgId org, UserId user) {
+        return jdbc.sql(MEMBER_SELECT + " and m.user_id=:user and m.status='ACTIVE'")
+                .param("org", org.value())
+                .param("user", user.value())
+                .query(MembershipRepository::member)
+                .single();
+    }
+
+    public long activeOwners(OrgId org) {
+        return jdbc.sql("select count(*) from org.membership where org_id=? and role='OWNER' and status='ACTIVE'")
+                .param(org.value())
+                .query(Long.class)
+                .single();
+    }
+
+    public void updateRole(OrgId org, UserId user, MemberRole role) {
+        if (jdbc.sql("update org.membership set role=? where org_id=? and user_id=? and status='ACTIVE'")
+                        .params(role.name(), org.value(), user.value())
+                        .update()
+                != 1) throw new IllegalStateException();
+    }
+
+    public void end(OrgId org, UserId user, MemberStatus status, UserId actor) {
+        if (jdbc.sql("""
+            update org.membership set status=?,ended_at=now(),ended_by=?
+            where org_id=? and user_id=? and status='ACTIVE'
+            """)
+                        .params(status.name(), actor.value(), org.value(), user.value())
+                        .update()
+                != 1) throw new IllegalStateException();
     }
 }

@@ -4,10 +4,12 @@ import com.lalo.identity.CurrentUser;
 import com.lalo.identity.Permission;
 import com.lalo.identity.RequiresPermission;
 import com.lalo.organizations.internal.membership.MemberQueries;
+import com.lalo.organizations.internal.membership.MembershipService;
 import com.lalo.organizations.internal.organization.OrganizationService;
 import com.lalo.shared.CursorPage;
 import com.lalo.shared.CursorQuery;
 import com.lalo.shared.Idempotent;
+import com.lalo.shared.NotIdempotent;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.RateLimited;
 import jakarta.validation.Valid;
@@ -22,7 +24,10 @@ class OrganizationController {
     private final OrganizationService organizations;
     private final MemberQueries members;
 
-    OrganizationController(OrganizationService organizations, MemberQueries members) {
+    private final MembershipService service;
+
+    OrganizationController(OrganizationService organizations, MemberQueries members, MembershipService service) {
+        this.service = service;
         this.organizations = organizations;
         this.members = members;
     }
@@ -57,5 +62,14 @@ class OrganizationController {
     OrganizationResponse update(
             CurrentUser me, @PathVariable UUID orgId, @Valid @RequestBody UpdateOrganizationRequest request) {
         return OrganizationResponse.of(organizations.update(me.userId(), new OrgId(orgId), request.changes()));
+    }
+
+    @RequiresPermission(Permission.ORG_LEAVE)
+    @NotIdempotent(reason = "A repeated leave gets 403 NOT_A_MEMBER from the permission check.")
+    @PostMapping("/v1/orgs/{orgId}/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    ResponseEntity<Void> leave(CurrentUser me, @PathVariable UUID orgId) {
+        service.leave(me.userId(), new OrgId(orgId));
+        return ResponseEntity.noContent().build();
     }
 }

@@ -18,3 +18,29 @@ Authorization: Bearer {{token}}
 ### Organization details (every member)
 GET {{baseUrl}}/v1/orgs/{{orgId}}
 Authorization: Bearer {{token}}
+
+### List members
+GET {{baseUrl}}/v1/orgs/{{orgId}}/members
+Authorization: Bearer {{token}}
+
+### Update details
+PATCH {{baseUrl}}/v1/orgs/{{orgId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"description":"Design team"}
+
+### Change another member's role after they join (milestone 9)
+PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/{{userId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"role":"ADMIN"}
+
+### Remove that member
+DELETE {{baseUrl}}/v1/orgs/{{orgId}}/members/{{userId}}
+Authorization: Bearer {{token}}
+
+### Leave (409 LAST_OWNER for the only Owner)
+POST {{baseUrl}}/v1/orgs/{{orgId}}/leave
+Authorization: Bearer {{token}}

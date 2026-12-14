@@ -6,11 +6,13 @@ import com.lalo.identity.Permission;
 import com.lalo.identity.RequiresPermission;
 import com.lalo.organizations.internal.membership.MemberQueries;
 import com.lalo.organizations.internal.membership.MemberStatus;
+import com.lalo.organizations.internal.membership.MembershipService;
 import com.lalo.shared.ApiException;
 import com.lalo.shared.CommonErrorCode;
 import com.lalo.shared.CursorPage;
 import com.lalo.shared.CursorQuery;
 import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +25,10 @@ class MemberController {
     private final MemberQueries members;
     private final AccessPolicy access;
 
-    MemberController(MemberQueries members, AccessPolicy access) {
+    private final MembershipService service;
+
+    MemberController(MemberQueries members, AccessPolicy access, MembershipService service) {
+        this.service = service;
         this.members = members;
         this.access = access;
     }
@@ -54,5 +59,24 @@ class MemberController {
         if (!details && status != null && status != MemberStatus.ACTIVE)
             throw new ApiException(CommonErrorCode.FORBIDDEN); // Q8
         return members.page(org, details ? status : MemberStatus.ACTIVE, query, row -> MemberResponse.of(row, details));
+    }
+
+    @RequiresPermission(Permission.ROLE_CHANGE)
+    @PatchMapping(path = "/v1/orgs/{orgId}/members/{userId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    MemberResponse changeRole(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @PathVariable UUID userId,
+            @Valid @RequestBody ChangeRoleRequest request) {
+        return MemberResponse.of(
+                service.changeRole(me.userId(), new OrgId(orgId), new UserId(userId), request.role()), true);
+    }
+
+    @RequiresPermission(Permission.MEMBER_REMOVE)
+    @DeleteMapping("/v1/orgs/{orgId}/members/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    ResponseEntity<Void> remove(CurrentUser me, @PathVariable UUID orgId, @PathVariable UUID userId) {
+        service.remove(me.userId(), new OrgId(orgId), new UserId(userId));
+        return ResponseEntity.noContent().build();
     }
 }
