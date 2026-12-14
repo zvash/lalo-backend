@@ -3,6 +3,7 @@ package com.lalo.organizations.internal.store;
 import com.lalo.organizations.DirectoryMember;
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.internal.membership.MemberStatus;
+import com.lalo.organizations.internal.membership.MemberView;
 import com.lalo.organizations.internal.membership.MyOrganization;
 import com.lalo.organizations.internal.membership.MyOrganizationPosition;
 import com.lalo.shared.NotTenantScoped;
@@ -110,6 +111,35 @@ order by m.joined_at,m.org_id limit ?
                         rs.getString(3),
                         MemberRole.valueOf(rs.getString(4)),
                         rs.getTimestamp(5).toInstant()))
+                .list();
+    }
+
+    public List<MemberView> page(OrgId org, @Nullable MemberStatus status, @Nullable UUID after, int limit) {
+        return jdbc.sql("""
+            select m.user_id,p.full_name,p.display_name,p.email,m.role,m.status,m.joined_at,m.ended_at
+            from org.membership m join org.user_profile p using(user_id)
+            join org.organization o on o.id=m.org_id
+            where m.org_id=:org and o.status='ACTIVE'
+                and (cast(:status as text) is null or m.status=:status)
+                and (cast(:after as uuid) is null or m.user_id>:after)
+            order by m.user_id limit :limit
+            """)
+                .param("org", org.value())
+                .param("status", status == null ? null : status.name())
+                .param("after", after)
+                .param("limit", limit)
+                .query((rs, n) -> {
+                    var ended = rs.getTimestamp(8);
+                    return new MemberView(
+                            rs.getObject(1, UUID.class),
+                            rs.getString(2),
+                            rs.getString(3),
+                            rs.getString(4),
+                            MemberRole.valueOf(rs.getString(5)),
+                            MemberStatus.valueOf(rs.getString(6)),
+                            rs.getTimestamp(7).toInstant(),
+                            ended == null ? null : ended.toInstant());
+                })
                 .list();
     }
 }

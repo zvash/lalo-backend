@@ -1,0 +1,58 @@
+package com.lalo.organizations.internal.web;
+
+import com.lalo.identity.AccessPolicy;
+import com.lalo.identity.CurrentUser;
+import com.lalo.identity.Permission;
+import com.lalo.identity.RequiresPermission;
+import com.lalo.organizations.internal.membership.MemberQueries;
+import com.lalo.organizations.internal.membership.MemberStatus;
+import com.lalo.shared.ApiException;
+import com.lalo.shared.CommonErrorCode;
+import com.lalo.shared.CursorPage;
+import com.lalo.shared.CursorQuery;
+import com.lalo.shared.OrgId;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+class MemberController {
+    private final MemberQueries members;
+    private final AccessPolicy access;
+
+    MemberController(MemberQueries members, AccessPolicy access) {
+        this.members = members;
+        this.access = access;
+    }
+
+    @io.swagger.v3.oas.annotations.Operation(
+            description =
+                    "Member details require MEMBER_DETAILS_READ. Members see active users only. Owners and Admins see all statuses by default.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "Members in user ID order.",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "403",
+            description = "FORBIDDEN when a Member requests LEFT or REMOVED.",
+            content =
+                    @io.swagger.v3.oas.annotations.media.Content(
+                            mediaType = "application/problem+json",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(ref = "#/components/schemas/Problem")))
+    @RequiresPermission(Permission.ORG_READ)
+    @GetMapping("/v1/orgs/{orgId}/members")
+    CursorPage<MemberResponse> list(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @ParameterObject @Valid CursorQuery query,
+            @RequestParam(required = false) @Nullable MemberStatus status) {
+        var org = new OrgId(orgId);
+        boolean details = access.allows(me.userId(), org, Permission.MEMBER_DETAILS_READ); // TRD 12.3, Q14
+        if (!details && status != null && status != MemberStatus.ACTIVE)
+            throw new ApiException(CommonErrorCode.FORBIDDEN); // Q8
+        return members.page(org, details ? status : MemberStatus.ACTIVE, query, row -> MemberResponse.of(row, details));
+    }
+}
