@@ -8,6 +8,7 @@ import com.lalo.identity.spi.MembershipStatus;
 import com.lalo.identity.spi.OrganizationRole;
 import fixture.FreshLogging;
 import fixture.identity.*;
+import fixture.organizations.MembershipRows;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProbeConversations;
 import fixture.web.ProbeWebTest;
@@ -53,7 +54,7 @@ class LogPrivacyIT {
         void audit(
                 @LocalServerPort int port,
                 CapturedOutput output,
-                @Autowired TestMemberships memberships,
+                @Autowired MembershipRows memberships,
                 @Autowired JdbcClient jdbc) {
             checkAudit(port, output, memberships, jdbc);
         }
@@ -77,7 +78,7 @@ class LogPrivacyIT {
         void audit(
                 @LocalServerPort int port,
                 CapturedOutput output,
-                @Autowired TestMemberships memberships,
+                @Autowired MembershipRows memberships,
                 @Autowired JdbcClient jdbc) {
             checkAudit(port, output, memberships, jdbc);
         }
@@ -89,7 +90,7 @@ class LogPrivacyIT {
         }
     }
 
-    private void checkAudit(int port, CapturedOutput output, TestMemberships memberships, JdbcClient jdbc) {
+    private void checkAudit(int port, CapturedOutput output, MembershipRows memberships, JdbcClient jdbc) {
         var r = new AccessRequests(port);
         memberships.put(r.org, r.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
         var marker = "Private-Agent-" + UUID.randomUUID();

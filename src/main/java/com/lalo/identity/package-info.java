@@ -1,6 +1,6 @@
 /**
  * Authenticates end users and checks current organization membership before request replay and rate limits.
- * Organizations supplies the membership SPI from milestone 8. Until then all organizations are hidden.
+ * Organizations supplies current memberships.
  * Resource owners still enforce their own participation and ownership checks.
  *
  * <p>Call {@link com.lalo.identity.SecurityAuditLog#append} in the transaction that changes the resource.

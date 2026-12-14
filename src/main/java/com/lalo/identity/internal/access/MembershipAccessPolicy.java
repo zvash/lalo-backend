@@ -29,14 +29,15 @@ class MembershipAccessPolicy implements AccessPolicy {
     }
 
     @Override
-    public void check(UserId userId, OrgId orgId, Permission permission) {
+    public boolean allows(UserId userId, OrgId orgId, Permission permission) {
         var membership = provider.find(orgId, userId)
                 .orElseThrow(() -> new ApiException(IdentityErrorCode.ORGANIZATION_NOT_FOUND));
-        if (membership.status() != MembershipStatus.ACTIVE) {
-            throw new ApiException(IdentityErrorCode.NOT_A_MEMBER);
-        }
-        if (!RolePermissions.grants(membership.role(), permission)) {
-            throw new ApiException(CommonErrorCode.FORBIDDEN);
-        }
+        if (membership.status() != MembershipStatus.ACTIVE) throw new ApiException(IdentityErrorCode.NOT_A_MEMBER);
+        return RolePermissions.grants(membership.role(), permission);
+    }
+
+    @Override
+    public void check(UserId userId, OrgId orgId, Permission permission) {
+        if (!allows(userId, orgId, permission)) throw new ApiException(CommonErrorCode.FORBIDDEN);
     }
 }
