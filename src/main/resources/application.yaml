@@ -86,6 +86,7 @@ logging:
 
 lalo:
   organizations:
+    max-invitations-per-day: 500  # ORG-16, operators can change it
     max-members: 10000  # ORG-16, operators can change it
   identity:
     events-client:

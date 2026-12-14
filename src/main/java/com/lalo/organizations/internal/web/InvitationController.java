@@ -25,6 +25,28 @@ class InvitationController {
             description =
                     "Invites 1 to 50 email addresses with one role. Active members and addresses with a "
                             + "pending invitation are skipped and reported. Only Owners may invite Admins. Other callers receive 403 FORBIDDEN.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "Results in request order.",
+            useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "422",
+            description = "INVITATION_BATCH_TOO_LARGE or IDEMPOTENCY_KEY_REUSED.",
+            content =
+                    @io.swagger.v3.oas.annotations.media.Content(
+                            mediaType = "application/problem+json",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(ref = "#/components/schemas/Problem")))
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "429",
+            description = "RATE_LIMITED. Wait until all new invitations fit in the daily limit.",
+            headers =
+                    @io.swagger.v3.oas.annotations.headers.Header(
+                            name = "Retry-After",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(type = "integer")),
+            content =
+                    @io.swagger.v3.oas.annotations.media.Content(
+                            mediaType = "application/problem+json",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.MEMBER_INVITE)
     @Idempotent(replayAccess = InvitationReplayAccess.class)
     @PostMapping(path = "/v1/orgs/{orgId}/invitations", consumes = MediaType.APPLICATION_JSON_VALUE)

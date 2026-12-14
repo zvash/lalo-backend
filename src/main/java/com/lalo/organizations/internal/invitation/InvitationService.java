@@ -2,6 +2,7 @@ package com.lalo.organizations.internal.invitation;
 
 import com.lalo.identity.*;
 import com.lalo.organizations.events.*;
+import com.lalo.organizations.internal.*;
 import com.lalo.organizations.internal.store.*;
 import com.lalo.shared.*;
 import java.time.*;
@@ -19,13 +20,20 @@ public class InvitationService {
     private final UuidV7 ids;
     private final ApplicationEventPublisher events;
 
+    private final OrganizationLimits limits;
+    private final MembershipRepository membersRepo;
+
     InvitationService(
+            OrganizationLimits limits,
+            MembershipRepository membersRepo,
             OrganizationRepository organizations,
             InvitationRepository invitations,
             AccessPolicy access,
             SecurityAuditLog audit,
             UuidV7 ids,
             ApplicationEventPublisher events) {
+        this.limits = limits;
+        this.membersRepo = membersRepo;
         this.organizations = organizations;
         this.invitations = invitations;
         this.access = access;
@@ -41,12 +49,21 @@ public class InvitationService {
         access.check(caller, org, Permission.MEMBER_INVITE);
         locked.orElseThrow();
         if (role == InvitationRole.ADMIN) access.check(caller, org, Permission.ADMIN_INVITE);
+        if (membersRepo.activeCount(org) >= limits.maxMembers())
+            throw new ApiException(OrganizationsErrorCode.MEMBER_LIMIT_REACHED);
         var members = invitations.activeMemberAddresses(org, addresses);
         var at = invitations.databaseTime(org);
         var offers = invitations.livePending(org, addresses, at);
         var fresh = addresses.stream()
                 .filter(a -> !members.contains(a) && !offers.containsKey(a))
                 .toList();
+        if (!fresh.isEmpty()) {
+            int remaining = limits.maxInvitationsPerDay() - fresh.size();
+            if (remaining < 0) throw new ApiException(OrganizationsErrorCode.INVITATION_BATCH_TOO_LARGE);
+            invitations.quotaOpens(org, at, remaining).ifPresent(until -> {
+                throw ApiException.rateLimited(Duration.between(at, until));
+            });
+        }
         invitations.expireStalePending(org, fresh, at);
         var created = new ArrayList<InvitationCreated>();
         for (var address : fresh) {

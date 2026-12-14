@@ -13,6 +13,7 @@ import com.lalo.organizations.events.MemberRemoved;
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.events.MemberRoleChanged;
 import com.lalo.organizations.events.RemovalReason;
+import com.lalo.organizations.internal.OrganizationLimits;
 import com.lalo.organizations.internal.OrganizationsErrorCode;
 import com.lalo.organizations.internal.store.MembershipRepository;
 import com.lalo.organizations.internal.store.OrganizationRepository;

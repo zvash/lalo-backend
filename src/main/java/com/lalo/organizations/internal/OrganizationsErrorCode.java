@@ -3,6 +3,7 @@ package com.lalo.organizations.internal;
 import com.lalo.shared.ErrorCode;
 
 public enum OrganizationsErrorCode implements ErrorCode {
+    INVITATION_BATCH_TOO_LARGE(422, "Invite fewer people at a time."),
     INVITATION_NOT_FOUND(404, "We could not find this invitation."),
     PROFILE_EMAIL_CONFLICT(409, "We could not set up your profile. Contact support."),
     MEMBER_NOT_FOUND(404, "We could not find this member."),

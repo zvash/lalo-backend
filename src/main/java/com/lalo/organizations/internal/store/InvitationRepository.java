@@ -16,6 +16,19 @@ public class InvitationRepository {
         this.jdbc = jdbc;
     }
 
+    // Skip the newest rows that may stay in the window. The next one must expire for the batch to fit.
+    public Optional<Instant> quotaOpens(OrgId org, Instant at, int remaining) {
+        return jdbc.sql("""
+    select created_at + interval '24 hours' from org.invitation
+    where org_id=? and created_at > ?::timestamptz - interval '24 hours'
+    order by created_at desc,id desc offset ? limit 1
+    """)
+                .params(org.value(), java.sql.Timestamp.from(at), remaining)
+                .query(java.sql.Timestamp.class)
+                .optional()
+                .map(java.sql.Timestamp::toInstant);
+    }
+
     public Instant databaseTime(OrgId org) {
         return jdbc.sql("select clock_timestamp()")
                 .query(java.sql.Timestamp.class)
