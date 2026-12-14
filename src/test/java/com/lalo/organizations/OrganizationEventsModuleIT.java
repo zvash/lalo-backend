@@ -75,6 +75,47 @@ class OrganizationEventsModuleIT {
     OrgId org;
     final UserId member = new UserId(UUID.randomUUID());
 
+    @Autowired
+    com.lalo.organizations.internal.invitation.InvitationService invites;
+
+    @Test
+    void createdOffers(Scenario scenario, PublishedEvents events) {
+        seed();
+        var emails = List.of("a@foo.test", "b@foo.test", "c@foo.test");
+        var role = com.lalo.organizations.internal.invitation.InvitationRole.MEMBER;
+        scenario.stimulate(() -> invites.invite(owner, org, emails, role))
+                .andWaitForEventOfType(InvitationCreated.class)
+                .matching(e -> e.orgId().equals(org))
+                .toArrive();
+        var skipped = invites.invite(owner, org, emails, role);
+        assertThat(events.ofType(InvitationCreated.class))
+                .containsExactlyInAnyOrderElementsOf(skipped.stream()
+                        .map(i -> new InvitationCreated(i.invitationId(), org, owner))
+                        .toList());
+        assertThat(InvitationCreated.class.getRecordComponents()).hasSize(3);
+    }
+
+    @Test
+    void auditRollback(PublishedEvents events) {
+        seed();
+        Mockito.doCallRealMethod()
+                .doThrow(new IllegalStateException("audit failed"))
+                .when(AopTestUtils.<com.lalo.identity.SecurityAuditLog>getUltimateTargetObject(audit))
+                .append(Mockito.any());
+        assertThatThrownBy(() -> invites.invite(
+                        owner,
+                        org,
+                        List.of("a@foo.test", "b@foo.test"),
+                        com.lalo.organizations.internal.invitation.InvitationRole.ADMIN))
+                .hasMessage("audit failed");
+        assertThat(jdbc.sql("select count(*) from org.invitation where org_id=?")
+                        .param(org.value())
+                        .query(Integer.class)
+                        .single())
+                .isZero();
+        assertThat(events.ofType(InvitationCreated.class)).isEmpty();
+    }
+
     void seed() {
         org = new OrgId(ids.generateId());
         var rows = new MembershipRows(jdbc);

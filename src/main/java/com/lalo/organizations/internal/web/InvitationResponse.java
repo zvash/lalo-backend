@@ -1,0 +1,37 @@
+package com.lalo.organizations.internal.web;
+
+import com.lalo.organizations.internal.invitation.*;
+import java.time.Instant;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+record InvitationResponse(
+        UUID id,
+        String email,
+        InvitationRole role,
+        InvitationStatus status,
+        UUID invitedBy,
+        Instant createdAt,
+        Instant lastSentAt,
+        Instant expiresAt,
+        @Nullable Instant acceptedAt,
+        @Nullable UUID acceptedBy) {
+    static InvitationResponse of(InvitationView v) {
+        return new InvitationResponse(
+                v.id(),
+                v.email(),
+                v.role(),
+                v.status(),
+                v.invitedBy(),
+                v.createdAt(),
+                v.lastSentAt(),
+                v.expiresAt(),
+                v.acceptedAt(),
+                v.acceptedBy());
+    }
+
+    @Override
+    public String toString() {
+        return "InvitationResponse[redacted]";
+    }
+}

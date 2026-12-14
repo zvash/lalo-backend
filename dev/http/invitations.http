@@ -1,0 +1,11 @@
+### F2 step 1. Olivia invites Ines. Use a fresh key for a new request.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/invitations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: {{idempotencyKey}}
+
+{"emails":["ines@acme.test"],"role":"MEMBER"}
+
+### Pending invitations
+GET {{baseUrl}}/v1/orgs/{{orgId}}/invitations?status=PENDING
+Authorization: Bearer {{token}}

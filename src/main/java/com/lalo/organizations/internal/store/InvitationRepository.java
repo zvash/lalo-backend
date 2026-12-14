@@ -1,0 +1,114 @@
+package com.lalo.organizations.internal.store;
+
+import com.lalo.organizations.internal.invitation.*;
+import com.lalo.shared.*;
+import java.time.*;
+import java.util.*;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class InvitationRepository {
+    private final JdbcClient jdbc;
+
+    public InvitationRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Instant databaseTime(OrgId org) {
+        return jdbc.sql("select clock_timestamp()")
+                .query(java.sql.Timestamp.class)
+                .single()
+                .toInstant();
+    }
+
+    public Set<String> activeMemberAddresses(OrgId org, List<String> addresses) {
+        return new HashSet<>(jdbc.sql("""
+ select lower(p.email::text collate "C") from org.membership m join org.user_profile p on m.user_id=p.user_id
+ where m.org_id=:org and m.status='ACTIVE' and lower(p.email::text collate "C") in (:emails)
+ """)
+                .param("org", org.value())
+                .param("emails", addresses)
+                .query(String.class)
+                .list());
+    }
+
+    public Map<String, InviteItem> livePending(OrgId org, List<String> addresses, Instant at) {
+        var result = new HashMap<String, InviteItem>();
+        jdbc.sql("""
+ select email,id,expires_at from org.invitation where org_id=:org and status='PENDING'
+ and expires_at>:at and email::text in (:addresses)
+ """)
+                .param("org", org.value())
+                .param("at", java.sql.Timestamp.from(at))
+                .param("addresses", addresses)
+                .query((rs, n) -> new InviteItem(
+                        rs.getString(1),
+                        InviteItem.Result.ALREADY_INVITED,
+                        rs.getObject(2, UUID.class),
+                        rs.getTimestamp(3).toInstant()))
+                .list()
+                .forEach(item -> result.put(item.email(), item));
+        return result;
+    }
+
+    public void expireStalePending(OrgId org, List<String> addresses, Instant at) {
+        if (addresses.isEmpty()) return;
+        jdbc.sql("""
+ update org.invitation set status='EXPIRED',ended_at=:at where org_id=:org and status='PENDING'
+ and expires_at<=:at and email::text in (:addresses)
+ """)
+                .param("org", org.value())
+                .param("at", java.sql.Timestamp.from(at))
+                .param("addresses", addresses)
+                .update();
+    }
+
+    public InviteItem insert(UUID id, OrgId org, String email, InvitationRole role, UserId caller, Instant at) {
+        var expires = at.plus(Duration.ofDays(7));
+        jdbc.sql("""
+ insert into org.invitation(id,org_id,email,role,invited_by,created_at,last_sent_at,expires_at)
+ values(?,?,?,?,?,?,?,?)
+ """)
+                .params(
+                        id,
+                        org.value(),
+                        email,
+                        role.name(),
+                        caller.value(),
+                        java.sql.Timestamp.from(at),
+                        java.sql.Timestamp.from(at),
+                        java.sql.Timestamp.from(expires))
+                .update();
+        return new InviteItem(email, InviteItem.Result.INVITED, id, expires);
+    }
+
+    public List<InvitationView> page(
+            OrgId org, @Nullable InvitationStatus status, @Nullable InvitationPosition after, int limit) {
+        var sql = jdbc.sql("""
+ select * from (select id,email,role,case when status='PENDING' and expires_at<=now() then 'EXPIRED' else status end as status,
+ invited_by,created_at,last_sent_at,expires_at,accepted_at,accepted_by from org.invitation where org_id=:org) offers
+ where true
+ """ + (status == null ? "" : " and status=:status")
+                        + (after == null ? "" : " and (created_at,id)<(:at,:id)")
+                        + " order by created_at desc,id desc limit :limit")
+                .param("org", org.value())
+                .param("limit", limit);
+        if (status != null) sql.param("status", status.name());
+        if (after != null)
+            sql.param("at", java.sql.Timestamp.from(after.createdAt())).param("id", after.id());
+        return sql.query((rs, n) -> new InvitationView(
+                        rs.getObject(1, UUID.class),
+                        rs.getString(2),
+                        InvitationRole.valueOf(rs.getString(3)),
+                        InvitationStatus.valueOf(rs.getString(4)),
+                        rs.getObject(5, UUID.class),
+                        rs.getTimestamp(6).toInstant(),
+                        rs.getTimestamp(7).toInstant(),
+                        rs.getTimestamp(8).toInstant(),
+                        rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant(),
+                        rs.getObject(10, UUID.class)))
+                .list();
+    }
+}

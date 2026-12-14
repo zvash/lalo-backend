@@ -1,0 +1,71 @@
+package com.lalo.organizations.internal.invitation;
+
+import com.lalo.identity.*;
+import com.lalo.organizations.events.*;
+import com.lalo.organizations.internal.store.*;
+import com.lalo.shared.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class InvitationService {
+    private final OrganizationRepository organizations;
+    private final InvitationRepository invitations;
+    private final AccessPolicy access;
+    private final SecurityAuditLog audit;
+    private final UuidV7 ids;
+    private final ApplicationEventPublisher events;
+
+    InvitationService(
+            OrganizationRepository organizations,
+            InvitationRepository invitations,
+            AccessPolicy access,
+            SecurityAuditLog audit,
+            UuidV7 ids,
+            ApplicationEventPublisher events) {
+        this.organizations = organizations;
+        this.invitations = invitations;
+        this.access = access;
+        this.audit = audit;
+        this.ids = ids;
+        this.events = events;
+    }
+
+    @Transactional
+    public List<InviteItem> invite(UserId caller, OrgId org, List<String> raw, InvitationRole role) {
+        var addresses = InvitationAddresses.normalize(raw);
+        var locked = organizations.lock(org);
+        access.check(caller, org, Permission.MEMBER_INVITE);
+        locked.orElseThrow();
+        if (role == InvitationRole.ADMIN) access.check(caller, org, Permission.ADMIN_INVITE);
+        var members = invitations.activeMemberAddresses(org, addresses);
+        var at = invitations.databaseTime(org);
+        var offers = invitations.livePending(org, addresses, at);
+        var fresh = addresses.stream()
+                .filter(a -> !members.contains(a) && !offers.containsKey(a))
+                .toList();
+        invitations.expireStalePending(org, fresh, at);
+        var created = new ArrayList<InvitationCreated>();
+        for (var address : fresh) {
+            var id = ids.generateId();
+            offers.put(address, invitations.insert(id, org, address, role, caller, at));
+            audit.append(new AuditEntry(
+                    AuditAction.INVITATION_CREATED,
+                    org,
+                    caller,
+                    AuditTargetType.INVITATION,
+                    id,
+                    Map.of("role", role.name())));
+            created.add(new InvitationCreated(id, org, caller));
+        }
+        created.forEach(events::publishEvent);
+        return addresses.stream()
+                .map(a -> members.contains(a)
+                        ? new InviteItem(a, InviteItem.Result.ALREADY_MEMBER, null, null)
+                        : offers.get(a))
+                .toList();
+    }
+}
