@@ -13,6 +13,17 @@ done
 fail() { echo "$1" >&2; exit 1; }
 local_curl() { curl -q --noproxy '*' -s --max-time 15 "$@"; }
 local_curl -f "$MANAGEMENT/actuator/health" >/dev/null || fail "Start the backend first with make run."
+# Compose may report a running container while Keycloak is still importing the realm.
+wait_for_realm() {
+  local deadline=$((SECONDS + 60))
+  until local_curl -f --max-time 2 "$KEYCLOAK/realms/lalo/.well-known/openid-configuration" |
+    jq -e '.token_endpoint | type == "string"' >/dev/null 2>&1; do
+    (( SECONDS < deadline )) || fail "Timed out waiting for the local Keycloak realm."
+    sleep 1
+  done
+}
+wait_for_realm
+
 token() {
   local_curl -f "$KEYCLOAK/realms/lalo/protocol/openid-connect/token" -d grant_type=password \
     -d client_id=lalo-dev-cli --data-urlencode "username=$1" -d password=Local-dev-pass-1 |

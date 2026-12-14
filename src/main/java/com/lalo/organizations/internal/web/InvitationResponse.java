@@ -1,6 +1,7 @@
 package com.lalo.organizations.internal.web;
 
 import com.lalo.organizations.internal.invitation.*;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -14,8 +15,8 @@ record InvitationResponse(
         Instant createdAt,
         Instant lastSentAt,
         Instant expiresAt,
-        @Nullable Instant acceptedAt,
-        @Nullable UUID acceptedBy) {
+        @Schema(types = {"string", "null"}) @Nullable Instant acceptedAt,
+        @Schema(types = {"string", "null"}) @Nullable UUID acceptedBy) {
     static InvitationResponse of(InvitationView v) {
         return new InvitationResponse(
                 v.id(),

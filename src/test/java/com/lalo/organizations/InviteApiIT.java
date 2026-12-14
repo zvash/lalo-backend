@@ -108,6 +108,8 @@ class InviteApiIT {
         assertThat(items).hasSize(3);
         assertThat(items.at("/0/result").asString()).isEqualTo("ALREADY_INVITED");
         assertThat(items.at("/1/result").asString()).isEqualTo("ALREADY_MEMBER");
+        assertThat(items.at("/1/invitationId").isNull()).isTrue();
+        assertThat(items.at("/1/expiresAt").isNull()).isTrue();
         assertThat(items.at("/2/result").asString()).isEqualTo("INVITED");
         var audit = expect(r.get(r.path + "/audit-log"), 200).get("items");
         assertThat(audit).hasSize(2);

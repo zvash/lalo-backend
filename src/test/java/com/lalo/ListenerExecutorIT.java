@@ -35,7 +35,9 @@ import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @SpringBootTest(properties = "lalo.events.resubmission.cron=-")
-@Import({PostgresTestConfiguration.class, EventProbeConfiguration.class})
+// Resubmission scans the entire registry, including other modules' failures.
+@Import({IsolatedPostgresTestConfiguration.class, EventProbeConfiguration.class})
+@org.springframework.test.annotation.DirtiesContext
 class ListenerExecutorIT {
     private static final MutableClock CLOCK = new MutableClock();
 

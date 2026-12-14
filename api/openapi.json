@@ -262,11 +262,11 @@
         "properties" : {
           "acceptedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "acceptedBy" : {
             "format" : "uuid",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "createdAt" : {
             "format" : "date-time",
@@ -302,6 +302,26 @@
         },
         "type" : "object"
       },
+      "InvitationResultItem" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "invitationId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "result" : {
+            "enum" : [ "INVITED", "ALREADY_MEMBER", "ALREADY_INVITED" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "InviteRequest" : {
         "properties" : {
           "emails" : {
@@ -324,32 +344,12 @@
         "properties" : {
           "items" : {
             "items" : {
-              "$ref" : "#/components/schemas/Item"
+              "$ref" : "#/components/schemas/InvitationResultItem"
             },
             "type" : "array"
           },
           "role" : {
             "enum" : [ "MEMBER", "ADMIN" ],
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
-      "Item" : {
-        "properties" : {
-          "email" : {
-            "type" : "string"
-          },
-          "expiresAt" : {
-            "format" : "date-time",
-            "type" : "string"
-          },
-          "invitationId" : {
-            "format" : "uuid",
-            "type" : "string"
-          },
-          "result" : {
-            "enum" : [ "INVITED", "ALREADY_MEMBER", "ALREADY_INVITED" ],
             "type" : "string"
           }
         },

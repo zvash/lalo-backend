@@ -20,7 +20,7 @@ import org.springframework.test.context.TestPropertySource;
 @org.springframework.boot.test.context.SpringBootTest(
         webEnvironment = org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({
-    InvitationMailSupport.MailPostgres.class,
+    IsolatedPostgresTestConfiguration.class,
     ValkeyTestConfiguration.class,
     fixture.web.ProbeConfiguration.class,
     fixture.identity.AccessProbeConfiguration.class,
@@ -31,16 +31,6 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(
         properties = {"lalo.events.resubmission.lock-at-least-for=0s", "lalo.events.resubmission.min-age=0s"})
 abstract class InvitationMailSupport {
-    // The retry job processes all failed publications. Give it its own database.
-    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
-    static class MailPostgres extends PostgresTestConfiguration {
-        @org.springframework.context.annotation.Bean
-        @Override
-        org.testcontainers.postgresql.PostgreSQLContainer postgres() {
-            return container();
-        }
-    }
-
     @Autowired
     Mailbox box;
 

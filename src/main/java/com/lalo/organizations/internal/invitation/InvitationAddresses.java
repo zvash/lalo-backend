@@ -5,7 +5,6 @@ import java.util.*;
 
 /** TRD 12.7: validate and normalize, report errors by position, keep the first of each duplicate. */
 final class InvitationAddresses {
-    static final int MAX = 50;
 
     static List<String> normalize(List<String> raw) { // throws ApiException.validation(...)
         var violations = new ArrayList<FieldViolation>();
@@ -21,7 +20,10 @@ final class InvitationAddresses {
     }
 
     private static String trimAsciiSpaces(String value) {
-        return value.replaceAll("^ +| +$", "");
+        int start = 0, end = value.length();
+        while (start < end && value.charAt(start) == ' ') start++;
+        while (end > start && value.charAt(end - 1) == ' ') end--;
+        return value.substring(start, end);
     }
 
     private static boolean validAsciiAddress(String value) {

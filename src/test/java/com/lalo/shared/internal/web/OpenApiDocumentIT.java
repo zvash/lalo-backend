@@ -44,6 +44,20 @@ class OpenApiDocumentIT {
     }
 
     @Test
+    void invitationNulls() {
+        for (String path : List.of(
+                "InvitationResultItem/properties/invitationId",
+                "InvitationResultItem/properties/expiresAt",
+                "InvitationResponse/properties/acceptedAt",
+                "InvitationResponse/properties/acceptedBy")) {
+            assertThat(document.at("/components/schemas/" + path + "/type")
+                            .valueStream()
+                            .map(JsonNode::asString))
+                    .containsExactlyInAnyOrder("string", "null");
+        }
+    }
+
+    @Test
     void requiresBearerAuthenticationExceptForInvitationPreview() {
         var bearer = document.at("/components/securitySchemes/bearerAuth");
         assertThat(bearer.get("type").asString()).isEqualTo("http");
