@@ -85,6 +85,8 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  invitations:
+    link-base: ${LALO_INVITATIONS_LINK_BASE:}
   organizations:
     max-invitations-per-day: 500  # ORG-16, operators can change it
     max-members: 10000  # ORG-16, operators can change it

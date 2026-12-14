@@ -8,6 +8,12 @@ import org.jspecify.annotations.Nullable;
 
 @org.springframework.stereotype.Service
 public record InvitationQueries(InvitationRepository invitations, CursorCodec codec) {
+    public TokenMatch preview(String token) {
+        var match = invitations.findByTokenHash(InvitationRules.hash(token)).orElseThrow(InvitationRules::notFound);
+        InvitationRules.requirePending(match);
+        return match;
+    }
+
     public <T> CursorPage<T> page(
             OrgId org, @Nullable InvitationStatus status, CursorQuery query, Function<InvitationView, T> mapper) {
         var after = query.cursor() == null ? null : codec.decode(query.cursor(), InvitationPosition.class);

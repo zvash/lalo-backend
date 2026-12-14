@@ -243,6 +243,21 @@
         "required" : [ "field", "message", "reason" ],
         "type" : "object"
       },
+      "InvitationPreviewResponse" : {
+        "properties" : {
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "inviterName" : {
+            "type" : "string"
+          },
+          "organizationName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "InvitationResponse" : {
         "properties" : {
           "acceptedAt" : {
@@ -587,6 +602,170 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/v1/invitations/{token}" : {
+      "get" : {
+        "description" : "Public. Shows the organization name, inviter display name and expiry only (ORG-06).",
+        "operationId" : "preview",
+        "parameters" : [ {
+          "description" : "Secret from the invitation email. Do not log it.",
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[A-Za-z0-9_-]{43}$",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvitationPreviewResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_ALREADY_USED"
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_EXPIRED"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "invitation-token-controller" ]
+      }
+    },
+    "/v1/invitations/{token}/accept" : {
+      "post" : {
+        "operationId" : "accept",
+        "parameters" : [ {
+          "description" : "Secret from the invitation email. Do not log it.",
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "pattern" : "^[A-Za-z0-9_-]{43}$",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_EMAIL_MISMATCH This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_ALREADY_USED or MEMBER_LIMIT_REACHED This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "410" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_EXPIRED"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "invitation-token-controller" ]
+      }
+    },
     "/v1/me" : {
       "get" : {
         "operationId" : "get_1",

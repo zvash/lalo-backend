@@ -47,6 +47,7 @@ class OpenApiConfiguration implements OpenApiCustomizer {
         var preview = api.getPaths().get("/v1/invitations/{token}");
         if (preview != null && preview.getGet() != null) {
             preview.getGet().setSecurity(List.of());
+            preview.getGet().getResponses().remove("401");
         }
 
         var components = api.getComponents()

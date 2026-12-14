@@ -29,6 +29,81 @@ public class InvitationRepository {
                 .map(java.sql.Timestamp::toInstant);
     }
 
+    public boolean lock(OrgId org, UUID id) {
+        return jdbc.sql("select id from org.invitation where org_id=? and id=? for update")
+                .params(org.value(), id)
+                .query(UUID.class)
+                .optional()
+                .isPresent();
+    }
+
+    public Optional<com.lalo.organizations.InvitationLink> issue(
+            OrgId org, UUID id, int send, byte[] hash, java.net.URI url) {
+        return jdbc.sql("""
+
+update org.invitation i set token_hash = :hash
+from org.organization o, org.user_profile p
+where i.id = :id and i.org_id = :org and o.id = i.org_id and p.user_id = i.invited_by
+  and o.status = 'ACTIVE' and i.status = 'PENDING' and i.send_number = :send and i.expires_at > statement_timestamp()
+returning i.email, o.name, p.display_name, i.expires_at
+
+ """)
+                .param("org", org.value())
+                .param("id", id)
+                .param("send", send)
+                .param("hash", hash)
+                .query((r, n) -> new com.lalo.organizations.InvitationLink(
+                        url,
+                        r.getString(1),
+                        r.getString(2),
+                        r.getString(3),
+                        r.getTimestamp(4).toInstant()))
+                .optional();
+    }
+
+    private static final String MATCH = """
+ select i.org_id,i.id,i.role,case when i.status='PENDING' and i.expires_at<=statement_timestamp() then 'EXPIRED' else i.status end,
+ i.accepted_by,i.email=cast(:email as public.citext),o.name,p.display_name,i.expires_at
+ from org.invitation i join org.organization o on i.org_id=o.id join org.user_profile p on p.user_id=i.invited_by
+ where o.status='ACTIVE' and i.token_hash=:hash
+ """;
+    private static final org.springframework.jdbc.core.RowMapper<TokenMatch> TOKEN = (r, n) -> new TokenMatch(
+            new OrgId(r.getObject(1, UUID.class)),
+            r.getObject(2, UUID.class),
+            InvitationRole.valueOf(r.getString(3)),
+            InvitationStatus.valueOf(r.getString(4)),
+            r.getObject(5, UUID.class),
+            r.getBoolean(6),
+            r.getString(7),
+            r.getString(8),
+            r.getTimestamp(9).toInstant());
+
+    @NotTenantScoped(reason = "An invitation token identifies its own organization (ORG-05, ORG-06).")
+    public Optional<TokenMatch> findByTokenHash(byte[] hash) {
+        return jdbc.sql(MATCH)
+                .param("email", "")
+                .param("hash", hash)
+                .query(TOKEN)
+                .optional();
+    }
+
+    public Optional<TokenMatch> recheck(OrgId org, byte[] hash, String email) {
+        return jdbc.sql(MATCH + " and i.org_id=:org")
+                .param("org", org.value())
+                .param("hash", hash)
+                .param("email", email)
+                .query(TOKEN)
+                .optional();
+    }
+
+    public void markAccepted(OrgId org, UUID id, UserId user) {
+        if (jdbc.sql(
+                                "update org.invitation set status='ACCEPTED',accepted_by=?,accepted_at=statement_timestamp() where org_id=? and id=? and status='PENDING'")
+                        .params(user.value(), org.value(), id)
+                        .update()
+                != 1) throw new IllegalStateException();
+    }
+
     public Instant databaseTime(OrgId org) {
         return jdbc.sql("select clock_timestamp()")
                 .query(java.sql.Timestamp.class)

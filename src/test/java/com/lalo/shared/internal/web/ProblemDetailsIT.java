@@ -171,13 +171,18 @@ class ProblemDetailsIT {
         assertProblem(client.get().uri("/v1/unknown/secret").retrieve().toEntity(String.class), 404, NOT_FOUND);
         assertProblem(
                 client.get()
-                        .uri("/v1/invitations/secret?private=value")
+                        .uri("/v1/probe/invitations/secret?private=value")
                         .retrieve()
                         .toEntity(String.class),
                 404,
                 NOT_FOUND);
         assertProblem(
-                client.post().uri("/v1/invitations/secret/accept").retrieve().toEntity(String.class), 404, NOT_FOUND);
+                client.post()
+                        .uri("/v1/probe/invitations/secret/accept")
+                        .retrieve()
+                        .toEntity(String.class),
+                404,
+                NOT_FOUND);
     }
 
     @Test

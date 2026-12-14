@@ -3,6 +3,8 @@ package com.lalo.organizations.internal.invitation;
 import com.lalo.identity.*;
 import com.lalo.organizations.events.*;
 import com.lalo.organizations.internal.*;
+import com.lalo.organizations.internal.membership.MembershipService;
+import com.lalo.organizations.internal.organization.OrganizationView;
 import com.lalo.organizations.internal.store.*;
 import com.lalo.shared.*;
 import java.time.*;
@@ -23,7 +25,10 @@ public class InvitationService {
     private final OrganizationLimits limits;
     private final MembershipRepository membersRepo;
 
+    private final MembershipService membershipService;
+
     InvitationService(
+            MembershipService membershipService,
             OrganizationLimits limits,
             MembershipRepository membersRepo,
             OrganizationRepository organizations,
@@ -32,6 +37,7 @@ public class InvitationService {
             SecurityAuditLog audit,
             UuidV7 ids,
             ApplicationEventPublisher events) {
+        this.membershipService = membershipService;
         this.limits = limits;
         this.membersRepo = membersRepo;
         this.organizations = organizations;
@@ -40,6 +46,37 @@ public class InvitationService {
         this.audit = audit;
         this.ids = ids;
         this.events = events;
+    }
+
+    @Transactional
+    public OrganizationView accept(CurrentUser me, String token) {
+        var hash = InvitationRules.hash(token);
+        var match = invitations.findByTokenHash(hash).orElseThrow(InvitationRules::notFound);
+        var org = match.orgId();
+        organizations.lock(org).orElseThrow(InvitationRules::notFound);
+        if (!invitations.lock(org, match.id())) throw InvitationRules.notFound();
+        var row = invitations.recheck(org, hash, me.email()).orElseThrow(InvitationRules::notFound);
+        if (row.status() == InvitationStatus.ACCEPTED && me.userId().value().equals(row.acceptedBy()))
+            return organizations
+                    .view(org, me.userId())
+                    .orElseThrow(() -> new ApiException(OrganizationsErrorCode.INVITATION_ALREADY_USED));
+        InvitationRules.requirePending(row);
+        if (!row.sameEmail())
+            throw new ApiException(
+                    OrganizationsErrorCode.INVITATION_EMAIL_MISMATCH,
+                    "Sign in with the email address that got the invitation.",
+                    Map.of(),
+                    null);
+        invitations.markAccepted(org, row.id(), me.userId());
+        audit.append(new AuditEntry(
+                AuditAction.INVITATION_ACCEPTED,
+                org,
+                me.userId(),
+                AuditTargetType.INVITATION,
+                row.id(),
+                Map.of("role", row.role().name())));
+        membershipService.join(org, me.userId(), MemberRole.valueOf(row.role().name()));
+        return organizations.view(org, me.userId()).orElseThrow();
     }
 
     @Transactional

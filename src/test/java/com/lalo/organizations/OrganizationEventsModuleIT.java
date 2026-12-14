@@ -116,6 +116,46 @@ class OrganizationEventsModuleIT {
         assertThat(events.ofType(InvitationCreated.class)).isEmpty();
     }
 
+    @Autowired
+    InvitationLinks links;
+
+    @Autowired
+    TransactionTemplate invitationTx;
+
+    @Test
+    void acceptEvents(Scenario scenario, PublishedEvents events) {
+        seed();
+        var user = new UserId(UUID.randomUUID());
+        new MembershipRows(jdbc).profile(user);
+        var me = new com.lalo.identity.CurrentUser(user, user.value() + "@FIXTURE.test");
+        var fixtures = new fixture.organizations.InvitationRows(jdbc, invitationTx, links);
+        var id = fixtures.create(org, owner, me.email().toLowerCase(java.util.Locale.ROOT), "ADMIN");
+        var token = fixtures.issue(org, id, 1).orElseThrow().url().getFragment();
+        scenario.stimulate(() -> invites.accept(me, token))
+                .andWaitForEventOfType(MemberJoined.class)
+                .matching(e -> e.userId().equals(user))
+                .toArrive();
+        invites.accept(me, token);
+        assertThat(events.ofType(MemberJoined.class)).containsExactly(new MemberJoined(org, user, MemberRole.ADMIN));
+    }
+
+    @Test
+    void acceptRollback(PublishedEvents events) {
+        seed();
+        var user = new UserId(UUID.randomUUID());
+        new MembershipRows(jdbc).profile(user);
+        var me = new com.lalo.identity.CurrentUser(user, user.value() + "@fixture.test");
+        var fixtures = new fixture.organizations.InvitationRows(jdbc, invitationTx, links);
+        var id = fixtures.create(org, owner, me.email(), "MEMBER");
+        var token = fixtures.issue(org, id, 1).orElseThrow().url().getFragment();
+        Mockito.doThrow(new IllegalStateException("audit failed"))
+                .when(AopTestUtils.<com.lalo.identity.SecurityAuditLog>getUltimateTargetObject(audit))
+                .append(Mockito.any());
+        assertThatThrownBy(() -> invites.accept(me, token)).hasMessage("audit failed");
+        assertThat(fixtures.status(id)).isEqualTo("PENDING");
+        assertThat(events.ofType(MemberJoined.class)).isEmpty();
+    }
+
     void seed() {
         org = new OrgId(ids.generateId());
         var rows = new MembershipRows(jdbc);

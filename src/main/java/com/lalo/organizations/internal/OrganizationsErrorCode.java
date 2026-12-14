@@ -4,6 +4,9 @@ import com.lalo.shared.ErrorCode;
 
 public enum OrganizationsErrorCode implements ErrorCode {
     INVITATION_BATCH_TOO_LARGE(422, "Invite fewer people at a time."),
+    INVITATION_ALREADY_USED(409, "This invitation was already used."),
+    INVITATION_EXPIRED(410, "This invitation has expired."),
+    INVITATION_EMAIL_MISMATCH(403, "This invitation is for a different email address."),
     INVITATION_NOT_FOUND(404, "We could not find this invitation."),
     PROFILE_EMAIL_CONFLICT(409, "We could not set up your profile. Contact support."),
     MEMBER_NOT_FOUND(404, "We could not find this member."),

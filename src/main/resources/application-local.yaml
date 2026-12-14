@@ -1,4 +1,6 @@
 lalo:
+  invitations:
+    link-base: http://127.0.0.1:3000/invite
   identity:
     events-client:
       server-url: http://localhost:8180

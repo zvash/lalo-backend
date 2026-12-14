@@ -54,7 +54,9 @@ class OpenApiDocumentIT {
         var preview = paths.get("/v1/invitations/{token}").get("get");
         assertThat(preview.get("security").isArray()).isTrue();
         assertThat(preview.get("security").isEmpty()).isTrue();
-        assertThat(preview.get("responses").propertyNames()).doesNotContain("403", "409");
+        assertThat(preview.get("responses").propertyNames())
+                .doesNotContain("403", "401")
+                .contains("404", "409", "410", "429");
         for (var operation : paths.get("/v1/me").values()) {
             assertThat(operation.has("parameters")).isFalse();
             assertThat(operation.at("/responses/403/$ref").asString())
