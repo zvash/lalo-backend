@@ -50,6 +50,7 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
                 requireLocal(key, uriHost(key, uri.trim().replaceFirst("^jdbc:", "")));
             }
         }
+        requireLocal("spring.mail.host", environment.getProperty("spring.mail.host", "localhost"));
         var hostKey = "spring.data.redis.host";
         requireLocal(hostKey, environment.getProperty(hostKey, "localhost"));
 

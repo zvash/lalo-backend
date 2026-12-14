@@ -40,7 +40,8 @@ public record InvitationRows(JdbcClient jdbc, TransactionTemplate tx, Invitation
         return jdbc.sql("select token_hash from org.invitation where id=?")
                 .param(id)
                 .query(byte[].class)
-                .single();
+                .optional()
+                .orElse(null);
     }
 
     public String status(UUID id) {
