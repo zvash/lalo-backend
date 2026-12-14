@@ -170,6 +170,12 @@ class LogPrivacyIT {
                 client.get().uri("/v1/probe/invitations/" + token + "?q=" + query),
                 404,
                 "/v1/probe/invitations/{token}");
+        requests.check("GET", client.get().uri("/v1/invitations/" + token), 404, "/v1/invitations/{token}");
+        requests.check(
+                "POST",
+                client.post().uri("/v1/invitations/" + token + "/accept"),
+                404,
+                "/v1/invitations/{token}/accept");
         requests.check("GET", client.get().uri("/v1/probe/dispatch"), 404, "UNMAPPED");
         requests.check(
                 "GET", client.get().uri(CONVERSATION, ProbeConversations.ORG, UUID.randomUUID()), 404, CONVERSATION);
@@ -225,7 +231,7 @@ class LogPrivacyIT {
                         "java.lang.IllegalStateException",
                         "fixture.web.ProbeController.fail");
         assertThat(logs.lines().filter(line -> line.contains("Request completed")))
-                .hasSize(19);
+                .hasSize(21);
         assertThat(logs.lines().filter(line -> line.contains("Request failed"))).hasSize(1);
         assertThat(logs.lines().filter(line -> line.contains(ProbeConversations.ORG.toString())))
                 .hasSize(1);
@@ -275,7 +281,7 @@ class LogPrivacyIT {
                     .toList();
             assertThat(summaries).hasSize(1);
             var line = summaries.getFirst();
-            if (route.equals("UNMAPPED")) {
+            if (route.equals("UNMAPPED") || route.equals("/v1/invitations/{token}")) {
                 assertThat(line).doesNotContain("userId", userId.toString());
             } else if (json) {
                 assertThat(JSON.readTree(line).get("userId").asString()).isEqualTo(userId.toString());

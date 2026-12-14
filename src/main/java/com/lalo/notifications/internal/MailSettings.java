@@ -1,0 +1,28 @@
+package com.lalo.notifications.internal;
+
+import jakarta.mail.internet.InternetAddress;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
+
+@ConfigurationProperties("lalo.mail")
+@Validated
+record MailSettings(String from, String messageIdDomain) {
+    MailSettings {
+        try {
+            if (from == null || from.contains("\r") || from.contains("\n")) throw new IllegalArgumentException();
+            new InternetAddress(from, true).validate();
+        } catch (Exception invalid) {
+            throw new IllegalArgumentException("Invalid lalo.mail.from");
+        }
+        if (messageIdDomain == null || messageIdDomain.length() > 253)
+            throw new IllegalArgumentException("Invalid lalo.mail.message-id-domain");
+        for (String label : messageIdDomain.split("\\.", -1))
+            if (!label.matches("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"))
+                throw new IllegalArgumentException("Invalid lalo.mail.message-id-domain");
+    }
+
+    @Override
+    public String toString() {
+        return "MailSettings[redacted]";
+    }
+}

@@ -1,4 +1,15 @@
 spring:
+  mail:
+    protocol: smtp
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true          # ADR-017: never fall back to plain text
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 5000          # ms. The listener holds a connection while it sends (Q1).
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   modulith:
     events:
       # TRD 6.5. Completed publications are deleted, so message text does not stay in the table.
@@ -85,7 +96,13 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  mail:
+    from: ${LALO_MAIL_FROM:}
+    message-id-domain: ${LALO_MAIL_MESSAGE_ID_DOMAIN:}
+  invitations:
+    link-base: ${LALO_INVITATIONS_LINK_BASE:}
   organizations:
+    max-invitations-per-day: 500  # ORG-16, operators can change it
     max-members: 10000  # ORG-16, operators can change it
   identity:
     events-client:
@@ -127,6 +144,9 @@ lalo:
     problem-type-base: ${LALO_API_PROBLEM_TYPE_BASE:https://localhost/errors/}
 
 management:
+  health:
+    mail:
+      enabled: false                             # F9: email retries through the event registry
   tracing:
     sampling:
       probability: 1.0

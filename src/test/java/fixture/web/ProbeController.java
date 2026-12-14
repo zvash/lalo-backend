@@ -199,13 +199,13 @@ class ProbeController {
         throw ApiException.rateLimited(Duration.ofMillis(1200));
     }
 
-    @GetMapping({"/v1/invitations/{token}", "/v1/probe/invitations/{token}"})
+    @GetMapping("/v1/probe/invitations/{token}")
     void previewInvitation() {
         throw new ApiException(CommonErrorCode.NOT_FOUND);
     }
 
     @NotIdempotent(reason = "This probe only tests path privacy.")
-    @PostMapping("/v1/invitations/{token}/accept")
+    @PostMapping("/v1/probe/invitations/{token}/accept")
     void acceptInvitation() {
         throw new ApiException(CommonErrorCode.NOT_FOUND);
     }

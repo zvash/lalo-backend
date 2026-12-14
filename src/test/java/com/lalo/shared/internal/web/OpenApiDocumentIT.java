@@ -44,6 +44,20 @@ class OpenApiDocumentIT {
     }
 
     @Test
+    void invitationNulls() {
+        for (String path : List.of(
+                "InvitationResultItem/properties/invitationId",
+                "InvitationResultItem/properties/expiresAt",
+                "InvitationResponse/properties/acceptedAt",
+                "InvitationResponse/properties/acceptedBy")) {
+            assertThat(document.at("/components/schemas/" + path + "/type")
+                            .valueStream()
+                            .map(JsonNode::asString))
+                    .containsExactlyInAnyOrder("string", "null");
+        }
+    }
+
+    @Test
     void requiresBearerAuthenticationExceptForInvitationPreview() {
         var bearer = document.at("/components/securitySchemes/bearerAuth");
         assertThat(bearer.get("type").asString()).isEqualTo("http");
@@ -54,7 +68,9 @@ class OpenApiDocumentIT {
         var preview = paths.get("/v1/invitations/{token}").get("get");
         assertThat(preview.get("security").isArray()).isTrue();
         assertThat(preview.get("security").isEmpty()).isTrue();
-        assertThat(preview.get("responses").propertyNames()).doesNotContain("403", "409");
+        assertThat(preview.get("responses").propertyNames())
+                .doesNotContain("403", "401")
+                .contains("404", "409", "410", "429");
         for (var operation : paths.get("/v1/me").values()) {
             assertThat(operation.has("parameters")).isFalse();
             assertThat(operation.at("/responses/403/$ref").asString())

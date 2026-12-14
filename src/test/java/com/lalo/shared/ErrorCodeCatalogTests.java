@@ -31,7 +31,12 @@ class ErrorCodeCatalogTests {
                 .filteredOn(code -> code.httpStatus() == 403)
                 .extracting(ErrorCode::code)
                 .isSubsetOf(
-                        "FORBIDDEN", "EMAIL_NOT_VERIFIED", "NOT_A_MEMBER", "NOT_GROUP_CREATOR", "REMOVED_BY_CREATOR");
+                        "FORBIDDEN",
+                        "EMAIL_NOT_VERIFIED",
+                        "NOT_A_MEMBER",
+                        "INVITATION_EMAIL_MISMATCH",
+                        "NOT_GROUP_CREATOR",
+                        "REMOVED_BY_CREATOR");
     }
 
     @Test

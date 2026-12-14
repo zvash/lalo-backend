@@ -23,7 +23,7 @@ class AuthenticationRequiredIT {
     RequestMappingHandlerMapping requestMappingHandlerMapping;
 
     @Test
-    void everyApiMappingRequiresAuthentication(@LocalServerPort int port) {
+    void onlyInvitationPreviewAllowsAnonymousRequests(@LocalServerPort int port) {
         var client = ProbeConfiguration.client(port);
         int checked = 0;
         for (var mapping : requestMappingHandlerMapping.getHandlerMethods().keySet()) {
@@ -38,7 +38,11 @@ class AuthenticationRequiredIT {
                             .toBodilessEntity();
                     assertThat(response.getStatusCode().value())
                             .as("%s %s", method, path)
-                            .isEqualTo(401);
+                            .isEqualTo(
+                                    method == org.springframework.web.bind.annotation.RequestMethod.GET
+                                                    && path.equals("/v1/invitations/{token}")
+                                            ? 404
+                                            : 401);
                     checked++;
                 }
             }

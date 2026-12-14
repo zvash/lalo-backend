@@ -1,0 +1,172 @@
+package com.lalo.organizations.internal.invitation;
+
+import com.lalo.identity.*;
+import com.lalo.organizations.events.*;
+import com.lalo.organizations.internal.*;
+import com.lalo.organizations.internal.membership.MembershipService;
+import com.lalo.organizations.internal.organization.OrganizationView;
+import com.lalo.organizations.internal.store.*;
+import com.lalo.shared.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class InvitationService {
+    private final OrganizationRepository organizations;
+    private final InvitationRepository invitations;
+    private final AccessPolicy access;
+    private final SecurityAuditLog audit;
+    private final UuidV7 ids;
+    private final ApplicationEventPublisher events;
+
+    private final OrganizationLimits limits;
+    private final MembershipRepository membersRepo;
+
+    private final MembershipService membershipService;
+
+    InvitationService(
+            MembershipService membershipService,
+            OrganizationLimits limits,
+            MembershipRepository membersRepo,
+            OrganizationRepository organizations,
+            InvitationRepository invitations,
+            AccessPolicy access,
+            SecurityAuditLog audit,
+            UuidV7 ids,
+            ApplicationEventPublisher events) {
+        this.membershipService = membershipService;
+        this.limits = limits;
+        this.membersRepo = membersRepo;
+        this.organizations = organizations;
+        this.invitations = invitations;
+        this.access = access;
+        this.audit = audit;
+        this.ids = ids;
+        this.events = events;
+    }
+
+    @Transactional
+    public OrganizationView accept(CurrentUser me, String token) {
+        var hash = InvitationRules.hash(token);
+        var match = invitations.findByTokenHash(hash).orElseThrow(InvitationRules::notFound);
+        var org = match.orgId();
+        organizations.lock(org).orElseThrow(InvitationRules::notFound);
+        if (!invitations.lock(org, match.id())) throw InvitationRules.notFound();
+        var row = invitations.recheck(org, hash, me.email()).orElseThrow(InvitationRules::notFound);
+        if (row.status() == InvitationStatus.ACCEPTED && me.userId().value().equals(row.acceptedBy()))
+            return organizations
+                    .view(org, me.userId())
+                    .orElseThrow(() -> new ApiException(OrganizationsErrorCode.INVITATION_ALREADY_USED));
+        InvitationRules.requirePending(row);
+        if (!row.sameEmail())
+            throw new ApiException(
+                    OrganizationsErrorCode.INVITATION_EMAIL_MISMATCH,
+                    "Sign in with the email address that got the invitation.",
+                    Map.of(),
+                    null);
+        invitations.markAccepted(org, row.id(), me.userId());
+        audit.append(new AuditEntry(
+                AuditAction.INVITATION_ACCEPTED,
+                org,
+                me.userId(),
+                AuditTargetType.INVITATION,
+                row.id(),
+                Map.of("role", row.role().name())));
+        membershipService.join(org, me.userId(), MemberRole.valueOf(row.role().name()));
+        return organizations.view(org, me.userId()).orElseThrow();
+    }
+
+    @Transactional
+    public List<InviteItem> invite(UserId caller, OrgId org, List<String> raw, InvitationRole role) {
+        var addresses = InvitationAddresses.normalize(raw);
+        var locked = organizations.lock(org);
+        access.check(caller, org, Permission.MEMBER_INVITE);
+        locked.orElseThrow();
+        if (role == InvitationRole.ADMIN) access.check(caller, org, Permission.ADMIN_INVITE);
+        if (membersRepo.activeCount(org) >= limits.maxMembers())
+            throw new ApiException(OrganizationsErrorCode.MEMBER_LIMIT_REACHED);
+        var members = invitations.activeMemberAddresses(org, addresses);
+        var at = invitations.databaseTime(org);
+        var offers = invitations.livePending(org, addresses, at);
+        var fresh = addresses.stream()
+                .filter(a -> !members.contains(a) && !offers.containsKey(a))
+                .toList();
+        if (!fresh.isEmpty()) {
+            int remaining = limits.maxInvitationsPerDay() - fresh.size();
+            if (remaining < 0) throw new ApiException(OrganizationsErrorCode.INVITATION_BATCH_TOO_LARGE);
+            invitations.quotaOpens(org, at, remaining).ifPresent(until -> {
+                throw ApiException.rateLimited(Duration.between(at, until));
+            });
+        }
+        invitations.expireStalePending(org, fresh, at);
+        var created = new ArrayList<InvitationCreated>();
+        for (var address : fresh) {
+            var id = ids.generateId();
+            offers.put(address, invitations.insert(id, org, address, role, caller, at));
+            audit.append(new AuditEntry(
+                    AuditAction.INVITATION_CREATED,
+                    org,
+                    caller,
+                    AuditTargetType.INVITATION,
+                    id,
+                    Map.of("role", role.name())));
+            created.add(new InvitationCreated(id, org, caller));
+        }
+        created.forEach(events::publishEvent);
+        return addresses.stream()
+                .map(a -> members.contains(a)
+                        ? new InviteItem(a, InviteItem.Result.ALREADY_MEMBER, null, null)
+                        : offers.get(a))
+                .toList();
+    }
+
+    private StoredInvitation lockManaged(UserId caller, OrgId org, UUID id) {
+        var locked = organizations.lock(org);
+        access.check(caller, org, Permission.INVITATION_MANAGE);
+        locked.orElseThrow();
+        if (!invitations.lock(org, id)) throw InvitationRules.notFound();
+        return invitations.stored(org, id).orElseThrow(InvitationRules::notFound);
+    }
+
+    @Transactional
+    public InvitationView resend(UserId caller, OrgId org, UUID id) {
+        var row = lockManaged(caller, org, id);
+        if (row.role() == InvitationRole.ADMIN) access.check(caller, org, Permission.ADMIN_INVITE);
+        var at = invitations.databaseTime(org);
+        InvitationRules.requireResendable(row, at);
+        var view = invitations.restart(org, id, at);
+        audit.append(new AuditEntry(
+                AuditAction.INVITATION_RESENT,
+                org,
+                caller,
+                AuditTargetType.INVITATION,
+                id,
+                Map.of("role", row.role().name())));
+        events.publishEvent(new InvitationResent(id, org, caller, row.sendNumber() + 1));
+        return view;
+    }
+
+    @Transactional
+    public void revoke(UserId caller, OrgId org, UUID id) {
+        var row = lockManaged(caller, org, id);
+        switch (row.status()) {
+            case REVOKED, EXPIRED -> {
+                return;
+            }
+            case ACCEPTED -> throw new ApiException(OrganizationsErrorCode.INVITATION_NOT_PENDING);
+            case PENDING -> {}
+        }
+        invitations.revoke(org, id);
+        audit.append(new AuditEntry(
+                AuditAction.INVITATION_REVOKED,
+                org,
+                caller,
+                AuditTargetType.INVITATION,
+                id,
+                Map.of("role", row.role().name())));
+        events.publishEvent(new InvitationRevoked(id, org, caller));
+    }
+}

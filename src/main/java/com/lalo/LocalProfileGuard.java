@@ -21,6 +21,7 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
     private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]", "::1");
 
     private static final List<String> KEYS = List.of(
+            "lalo.invitations.link-base",
             "spring.datasource.url",
             "spring.flyway.url",
             "spring.security.oauth2.resourceserver.jwt.issuer-uri",
@@ -49,6 +50,7 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
                 requireLocal(key, uriHost(key, uri.trim().replaceFirst("^jdbc:", "")));
             }
         }
+        requireLocal("spring.mail.host", environment.getProperty("spring.mail.host", "localhost"));
         var hostKey = "spring.data.redis.host";
         requireLocal(hostKey, environment.getProperty(hostKey, "localhost"));
 

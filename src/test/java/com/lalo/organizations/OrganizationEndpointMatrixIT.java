@@ -18,9 +18,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 @AccessWebTest
+@org.springframework.context.annotation.Import(InvitationRows.class)
 class OrganizationEndpointMatrixIT {
     @Autowired
     MembershipRows rows;
+
+    @Autowired
+    InvitationRows invitations;
 
     @LocalServerPort
     int port;
@@ -40,7 +44,13 @@ class OrganizationEndpointMatrixIT {
         PROMOTE(200, 403, 403),
         REMOVE_MEMBER(204, 204, 403),
         REMOVE_ADMIN(204, 403, 403),
-        LEAVE(204, 204, 204);
+        LEAVE(204, 204, 204),
+        INVITE_MEMBER(200, 200, 403),
+        INVITE_ADMIN(200, 403, 403),
+        LIST_INVITATIONS(200, 200, 403),
+        RESEND_MEMBER(200, 200, 403),
+        RESEND_ADMIN(200, 403, 403),
+        REVOKE(204, 204, 403);
         final int owner, admin, member;
 
         Operation(int owner, int admin, int member) {
@@ -64,6 +74,15 @@ class OrganizationEndpointMatrixIT {
             rows.put(r.org, new UserId(UUID.randomUUID()), OWNER, ACTIVE);
             rows.put(r.org, target, op == Operation.REMOVE_ADMIN ? ADMIN : MEMBER, ACTIVE);
         }
+
+        var collection = r.path + "/invitations";
+        var id = UUID.randomUUID();
+        if (caller != Caller.UNKNOWN
+                && (op == Operation.RESEND_ADMIN || op == Operation.RESEND_MEMBER || op == Operation.REVOKE)) {
+            id = invitations.create(
+                    r.org, target, "matrix@acme.test", op == Operation.RESEND_MEMBER ? "MEMBER" : "ADMIN");
+            invitations.expire(id);
+        }
         var response =
                 switch (op) {
                     case READ -> r.get(r.path);
@@ -73,6 +92,20 @@ class OrganizationEndpointMatrixIT {
                     case PROMOTE -> r.role(r.path, target, "ADMIN");
                     case REMOVE_MEMBER, REMOVE_ADMIN -> r.remove(r.path, target);
                     case LEAVE -> r.leave(r.path);
+                    case INVITE_MEMBER, INVITE_ADMIN ->
+                        r.send(
+                                "POST",
+                                collection,
+                                Map.of(
+                                        "emails",
+                                        List.of("matrix@acme.test"),
+                                        "role",
+                                        op == Operation.INVITE_MEMBER ? "MEMBER" : "ADMIN"),
+                                UUID.randomUUID());
+                    case LIST_INVITATIONS -> r.get(collection);
+                    case RESEND_MEMBER, RESEND_ADMIN ->
+                        r.send("POST", collection + "/" + id + "/resend", null, UUID.randomUUID());
+                    case REVOKE -> r.send("DELETE", collection + "/" + id, null, null);
                 };
         switch (caller) {
             case LEFT, REMOVED -> error(response, 403, "NOT_A_MEMBER");

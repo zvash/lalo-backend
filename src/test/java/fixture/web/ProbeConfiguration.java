@@ -63,7 +63,7 @@ public class ProbeConfiguration implements WebMvcConfigurer {
                 .issuedAt(java.time.Instant.now())
                 .claim("typ", "Bearer")
                 .claim("email", subject + (otherIssuer ? "@other.probe.test" : "@probe.test"))
-                .claim("email_verified", true)
+                .claim("email_verified", !subject.startsWith("unverified-"))
                 .claim("name", "Canary Name " + subject)
                 .build();
     }

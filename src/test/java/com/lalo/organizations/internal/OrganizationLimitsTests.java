@@ -1,4 +1,4 @@
-package com.lalo.organizations.internal.membership;
+package com.lalo.organizations.internal;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -14,12 +14,16 @@ class OrganizationLimitsTests {
 
     @Test
     void defaultLimit() {
+        context.run(c -> assertThat(c.getBean(OrganizationLimits.class).maxInvitationsPerDay())
+                .isEqualTo(500));
         context.run(c ->
                 assertThat(c.getBean(OrganizationLimits.class).maxMembers()).isEqualTo(10000));
     }
 
     @Test
     void requiresPositiveLimit() {
+        context.withPropertyValues("lalo.organizations.max-invitations-per-day=0")
+                .run(c -> assertThat(c).hasFailed());
         context.withPropertyValues("lalo.organizations.max-members=0").run(c -> {
             assertThat(c).hasFailed();
             assertThat(c.getStartupFailure())

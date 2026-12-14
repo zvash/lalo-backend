@@ -35,7 +35,12 @@ class SecurityConfiguration {
                 resolver.resolveException(request, response, null, failure);
             }
         };
-        return http.authorizeHttpRequests(requests -> requests
+        var preview = org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
+                .matcher(org.springframework.http.HttpMethod.GET, "/v1/invitations/{token}");
+        var bearer = new org.springframework.security.oauth2.server.resource.web.authentication
+                .BearerTokenAuthenticationConverter();
+        return http.authorizeHttpRequests(requests -> requests.requestMatchers(preview)
+                        .permitAll()
                         // Actuator is only on the management port (8081), which the edge never exposes.
                         .requestMatchers("/actuator/**")
                         .permitAll()
@@ -55,6 +60,7 @@ class SecurityConfiguration {
                 .exceptionHandling(
                         errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(denied))
                 .oauth2ResourceServer(resourceServer -> resourceServer
+                        .authenticationConverter(request -> preview.matches(request) ? null : bearer.convert(request))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(denied))
