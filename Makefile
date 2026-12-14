@@ -5,7 +5,7 @@ MVNW := ./mvnw
 # make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
 TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 
-.PHONY: help up run down reset ps logs token seed test isolation verify it openapi test-ps test-clean format docs
+.PHONY: help up run down reset ps logs token seed smoke test isolation verify it openapi test-ps test-clean format docs
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -65,3 +65,6 @@ docs: ## Write the module diagrams and canvases to target/spring-modulith-docs
 
 isolation: ## Run tenant and conversation isolation checks
 	$(MVNW) verify -Dgroups=isolation -DfailIfNoTests=true
+
+smoke: ## Check F1, F2 and ID-05 against a running stack (TRD 14.10)
+	@$(MVNW) -Psmoke test-compile failsafe:integration-test failsafe:verify
