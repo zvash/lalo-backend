@@ -106,7 +106,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "description" : "Known actions include MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
+            "description" : "Known actions include ORGANIZATION_CREATED, ORGANIZATION_SLUG_CHANGED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
             "pattern" : "^[A-Z][A-Z0-9_]{0,63}$",
             "type" : "string"
           },
@@ -140,11 +140,71 @@
         },
         "type" : "object"
       },
+      "ChangeRoleRequest" : {
+        "properties" : {
+          "role" : {
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "role" ],
+        "type" : "object"
+      },
+      "CreateOrganizationRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 500,
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "maxLength" : 100,
+            "minLength" : 1,
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : "string"
+          },
+          "slug" : {
+            "maxLength" : 40,
+            "minLength" : 3,
+            "pattern" : "[a-z0-9]+(-[a-z0-9]+)*",
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "slug" ],
+        "type" : "object"
+      },
       "CursorPageAuditEntryResponse" : {
         "properties" : {
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/AuditEntryResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CursorPageMemberResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MemberResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CursorPageMyOrganizationResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MyOrganizationResponse"
             },
             "type" : "array"
           },
@@ -183,11 +243,127 @@
           "locale" : {
             "type" : "string"
           },
+          "memberships" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MyMembershipResponse"
+            },
+            "type" : "array"
+          },
           "timeZone" : {
             "type" : "string"
           },
           "userId" : {
             "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MemberDetailsResponse" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "endedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "joinedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "LEFT", "REMOVED" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MemberResponse" : {
+        "properties" : {
+          "details" : {
+            "$ref" : "#/components/schemas/MemberDetailsResponse"
+          },
+          "displayName" : {
+            "type" : "string"
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MyMembershipResponse" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "orgId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MyOrganizationResponse" : {
+        "properties" : {
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "joinedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OrganizationResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
+            "type" : "string"
+          },
+          "slug" : {
             "type" : "string"
           }
         },
@@ -251,6 +427,26 @@
         },
         "type" : "object"
       },
+      "UpdateOrganizationRequest" : {
+        "properties" : {
+          "description" : {
+            "maxLength" : 500,
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "maxLength" : 100,
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : [ "string", "null" ]
+          },
+          "slug" : {
+            "maxLength" : 40,
+            "minLength" : 3,
+            "pattern" : "[a-z0-9]+(-[a-z0-9]+)*",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "ValidationProblem" : {
         "allOf" : [ {
           "$ref" : "#/components/schemas/Problem"
@@ -282,7 +478,7 @@
   "paths" : {
     "/v1/me" : {
       "get" : {
-        "operationId" : "get",
+        "operationId" : "get_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -316,7 +512,7 @@
         "tags" : [ "me-controller" ]
       },
       "patch" : {
-        "operationId" : "update",
+        "operationId" : "update_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -363,10 +559,283 @@
         "tags" : [ "me-controller" ]
       }
     },
+    "/v1/orgs" : {
+      "get" : {
+        "operationId" : "mine",
+        "parameters" : [ {
+          "description" : "Use nextCursor from the previous page.",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "description" : "Use nextCursor from the previous page.",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageMyOrganizationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "organization-controller" ]
+      },
+      "post" : {
+        "description" : "Creates an organization with the caller as Owner. A duplicate slug returns 409 SLUG_TAKEN.",
+        "operationId" : "create",
+        "parameters" : [ {
+          "description" : "Use one UUID for each request. Send the same UUID when you retry.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateOrganizationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "A request with this key is still running. This can also mean PROFILE_EMAIL_CONFLICT.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : false,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "This key was already used for a different request."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "organization-controller" ]
+      }
+    },
+    "/v1/orgs/{orgId}" : {
+      "get" : {
+        "description" : "Requires the ORG_READ permission (Owner, Admin, Member).",
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "organization-controller" ],
+        "x-lalo-permission" : "ORG_READ"
+      },
+      "patch" : {
+        "description" : "Requires the ORG_UPDATE permission (Owner, Admin). Changing the slug also requires ORG_UPDATE_SLUG.",
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateOrganizationRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrganizationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "organization-controller" ],
+        "x-lalo-permission" : "ORG_UPDATE"
+      }
+    },
     "/v1/orgs/{orgId}/audit-log" : {
       "get" : {
         "description" : "Returns the last year of organization activity, newest first. Use nextCursor to continue. Requires the AUDIT_READ permission (Owner, Admin).",
-        "operationId" : "list",
+        "operationId" : "list_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
@@ -432,6 +901,247 @@
         "summary" : "Read the organization security audit log",
         "tags" : [ "audit-log-controller" ],
         "x-lalo-permission" : "AUDIT_READ"
+      }
+    },
+    "/v1/orgs/{orgId}/leave" : {
+      "post" : {
+        "description" : "Requires the ORG_LEAVE permission (Owner, Admin, Member).",
+        "operationId" : "leave",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "organization-controller" ],
+        "x-lalo-permission" : "ORG_LEAVE"
+      }
+    },
+    "/v1/orgs/{orgId}/members" : {
+      "get" : {
+        "description" : "Member details require MEMBER_DETAILS_READ. Members see active users only. Owners and Admins see all statuses by default. Requires the ORG_READ permission (Owner, Admin, Member).",
+        "operationId" : "list",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use nextCursor from the previous page.",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "description" : "Use nextCursor from the previous page.",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "ACTIVE", "LEFT", "REMOVED" ],
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageMemberResponse"
+                }
+              }
+            },
+            "description" : "Members in user ID order."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "FORBIDDEN when a Member requests LEFT or REMOVED. This can also mean NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "member-controller" ],
+        "x-lalo-permission" : "ORG_READ"
+      }
+    },
+    "/v1/orgs/{orgId}/members/{userId}" : {
+      "delete" : {
+        "description" : "Requires the MEMBER_REMOVE permission (Owner, Admin). Removing an Admin or Owner also requires ADMIN_REMOVE.",
+        "operationId" : "remove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "member-controller" ],
+        "x-lalo-permission" : "MEMBER_REMOVE"
+      },
+      "patch" : {
+        "description" : "Requires the ROLE_CHANGE permission (Owner).",
+        "operationId" : "changeRole",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "userId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangeRoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "member-controller" ],
+        "x-lalo-permission" : "ROLE_CHANGE"
       }
     }
   },

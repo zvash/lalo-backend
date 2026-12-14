@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.lalo.identity.Permission;
+import com.lalo.identity.spi.*;
 import com.lalo.identity.spi.MembershipProvider;
 import com.lalo.shared.ApiException;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import fixture.identity.PermissionMatrix.Caller;
-import fixture.identity.TestMemberships;
-import java.util.UUID;
+import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -28,9 +28,9 @@ class AccessPolicyMatrixTests {
     @ParameterizedTest(name = "ID-10: {0} asks for {1}")
     @MethodSource("fixture.identity.PermissionMatrix#cases")
     void check(Caller caller, Permission p) {
-        var memberships = new TestMemberships();
+        var memberships = new CountingProvider();
         beans.registerSingleton("memberships", memberships);
-        caller.setup(memberships, org, user);
+        memberships.caller = caller;
         var policy = policy();
         for (int i = 0; i < 2; i++) {
             if (caller.expected(p).equals("OK")) policy.check(user, org, p);
@@ -41,7 +41,26 @@ class AccessPolicyMatrixTests {
                     assertThat(e.properties()).isEmpty();
                 });
         }
-        assertThat(memberships.calls()).isEqualTo(2);
+        if (Set.of("OK", "FORBIDDEN").contains(caller.expected(p)))
+            assertThat(policy.allows(user, org, p)).isEqualTo(caller.expected(p).equals("OK"));
+        else assertThatThrownBy(() -> policy.allows(user, org, p)).hasMessage(caller.expected(p));
+        assertThat(memberships.calls).isEqualTo(3);
+    }
+
+    private static class CountingProvider implements MembershipProvider {
+        Caller caller;
+        int calls;
+
+        public Optional<Membership> find(OrgId o, UserId u) {
+            calls++;
+            return switch (caller) {
+                case UNKNOWN, NEVER_JOINED -> Optional.empty();
+                case LEFT, REMOVED ->
+                    Optional.of(new Membership(OrganizationRole.MEMBER, MembershipStatus.valueOf(caller.name())));
+                default ->
+                    Optional.of(new Membership(OrganizationRole.valueOf(caller.name()), MembershipStatus.ACTIVE));
+            };
+        }
     }
 
     @Test
@@ -55,8 +74,8 @@ class AccessPolicyMatrixTests {
 
     @Test
     void ambiguous() {
-        beans.registerSingleton("one", new TestMemberships());
-        beans.registerSingleton("two", new TestMemberships());
+        beans.registerSingleton("one", new CountingProvider());
+        beans.registerSingleton("two", new CountingProvider());
         assertThatThrownBy(this::policy).isInstanceOf(IllegalStateException.class);
     }
 }

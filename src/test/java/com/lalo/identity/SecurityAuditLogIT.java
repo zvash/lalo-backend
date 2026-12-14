@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.lalo.shared.*;
 import fixture.db.OwnerJdbc;
 import fixture.identity.*;
+import fixture.organizations.MembershipRows;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,7 +33,7 @@ class SecurityAuditLogIT {
     PostgreSQLContainer db;
 
     @Autowired
-    TestMemberships memberships;
+    MembershipRows memberships;
 
     final OrgId org = new OrgId(UUID.randomUUID());
     final UserId actor = new UserId(UUID.randomUUID());

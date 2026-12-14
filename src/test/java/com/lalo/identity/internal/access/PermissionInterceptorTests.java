@@ -37,7 +37,15 @@ class PermissionInterceptorTests {
     final UUID org = UUID.randomUUID();
     final MockHttpServletRequest request = new MockHttpServletRequest();
     final List<Object> checks = new ArrayList<>();
-    final PermissionInterceptor guard = new PermissionInterceptor((u, o, p) -> checks.addAll(List.of(u, o, p)));
+    final PermissionInterceptor guard = new PermissionInterceptor(new AccessPolicy() {
+        public void check(UserId u, OrgId o, Permission p) {
+            checks.addAll(List.of(u, o, p));
+        }
+
+        public boolean allows(UserId u, OrgId o, Permission p) {
+            throw new AssertionError();
+        }
+    });
 
     boolean handle(String name, String route) throws Exception {
         request.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, route);

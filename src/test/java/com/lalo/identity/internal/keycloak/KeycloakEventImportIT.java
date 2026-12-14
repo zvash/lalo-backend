@@ -8,8 +8,8 @@ import com.lalo.IsolatedPostgresTestConfiguration;
 import com.lalo.identity.internal.store.*;
 import com.lalo.identity.spi.*;
 import com.lalo.shared.*;
-import fixture.identity.TestMemberships;
 import fixture.keycloak.DevKeycloak;
+import fixture.organizations.MembershipRows;
 import fixture.web.ProbeConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.*;
@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
         properties = {"logging.level.com.lalo.identity.internal.keycloak=DEBUG"},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({TestMemberships.class, IsolatedPostgresTestConfiguration.class})
+@Import({MembershipRows.class, IsolatedPostgresTestConfiguration.class})
 @DirtiesContext
 @ExtendWith(OutputCaptureExtension.class)
 @DisplayName("ID-13: import account events without sharing them with organizations")
@@ -58,7 +58,7 @@ class KeycloakEventImportIT {
     KeycloakEventImportJob job;
 
     @Autowired
-    TestMemberships memberships;
+    MembershipRows memberships;
 
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     KeycloakEventsClient real;

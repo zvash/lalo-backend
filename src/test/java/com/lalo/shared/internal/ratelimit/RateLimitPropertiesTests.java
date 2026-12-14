@@ -27,18 +27,25 @@ class RateLimitPropertiesTests {
     }
 
     @Test
-    void bindsAllSixBackendPoliciesFromTheMainConfiguration() throws IOException {
+    void bindsAllSevenBackendPoliciesFromTheMainConfiguration() throws IOException {
         var settings = defaults();
         assertThat(settings.enabled()).isTrue();
         assertThat(settings.fallbackRetry()).isEqualTo(ofSeconds(5));
         assertThat(settings.policies())
                 .containsExactlyInAnyOrderEntriesOf(Map.of(
                         "message-send",
-                                new Policy(USER, List.of(new Limit(10, ofSeconds(1)), new Limit(300, ofMinutes(1)))),
-                        "group-create", new Policy(USER, List.of(new Limit(20, ofHours(1)))),
-                        "group-add", new Policy(USER, List.of(new Limit(200, ofHours(1)))),
-                        "search", new Policy(USER, List.of(new Limit(30, ofMinutes(1)))),
-                        "realtime-ticket", new Policy(USER, List.of(new Limit(10, ofMinutes(1)))),
-                        "invitation-preview", new Policy(IP, List.of(new Limit(30, ofMinutes(1))))));
+                        new Policy(USER, List.of(new Limit(10, ofSeconds(1)), new Limit(300, ofMinutes(1)))),
+                        "org-create",
+                        new Policy(USER, List.of(new Limit(10, ofHours(1)))),
+                        "group-create",
+                        new Policy(USER, List.of(new Limit(20, ofHours(1)))),
+                        "group-add",
+                        new Policy(USER, List.of(new Limit(200, ofHours(1)))),
+                        "search",
+                        new Policy(USER, List.of(new Limit(30, ofMinutes(1)))),
+                        "realtime-ticket",
+                        new Policy(USER, List.of(new Limit(10, ofMinutes(1)))),
+                        "invitation-preview",
+                        new Policy(IP, List.of(new Limit(30, ofMinutes(1))))));
     }
 }

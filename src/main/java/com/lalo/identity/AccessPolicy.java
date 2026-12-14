@@ -10,4 +10,10 @@ public interface AccessPolicy {
      * removed) or 403 FORBIDDEN (active without the permission). Reads current data on every call.
      */
     void check(UserId userId, OrgId orgId, Permission permission);
+    /**
+     * For field selection after the handler's permission check (TRD 12.3). Throws like check for unknown, hidden and
+     * former memberships and propagates lookup failures. Returns false only for an active member whose role lacks the
+     * permission.
+     */
+    boolean allows(UserId userId, OrgId orgId, Permission permission);
 }

@@ -8,6 +8,7 @@ import com.lalo.identity.spi.MembershipStatus;
 import com.lalo.identity.spi.OrganizationRole;
 import fixture.FreshLogging;
 import fixture.identity.*;
+import fixture.organizations.MembershipRows;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProbeConversations;
 import fixture.web.ProbeWebTest;
@@ -53,7 +54,7 @@ class LogPrivacyIT {
         void audit(
                 @LocalServerPort int port,
                 CapturedOutput output,
-                @Autowired TestMemberships memberships,
+                @Autowired MembershipRows memberships,
                 @Autowired JdbcClient jdbc) {
             checkAudit(port, output, memberships, jdbc);
         }
@@ -77,7 +78,7 @@ class LogPrivacyIT {
         void audit(
                 @LocalServerPort int port,
                 CapturedOutput output,
-                @Autowired TestMemberships memberships,
+                @Autowired MembershipRows memberships,
                 @Autowired JdbcClient jdbc) {
             checkAudit(port, output, memberships, jdbc);
         }
@@ -89,8 +90,17 @@ class LogPrivacyIT {
         }
     }
 
-    private void checkAudit(int port, CapturedOutput output, TestMemberships memberships, JdbcClient jdbc) {
-        var r = new AccessRequests(port);
+    private void checkAudit(int port, CapturedOutput output, MembershipRows memberships, JdbcClient jdbc) {
+        var r = new fixture.organizations.OrgRequests(port);
+        var slug = fixture.organizations.OrgRequests.slug();
+        var name = "PrivateName" + UUID.randomUUID();
+        var description = "PrivateDescription" + UUID.randomUUID();
+        for (int status : new int[] {201, 400, 409}) {
+            var data = java.util.Map.of(
+                    "slug", slug, "name", status == 400 ? name.repeat(4) : name, "description", description);
+            fixture.organizations.OrgRequests.expect(r.send("POST", "/v1/orgs", data, UUID.randomUUID()), status);
+        }
+        assertThat(output.getAll()).doesNotContain(slug, name, description);
         memberships.put(r.org, r.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
         var marker = "Private-Agent-" + UUID.randomUUID();
         var response = r.client

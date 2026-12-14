@@ -41,6 +41,12 @@ public record AuditEntry(
                                         ? actorUserId == null
                                         : details.isEmpty() && (sameUser || actorUserId == null && targetId == null));
                     case ACCOUNT_DISABLED -> orgId == null && targetType == USER && details.isEmpty();
+                    case ORGANIZATION_CREATED, ORGANIZATION_SLUG_CHANGED ->
+                        orgId != null
+                                && actorUserId != null
+                                && targetType == ORGANIZATION
+                                && orgId.value().equals(targetId)
+                                && details.isEmpty();
                     case MEMBER_ROLE_CHANGED ->
                         orgId != null
                                 && actorUserId != null

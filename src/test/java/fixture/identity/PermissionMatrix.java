@@ -5,6 +5,7 @@ import com.lalo.identity.spi.MembershipStatus;
 import com.lalo.identity.spi.OrganizationRole;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
+import fixture.organizations.MembershipRows;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -59,7 +60,7 @@ public final class PermissionMatrix {
         NEVER_JOINED,
         UNKNOWN;
 
-        public void setup(TestMemberships memberships, OrgId org, UserId user) {
+        public void setup(MembershipRows memberships, OrgId org, UserId user) {
             switch (this) {
                 case OWNER, ADMIN, MEMBER ->
                     memberships.put(org, user, OrganizationRole.valueOf(name()), MembershipStatus.ACTIVE);

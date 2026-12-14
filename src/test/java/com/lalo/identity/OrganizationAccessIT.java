@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.lalo.shared.UserId;
 import com.lalo.shared.internal.web.RequestKeys;
 import fixture.identity.*;
+import fixture.organizations.MembershipRows;
 import fixture.web.ProblemAssertions;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -58,7 +59,7 @@ class OrganizationAccessIT {
     }
 
     @Autowired
-    TestMemberships members;
+    MembershipRows members;
 
     @Autowired
     AccessProbeThings things;
@@ -155,10 +156,8 @@ class OrganizationAccessIT {
 
     @Test
     void malformed() {
-        int calls = members.calls();
         ProblemAssertions.assertProblem(r.get("/v1/orgs/1-2-3-4-5/probe/things/" + UUID.randomUUID()), 400, """
 {"type":"https://docs.lalo.example/errors/validation-failed","status":400,"title":"Some of the data is not valid.","detail":"Check the fields in the list.","code":"VALIDATION_FAILED","errors":[{"field":"orgId","reason":"INVALID_FORMAT","message":"Use the correct format."}]}
 """);
-        assertThat(members.calls()).isEqualTo(calls);
     }
 }

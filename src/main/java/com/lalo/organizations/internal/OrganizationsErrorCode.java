@@ -3,7 +3,18 @@ package com.lalo.organizations.internal;
 import com.lalo.shared.ErrorCode;
 
 public enum OrganizationsErrorCode implements ErrorCode {
-    PROFILE_EMAIL_CONFLICT;
+    PROFILE_EMAIL_CONFLICT(409, "We could not set up your profile. Contact support."),
+    MEMBER_NOT_FOUND(404, "We could not find this member."),
+    LAST_OWNER(409, "An organization needs at least one Owner."),
+    MEMBER_LIMIT_REACHED(409, "This organization has reached its member limit."),
+    SLUG_TAKEN(409, "This short name is already in use.");
+    private final int httpStatus;
+    private final String title;
+
+    OrganizationsErrorCode(int httpStatus, String title) {
+        this.httpStatus = httpStatus;
+        this.title = title;
+    }
 
     @Override
     public String code() {
@@ -12,11 +23,11 @@ public enum OrganizationsErrorCode implements ErrorCode {
 
     @Override
     public int httpStatus() {
-        return 409;
+        return httpStatus;
     }
 
     @Override
     public String title() {
-        return "We could not set up your profile. Contact support.";
+        return title;
     }
 }

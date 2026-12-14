@@ -8,6 +8,7 @@ public enum CommonErrorCode implements ErrorCode {
     NOT_FOUND(404, "We could not find this."),
     METHOD_NOT_ALLOWED(405, "You cannot use this method here."),
     NOT_ACCEPTABLE(406, "We cannot send the response in this format."),
+    CANNOT_REMOVE_SELF(409, "Use leave to remove yourself."),
     IDEMPOTENCY_KEY_IN_USE(409, "A request with this key is still running."),
     PAYLOAD_TOO_LARGE(413, "The request is too large."),
     UNSUPPORTED_MEDIA_TYPE(415, "Use JSON for the request body."),

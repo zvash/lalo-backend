@@ -39,7 +39,7 @@ class IdentityOpenApiConfiguration {
                         case ORG_UPDATE -> " Changing the slug also requires ORG_UPDATE_SLUG.";
                         case MEMBER_INVITE -> " Inviting an Admin also requires ADMIN_INVITE.";
                         case MEMBER_REMOVE -> " Removing an Admin or Owner also requires ADMIN_REMOVE.";
-                        case ORG_READ -> " Member details require MEMBER_DETAILS_READ.";
+
                         default -> "";
                     };
             var prefix = operation.getDescription() == null ? "" : operation.getDescription() + " ";

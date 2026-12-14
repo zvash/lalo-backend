@@ -8,6 +8,7 @@ import com.lalo.identity.internal.audit.AuditLogReader;
 import com.lalo.shared.*;
 import fixture.db.OwnerJdbc;
 import fixture.identity.*;
+import fixture.organizations.MembershipRows;
 import java.util.*;
 import java.util.function.Function;
 import org.junit.jupiter.api.*;
@@ -24,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AccessWebTest
 class AuditLogApiIT {
     @Autowired
-    TestMemberships members;
+    MembershipRows members;
 
     @Autowired
     JdbcClient jdbc;

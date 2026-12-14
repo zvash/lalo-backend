@@ -47,6 +47,16 @@ class OpenApiContractIT {
                 .toEntity(String.class);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
         var document = JSON.readTree(response.getBody());
+        var org = document.get("paths").get("/v1/orgs/{orgId}").get("get");
+        assertThat(org.get("responses").get("403").toString())
+                .contains("NOT_A_MEMBER")
+                .doesNotContain("FORBIDDEN");
+        assertThat(org.get("responses").get("404").toString()).contains("ORGANIZATION_NOT_FOUND");
+        assertThat(org.toString()).doesNotContain("MEMBER_DETAILS_READ");
+        var list = document.get("paths").get("/v1/orgs/{orgId}/members").get("get");
+        assertThat(list.at("/responses/200/content").toString()).contains("MemberResponse");
+        assertThat(list.get("description").asString()).contains("Member details require MEMBER_DETAILS_READ");
+        assertThat(list.at("/responses/403").toString()).contains("FORBIDDEN", "NOT_A_MEMBER");
         var generated = JSON.writerWithDefaultPrettyPrinter().writeValueAsString(document) + "\n";
         Files.createDirectories(GENERATED.getParent());
         Files.writeString(GENERATED, generated);
