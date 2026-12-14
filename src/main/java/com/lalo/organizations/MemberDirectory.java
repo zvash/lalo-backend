@@ -1,9 +1,10 @@
 package com.lalo.organizations;
 
-import com.lalo.organizations.events.*;
-import com.lalo.shared.*;
-import java.time.*;
-import java.util.*;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** Current organization membership for other modules (TRD 6.3). Reads current data on every call. */

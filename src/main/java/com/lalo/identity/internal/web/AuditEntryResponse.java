@@ -16,7 +16,7 @@ record AuditEntryResponse(
         @Schema(
                 pattern = "^[A-Z][A-Z0-9_]{0,63}$",
                 description =
-                        "Known actions include MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.")
+                        "Known actions include ORGANIZATION_CREATED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.")
         String action,
 
         @Schema(

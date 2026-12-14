@@ -1,11 +1,19 @@
 package com.lalo.organizations.internal.store;
 
 import com.lalo.organizations.DirectoryMember;
-import com.lalo.organizations.events.*;
+import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.internal.membership.MemberStatus;
-import com.lalo.shared.*;
-import java.time.*;
-import java.util.*;
+import com.lalo.organizations.internal.membership.MyOrganization;
+import com.lalo.organizations.internal.membership.MyOrganizationPosition;
+import com.lalo.shared.NotTenantScoped;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -76,6 +84,32 @@ and (?::uuid is null or m.user_id>?) order by m.user_id limit ?
                         rs.getString(4),
                         MemberRole.valueOf(rs.getString(5)),
                         rs.getTimestamp(6).toInstant()))
+                .list();
+    }
+
+    public void insertActive(OrgId org, UserId user, MemberRole role) {
+        jdbc.sql("insert into org.membership(org_id,user_id,role) values(?,?,?)")
+                .params(org.value(), user.value(), role.name())
+                .update();
+    }
+
+    @NotTenantScoped(reason = "USR-04 lists only the authenticated user's active organizations.")
+    public List<MyOrganization> activeOrganizations(UserId user, @Nullable MyOrganizationPosition after, int limit) {
+        var time = after == null ? null : java.sql.Timestamp.from(after.joinedAt());
+        return jdbc.sql("""
+select m.org_id,o.name,o.slug,m.role,m.joined_at from org.membership m
+join org.organization o on o.id=m.org_id
+where m.user_id=? and m.status='ACTIVE' and o.status='ACTIVE'
+and (?::timestamptz is null or (m.joined_at,m.org_id)>(?,?))
+order by m.joined_at,m.org_id limit ?
+""")
+                .params(user.value(), time, time, after == null ? null : after.id(), limit)
+                .query((rs, n) -> new MyOrganization(
+                        rs.getObject(1, UUID.class),
+                        rs.getString(2),
+                        rs.getString(3),
+                        MemberRole.valueOf(rs.getString(4)),
+                        rs.getTimestamp(5).toInstant()))
                 .list();
     }
 }

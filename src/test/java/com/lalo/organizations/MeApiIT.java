@@ -54,7 +54,7 @@ class MeApiIT {
         var first = success(get(token));
         var id = UUID.fromString(first.get("userId").asString());
         assertThat(first).isEqualTo(JSON.readTree("""
-            {"userId":"%s","email":"%s","fullName":"Test User","displayName":"Test User","timeZone":"UTC","locale":"en"}
+            {"userId":"%s","email":"%s","fullName":"Test User","displayName":"Test User","timeZone":"UTC","locale":"en","memberships":[]}
             """.formatted(id, email)));
         assertThat(success(get(token))).isEqualTo(first);
     }

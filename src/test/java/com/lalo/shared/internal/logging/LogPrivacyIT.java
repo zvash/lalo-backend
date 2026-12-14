@@ -91,7 +91,16 @@ class LogPrivacyIT {
     }
 
     private void checkAudit(int port, CapturedOutput output, MembershipRows memberships, JdbcClient jdbc) {
-        var r = new AccessRequests(port);
+        var r = new fixture.organizations.OrgRequests(port);
+        var slug = fixture.organizations.OrgRequests.slug();
+        var name = "PrivateName" + UUID.randomUUID();
+        var description = "PrivateDescription" + UUID.randomUUID();
+        for (int status : new int[] {201, 400, 409}) {
+            var data = java.util.Map.of(
+                    "slug", slug, "name", status == 400 ? name.repeat(4) : name, "description", description);
+            fixture.organizations.OrgRequests.expect(r.send("POST", "/v1/orgs", data, UUID.randomUUID()), status);
+        }
+        assertThat(output.getAll()).doesNotContain(slug, name, description);
         memberships.put(r.org, r.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
         var marker = "Private-Agent-" + UUID.randomUUID();
         var response = r.client

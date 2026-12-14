@@ -1,9 +1,8 @@
 package com.lalo.organizations;
 
-import com.lalo.organizations.events.*;
-import com.lalo.shared.*;
-import java.time.*;
-import java.util.*;
+import com.lalo.organizations.events.MemberRole;
+import com.lalo.shared.UserId;
+import java.time.Instant;
 
 public record DirectoryMember(
         UserId userId, String fullName, String displayName, String email, MemberRole role, Instant joinedAt) {

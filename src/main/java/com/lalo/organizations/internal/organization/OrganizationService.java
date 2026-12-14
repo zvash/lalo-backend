@@ -1,0 +1,71 @@
+package com.lalo.organizations.internal.organization;
+
+import com.lalo.identity.AccessPolicy;
+import com.lalo.identity.AuditAction;
+import com.lalo.identity.AuditEntry;
+import com.lalo.identity.AuditTargetType;
+import com.lalo.identity.Permission;
+import com.lalo.identity.SecurityAuditLog;
+import com.lalo.organizations.events.MemberJoined;
+import com.lalo.organizations.events.MemberRole;
+import com.lalo.organizations.events.OrganizationCreated;
+import com.lalo.organizations.internal.OrganizationsErrorCode;
+import com.lalo.organizations.internal.store.MembershipRepository;
+import com.lalo.organizations.internal.store.OrganizationRepository;
+import com.lalo.shared.ApiException;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import com.lalo.shared.UuidV7;
+import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class OrganizationService {
+    private final OrganizationRepository organizations;
+    private final MembershipRepository memberships;
+    private final SecurityAuditLog audit;
+    private final ApplicationEventPublisher events;
+    private final UuidV7 ids;
+    private final AccessPolicy access;
+
+    OrganizationService(
+            OrganizationRepository organizations,
+            MembershipRepository memberships,
+            SecurityAuditLog audit,
+            ApplicationEventPublisher events,
+            UuidV7 ids,
+            AccessPolicy access) {
+        this.organizations = organizations;
+        this.memberships = memberships;
+        this.audit = audit;
+        this.events = events;
+        this.ids = ids;
+        this.access = access;
+    }
+
+    @Transactional
+    public OrganizationView create(UserId creator, NewOrganization request) {
+        var id = new OrgId(ids.generateId());
+        if (!organizations.insert(id, request, creator)) throw new ApiException(OrganizationsErrorCode.SLUG_TAKEN);
+        memberships.insertActive(id, creator, MemberRole.OWNER);
+        audit.append(new AuditEntry(
+                AuditAction.ORGANIZATION_CREATED,
+                id,
+                creator,
+                AuditTargetType.ORGANIZATION,
+                id.value(),
+                Map.of())); // Q7
+        events.publishEvent(new OrganizationCreated(id, creator));
+        events.publishEvent(new MemberJoined(id, creator, MemberRole.OWNER)); // Q6
+        return organizations.view(id, creator).orElseThrow();
+    }
+
+    public OrganizationView get(UserId caller, OrgId org) {
+        return organizations.view(org, caller).orElseThrow(() -> {
+            access.check(caller, org, Permission.ORG_READ);
+            return new IllegalStateException();
+        });
+    }
+}

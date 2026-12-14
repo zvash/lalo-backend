@@ -1,0 +1,20 @@
+### F1 step 6: your profile (created on the first call). Token: make token USER=olivia
+GET {{baseUrl}}/v1/me
+Authorization: Bearer {{token}}
+
+### F1 step 7: create Acme Design. You become the Owner. Copy "id" into orgId in http-client.env.json.
+### The same Idempotency-Key returns the same organization again (Idempotent-Replayed: true).
+POST {{baseUrl}}/v1/orgs
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Idempotency-Key: {{idempotencyKey}}
+
+{"name": "Acme Design", "slug": "acme-design"}
+
+### My organizations (USR-04)
+GET {{baseUrl}}/v1/orgs
+Authorization: Bearer {{token}}
+
+### Organization details (every member)
+GET {{baseUrl}}/v1/orgs/{{orgId}}
+Authorization: Bearer {{token}}
