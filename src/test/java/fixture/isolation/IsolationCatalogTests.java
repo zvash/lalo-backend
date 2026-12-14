@@ -1,0 +1,84 @@
+package fixture.isolation;
+
+import static fixture.isolation.IsolationCase.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+
+@Tag("isolation")
+class IsolationCatalogTests {
+    static final String POST = "POST /v1/x/{orgId}/{id}",
+            DELETE = "DELETE /v1/x/{orgId}/{id}",
+            GET = "GET /v1/me",
+            PREVIEW = "GET /v1/invitations/{token}";
+    static final Tenant create =
+            tenant(POST).resource("id", Resource.A_INVITATION).body(Map.of("name", "Test"));
+    static final Tenant delete = tenant(DELETE).resource("id", Resource.A_INVITATION);
+    static final OwnData profile = ownData(GET, "profile", Check.PROFILE);
+    static final Token preview = token(PREVIEW, "capability", Check.PREVIEW);
+    static final IsolationCatalog full = IsolationCatalog.of(create, delete, profile, preview);
+    String source;
+    ApiDocument doc;
+
+    @BeforeEach
+    void load() throws Exception {
+        source = Files.readString(Path.of("src/test/resources/isolation/routes.json"));
+        doc = ApiDocument.parse(source);
+    }
+
+    @Test
+    void readsReferencesAndEffectiveSecurity() {
+        assertThat(doc.keys()).containsExactly(PREVIEW, GET, DELETE, POST);
+        assertThat(doc.get(POST).tenant()).isTrue();
+        assertThat(doc.get(PREVIEW).anonymous()).isTrue();
+        assertThat(full.findings(doc)).isEmpty();
+    }
+
+    @Test
+    void reportsCoverage() {
+        assertThat(IsolationCatalog.of(profile, profile, tenant("GET /v1/old")).findings(doc))
+                .contains(
+                        GET + ": duplicate isolation case.",
+                        "The isolation case for GET /v1/old matches no operation. Remove it.",
+                        "No isolation case for " + DELETE + ". Add tenant(\"" + DELETE
+                                + "\") to TenantIsolationCatalog (TRD 12.4).");
+    }
+
+    @Test
+    void checksKindsAndReasons() {
+        assertThat(IsolationCatalog.of(ownData(DELETE, "", null), tenant(GET), ownData(PREVIEW, "wrong", Check.PREVIEW))
+                        .findings(doc))
+                .contains(
+                        DELETE + " has orgId and needs a tenant case.",
+                        GET + " has no orgId.",
+                        DELETE + ": supply a reason and a check.",
+                        PREVIEW + " is public and needs a token case with a reason.",
+                        PREVIEW + ": add a resource kind or a token case.");
+    }
+
+    @Test
+    void requiresValidSamplesAndExactResources() {
+        assertThat(IsolationCatalog.of(tenant(POST).body(Map.of()), delete.resource("other", Resource.A_MEMBER))
+                        .findings(doc))
+                .contains(
+                        POST + ": choose a Resource for id.",
+                        POST + ": the sample body does not match Input.",
+                        DELETE + ": remove unused resources.");
+        assertThat(full.findings(ApiDocument.parse(source.replace("schemas/Input", "schemas/Unknown"))))
+                .isNotEmpty();
+    }
+
+    @Test
+    void rejectsUnsupportedInputs() {
+        for (String changed : List.of(
+                source.replace("\"delete\"", "\"head\""),
+                source.replace("\"path\"", "\"query\""),
+                source.replace("parameters/org", "parameters/missing"),
+                source.replace(
+                        "\"get\":{}",
+                        "\"get\":{\"parameters\":[{\"in\":\"header\",\"name\":\"required\",\"required\":true}]}")))
+            assertThat(full.findings(ApiDocument.parse(changed))).isNotEmpty();
+    }
+}

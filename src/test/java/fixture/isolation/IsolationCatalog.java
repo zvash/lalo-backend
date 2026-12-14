@@ -1,0 +1,61 @@
+package fixture.isolation;
+
+import fixture.isolation.IsolationCase.*;
+import java.util.*;
+
+public record IsolationCatalog(List<IsolationCase> cases) {
+    public static IsolationCatalog of(IsolationCase... entries) {
+        return new IsolationCatalog(List.of(entries));
+    }
+
+    public List<String> findings(ApiDocument doc) {
+        var issues = new ArrayList<>(doc.problems);
+        var seen = new HashSet<String>();
+        for (var entry : cases) {
+            String key = entry.key();
+            if (!seen.add(key)) issues.add(key + ": duplicate isolation case.");
+            var op = doc.get(key);
+            if (op == null) {
+                issues.add("The isolation case for " + key + " matches no operation. Remove it.");
+                continue;
+            }
+            if (op.tenant() != (entry instanceof Tenant))
+                issues.add(key + (op.tenant() ? " has orgId and needs a tenant case." : " has no orgId."));
+            if (op.anonymous() && !(entry instanceof Token))
+                issues.add(key + " is public and needs a token case with a reason.");
+            for (var p : op.parameters())
+                if (p.in().equals("path")
+                        && !p.format().equals("uuid")
+                        && !(entry instanceof Token && p.name().equals("token")))
+                    issues.add(key + ": add a resource kind or a token case.");
+            if (entry instanceof Tenant t) {
+                var names = new HashSet<String>();
+                for (var p : op.resources()) {
+                    if (!names.add(p.name()) || !t.resources().containsKey(p.name()))
+                        issues.add(key + ": choose a Resource for " + p.name() + ".");
+                }
+                if (!names.containsAll(t.resources().keySet())) issues.add(key + ": remove unused resources.");
+            } else {
+                var check = entry instanceof Token t ? t.check() : ((OwnData) entry).check();
+                String reason = entry instanceof Token t ? t.reason() : ((OwnData) entry).reason();
+                if (reason == null
+                        || reason.isBlank()
+                        || check == null
+                        || !check.route.equals(key)
+                        || (entry instanceof Token) != op.has("token")
+                        || !op.resources().isEmpty()) issues.add(key + ": supply a reason and a check.");
+            }
+            if ((op.bodyRequired() || entry.body() != null) && (entry.body() == null || !doc.valid(op, entry.body()))) {
+                String ref = op.schema().path("$ref").asString("request schema");
+                issues.add(key + ": the sample body does not match " + ref.substring(ref.lastIndexOf('/') + 1) + ".");
+            }
+        }
+        for (var op : doc.operations())
+            if (!seen.contains(op.key())) {
+                String factory = op.tenant() ? "tenant" : op.has("token") ? "token" : "ownData";
+                issues.add("No isolation case for " + op.key() + ". Add " + factory + "(\"" + op.key()
+                        + "\") to TenantIsolationCatalog (TRD 12.4).");
+            }
+        return issues;
+    }
+}

@@ -1,0 +1,227 @@
+package fixture.isolation;
+
+import static fixture.isolation.Actor.*;
+import static fixture.isolation.NoData.*;
+
+import fixture.isolation.IsolationCase.*;
+import fixture.isolation.IsolationClient.Reply;
+import java.util.*;
+import java.util.function.Supplier;
+import tools.jackson.databind.JsonNode;
+
+public final class TenantIsolationEngine {
+    public record Probe(String label, Supplier<List<String>> check) {
+        public void run() {
+            passed(check.get());
+        }
+    }
+
+    final TenantWorld w;
+    final NoData privacy;
+    final ApiDocument doc;
+    final List<Probe> probes = new ArrayList<>();
+    final Map<String, String> before;
+
+    public TenantIsolationEngine(TenantWorld world, ApiDocument document) {
+        w = world;
+        doc = document;
+        privacy = new NoData(w.markers);
+        before = w.state.snapshot("");
+    }
+
+    public List<Probe> probes(IsolationCatalog catalog) {
+        passed(catalog.findings(doc));
+        for (var entry : catalog.cases()) {
+            var op = doc.get(entry.key());
+            if (entry instanceof Tenant t) tenant(op, t);
+            else {
+                var check = entry instanceof Token t ? t.check() : ((OwnData) entry).check();
+                switch (check) {
+                    case PROFILE, MY_ORGS -> {
+                        for (var actor : List.of(GUS, MEHMET, SARA))
+                            add(op, "USR-01 USR-04 " + actor, () -> {
+                                var r = w.http.send(actor, "GET", op.path(), null);
+                                var b = r.expect(200);
+                                if (check == Check.PROFILE)
+                                    require(
+                                            w.id(actor).equals(b.path("userId").asString(""))
+                                                    && w.b.equals(b.at("/memberships/0/orgId")
+                                                            .asString(""))
+                                                    && b.path("memberships").size() == 1,
+                                            "profile");
+                                else
+                                    require(
+                                            w.b.equals(b.at("/items/0/id").asString(""))
+                                                    && b.path("items").size() == 1
+                                                    && b.path("nextCursor").isNull(),
+                                            "own organizations");
+                                return privacy.scan(r);
+                            });
+                    }
+                    case PATCH_PROFILE -> {} // Isolated write window in profileEdit.
+                    case SLUG_CONFLICT ->
+                        add(op, "ORG-01", () -> {
+                            var body =
+                                    ApiDocument.JSON.valueToTree(entry.body()).deepCopy();
+                            ((tools.jackson.databind.node.ObjectNode) body).put("slug", "acme-" + w.run);
+                            require(doc.valid(op, body), "slug sample");
+                            return privacy.denied(w.http.send(GUS, "POST", op.path(), body), 409, "SLUG_TAKEN");
+                        });
+                    case PREVIEW -> {
+                        for (var actor : new Actor[] {null, GUS}) add(op, "ORG-06 " + actor, () -> preview(actor));
+                    }
+                    case MISMATCH -> {
+                        for (var actor : List.of(GUS, MEHMET, SARA))
+                            add(op, "ORG-05 " + actor, () -> {
+                                var r = w.http.send(actor, "POST", op.path().replace("{token}", w.pending), null);
+                                tokenHeaders(r);
+                                return privacy.denied(r, 403, "INVITATION_EMAIL_MISMATCH");
+                            });
+                    }
+                }
+            }
+        }
+        probes.add(new Probe("NFR-10 unchanged", () -> {
+            w.state.drain();
+            w.state.verify(before, "");
+            return List.of();
+        }));
+        return List.copyOf(probes);
+    }
+
+    public void profileEdit(IsolationCatalog catalog) {
+        var entry = catalog.cases().stream()
+                .filter(c -> c instanceof OwnData o && o.check() == Check.PATCH_PROFILE)
+                .findFirst()
+                .orElseThrow();
+        var snapshot = w.state.snapshot(w.id(GUS));
+        var r = w.http.send(GUS, "PATCH", "/v1/me", entry.body());
+        var profile = r.expect(200);
+        require(
+                profile.path("userId").asString().equals(w.id(GUS))
+                        && profile.path("displayName")
+                                .equals(ApiDocument.JSON
+                                        .valueToTree(entry.body())
+                                        .path("displayName"))
+                        && profile.equals(w.http.get(GUS, "/v1/me")),
+                "own edit");
+        passed(privacy.scan(r));
+        w.state.drain();
+        w.state.verify(snapshot, w.id(GUS));
+    }
+
+    private List<String> preview(Actor actor) {
+        String base = "/v1/invitations/";
+        var success = w.http.send(actor, "GET", base + w.pending, null);
+        tokenHeaders(success);
+        var expected = Map.of(
+                "organizationName", "Acme Design " + w.run, "inviterName", w.name(OLIVIA), "expiresAt", w.expires);
+        require(success.expect(200).equals(ApiDocument.JSON.valueToTree(expected)), "preview fields");
+        passed(privacy.scan(new Reply("", 200, success.headers(), ApiDocument.JSON.nullNode())));
+        var old = w.http.send(actor, "GET", base + w.revoked, null);
+        var missing = w.http.send(actor, "GET", base + "A".repeat(43), null);
+        tokenHeaders(old);
+        tokenHeaders(missing);
+        return privacy.hidden(old, missing, "INVITATION_NOT_FOUND");
+    }
+
+    private void add(Operation op, String label, Supplier<List<String>> check) {
+        probes.add(new Probe("NFR-10 " + label + " " + op.key(), () -> {
+            var findings = check.get();
+            if (!op.method().equals("GET")) w.state.verify(before, "");
+            return findings;
+        }));
+    }
+
+    private void tenant(Operation op, Tenant t) {
+        var a = new HashMap<String, String>();
+        var b = new HashMap<String, String>();
+        t.resources().forEach((key, res) -> {
+            a.put(key, w.resourcesA.get(res));
+            b.put(key, w.resourcesB.get(res));
+        });
+        add(
+                op,
+                "P1 GUS",
+                () -> privacy.hidden(
+                        w.http.request(op, GUS, w.a, a, t.body()),
+                        w.http.request(op, GUS, UUID.randomUUID().toString(), a, t.body()),
+                        "ORGANIZATION_NOT_FOUND"));
+        for (var actor : List.of(MEHMET, SARA))
+            add(
+                    op,
+                    actor == MEHMET ? "P2 ORG-10 LEFT" : "P3 ID-11 REMOVED",
+                    () -> privacy.denied(w.http.request(op, actor, w.a, a, t.body()), 403, "NOT_A_MEMBER"));
+        t.resources().forEach((key, res) -> {
+            for (var actor : List.of(GUS, AHMED))
+                add(op, (actor == GUS ? "P4 GUS " : "P5 AHMED ") + key, () -> {
+                    var ids = new HashMap<>(b);
+                    ids.put(key, a.get(key));
+                    var r = w.http.request(op, actor, w.b, ids, t.body());
+                    ids.put(key, UUID.randomUUID().toString());
+                    return privacy.hidden(r, w.http.request(op, actor, w.b, ids, t.body()), res.notFound);
+                });
+        });
+        if (!op.method().equals("GET") || !a.isEmpty()) return;
+        String path = op.path().replace("{orgId}", w.b);
+        add(op, "P6 GUS", () -> {
+            var r = w.http.send(GUS, "GET", path, null);
+            if (r.status() != 200) return List.of("P6 HTTP " + r.status());
+            if (op.has("cursor")) pages(path);
+            else if (path.equals("/v1/orgs/" + w.b))
+                require(w.b.equals(r.body().path("id").asString("")), "B detail");
+            return privacy.scan(r);
+        });
+        if (op.has("cursor"))
+            add(op, "P7 AHMED", () -> {
+                String cursor = w.http.get(AHMED, op.path().replace("{orgId}", w.a) + "?limit=1")
+                        .path("nextCursor")
+                        .asString("");
+                require(!cursor.isBlank(), "A cursor");
+                var r = w.http.send(AHMED, "GET", path + "?cursor=" + cursor, null);
+                if (path.endsWith("invitations")) {
+                    require(
+                            "cursor".equals(r.body().at("/errors/0/field").asString(""))
+                                    && "INVALID_FORMAT"
+                                            .equals(r.body()
+                                                    .at("/errors/0/reason")
+                                                    .asString("")),
+                            "cursor validation");
+                    return privacy.denied(r, 400, "VALIDATION_FAILED");
+                }
+                var rows = pages(path);
+                var items = r.expect(200).path("items");
+                require(items.isArray(), "cursor page");
+                for (var item : items) require(rows.contains(item), "foreign cursor row");
+                return privacy.scan(r);
+            });
+    }
+
+    private List<JsonNode> pages(String path) {
+        var rows = w.http.pages(GUS, path, r -> passed(privacy.scan(r)));
+        require(!rows.isEmpty(), "B rows");
+        boolean members = path.endsWith("members");
+        String table =
+                members ? "org.membership" : path.endsWith("invitations") ? "org.invitation" : "iam.security_audit_log";
+        String column = members ? "user_id" : "id";
+        var ids = new HashSet<>(w.state
+                .db
+                .sql("select " + column + "::text from " + table + " where org_id=?::uuid")
+                .param(w.b)
+                .query(String.class)
+                .list());
+        for (var item : rows) {
+            String id = item.get(members ? "userId" : "id").asString();
+            require(ids.remove(id), "B row");
+            if (members) {
+                String role = List.of(w.id(GUS), w.id(AHMED)).contains(id) ? "OWNER" : "MEMBER";
+                require(
+                        role.equals(item.at("/details/role").asString(""))
+                                && "ACTIVE".equals(item.at("/details/status").asString("")),
+                        "B membership");
+            }
+        }
+        require(ids.isEmpty(), "missing B rows");
+        return rows;
+    }
+}

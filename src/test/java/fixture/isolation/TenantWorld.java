@@ -1,0 +1,115 @@
+package fixture.isolation;
+
+import static fixture.isolation.Actor.*;
+import static org.awaitility.Awaitility.await;
+
+import fixture.mail.Mailbox;
+import java.time.Duration;
+import java.util.*;
+import tools.jackson.databind.JsonNode;
+
+public final class TenantWorld {
+    public final IsolationClient http;
+    public final StateDigest state;
+    final String run = UUID.randomUUID().toString().substring(0, 12);
+    public final String a, b;
+    final Map<Actor, JsonNode> profiles = new EnumMap<>(Actor.class);
+    public final Map<String, String> markers = new HashMap<>();
+    final Map<Resource, String> resourcesA = new EnumMap<>(Resource.class), resourcesB = new EnumMap<>(Resource.class);
+    final String pending, revoked, expires;
+
+    public String id(Actor actor) {
+        return profiles.get(actor).get("userId").asString();
+    }
+
+    String name(Actor actor) {
+        return profiles.get(actor).get("displayName").asString();
+    }
+
+    public TenantWorld(IsolationClient http, StateDigest state) {
+        this.http = http;
+        this.state = state;
+        for (var actor : Actor.values()) profiles.put(actor, http.get(actor, "/v1/me"));
+        for (var actor : List.of(OLIVIA, INES))
+            for (var field : List.of("userId", "displayName", "email"))
+                markers.put(profiles.get(actor).get(field).asString(), "member " + field);
+        var org = http.send(
+                        OLIVIA,
+                        "POST",
+                        "/v1/orgs",
+                        Map.of(
+                                "name",
+                                "Acme Design " + run,
+                                "slug",
+                                "acme-" + run,
+                                "description",
+                                "isolation-canary-" + UUID.randomUUID()))
+                .expect(201);
+        for (String key : List.of("id", "name", "slug", "description"))
+            markers.put(org.get(key).asString(), "organization " + key);
+        a = org.get("id").asString();
+        b = http.send(GUS, "POST", "/v1/orgs", Map.of("name", "Globex " + run, "slug", "globex-" + run))
+                .expect(201)
+                .get("id")
+                .asString();
+        join(OLIVIA, a, INES, "MEMBER");
+        join(OLIVIA, a, MEHMET, "MEMBER");
+        join(OLIVIA, a, SARA, "ADMIN");
+        join(OLIVIA, a, AHMED, "ADMIN");
+        join(GUS, b, AHMED, "ADMIN");
+        join(GUS, b, MEHMET, "MEMBER");
+        join(GUS, b, SARA, "MEMBER");
+        http.send(MEHMET, "POST", "/v1/orgs/" + a + "/leave", null).expect(204);
+        http.send(OLIVIA, "DELETE", "/v1/orgs/" + a + "/members/" + id(SARA), null)
+                .expect(204);
+        var live = invite(OLIVIA, a, "pending-" + run + "@isolation.test", "MEMBER");
+        pending = live.token;
+        expires = live.expires;
+        resourcesA.put(Resource.A_MEMBER, id(INES));
+        resourcesA.put(Resource.A_INVITATION, live.id);
+        resourcesB.put(Resource.A_MEMBER, id(SARA));
+        var old = invite(OLIVIA, a, "revoked-" + run + "@isolation.test", "MEMBER");
+        revoked = old.token;
+        http.send(OLIVIA, "DELETE", "/v1/orgs/" + a + "/invitations/" + old.id, null)
+                .expect(204);
+        state.drain();
+        for (var row : http.pages(OLIVIA, "/v1/orgs/" + a + "/audit-log"))
+            markers.put(row.get("id").asString(), "audit ID");
+    }
+
+    private record Invitation(String id, String token, String expires) {}
+
+    private Invitation invite(Actor owner, String org, String address, String role) {
+        var count = state.mail.sends();
+        String previous = state.mail.text(address);
+        var item = http.send(
+                        owner,
+                        "POST",
+                        "/v1/orgs/" + org + "/invitations",
+                        Map.of("emails", List.of(address), "role", role))
+                .expect(200)
+                .at("/items/0");
+        await().atMost(Duration.ofSeconds(15))
+                .until(() -> state.mail.sends() > count && !Objects.equals(previous, state.mail.text(address)));
+        state.drain();
+        var invitation = new Invitation(
+                item.get("invitationId").asString(),
+                Mailbox.tokenIn(state.mail.text(address)),
+                item.get("expiresAt").asString());
+        if (org.equals(a)) {
+            markers.put(invitation.id, "invitation ID");
+            markers.put(invitation.token, "invitation token");
+            if (address.endsWith("@isolation.test")) markers.put(address, "recipient");
+        } else resourcesB.put(Resource.A_INVITATION, invitation.id);
+        return invitation;
+    }
+
+    private void join(Actor owner, String org, Actor actor, String role) {
+        var invite = invite(owner, org, profiles.get(actor).get("email").asString(), role);
+        http.send(actor, "POST", "/v1/invitations/" + invite.token + "/accept", null)
+                .expect(200);
+        if (actor == AHMED)
+            http.send(owner, "PATCH", "/v1/orgs/" + org + "/members/" + id(actor), Map.of("role", "OWNER"))
+                    .expect(200);
+    }
+}

@@ -1,0 +1,99 @@
+package com.lalo;
+
+import static com.lalo.TenantIsolationCatalog.CASES;
+import static fixture.isolation.NoData.*;
+
+import fixture.isolation.*;
+import fixture.keycloak.DevKeycloak;
+import fixture.mail.*;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.parallel.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.*;
+import org.springframework.web.context.WebApplicationContext;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "springdoc.api-docs.enabled=true",
+            "lalo.api.problem-type-base=https://docs.lalo.example/errors/",
+            "lalo.events.resubmission.cron=-"
+        })
+@Import({IsolatedPostgresTestConfiguration.class, IsolatedValkeyTestConfiguration.class, MailTestConfiguration.class})
+@TestExecutionListeners(
+        listeners = IsolationSuitesIT.CloseAfterBoth.class,
+        mergeMode = TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
+@Tag("isolation")
+@Execution(ExecutionMode.SAME_THREAD)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class IsolationSuitesIT {
+    // Nested classes inherit @DirtiesContext and would close the shared database after the first suite.
+    public static class CloseAfterBoth implements TestExecutionListener {
+        @Override
+        public void afterTestClass(TestContext test) {
+            if (test.getTestClass() == IsolationSuitesIT.class)
+                test.markApplicationContextDirty(DirtiesContext.HierarchyMode.CURRENT_LEVEL);
+        }
+    }
+
+    @Nested
+    class ConversationIsolation {
+        @Test
+        @DisplayName("NFR-10 conversation coverage")
+        void coverage(@Autowired WebApplicationContext shared) {
+            require(shared == context, "shared context");
+            passed(fixture.isolation.conversation.ConversationCase.findings(doc, ConversationIsolationCatalog.CASES));
+        }
+    }
+
+    @DynamicPropertySource
+    static void keycloak(DynamicPropertyRegistry registry) {
+        DevKeycloak.CONTAINER.start();
+        String issuer = DevKeycloak.baseUrl() + "/realms/lalo";
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> issuer);
+        registry.add(
+                "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
+                () -> issuer + "/protocol/openid-connect/certs");
+    }
+
+    @Autowired
+    WebApplicationContext context;
+
+    ApiDocument doc;
+    TenantWorld world;
+
+    @BeforeAll
+    void setup(@LocalServerPort int port, @Autowired ControlledMailSender mail, @Autowired PostgreSQLContainer db) {
+        var http = new IsolationClient(port, TokenSource.keycloak());
+        doc = ApiDocument.parse(http.get(null, "/v3/api-docs").toString());
+        world = new TenantWorld(http, new StateDigest(db, mail));
+    }
+
+    @Nested
+    class TenantIsolation {
+        @Test
+        @DisplayName("NFR-10 live public operations")
+        void coverage() throws Exception {
+            passed(CASES.findings(doc));
+            require(doc.keys().equals(ApiDocument.contract().keys()), "contract drift");
+            passed(LiveRoutes.findings(context, doc, "com.lalo."));
+        }
+
+        @TestFactory
+        Stream<DynamicTest> isolation() {
+            return new TenantIsolationEngine(world, doc)
+                    .probes(CASES).stream().map(p -> DynamicTest.dynamicTest(p.label(), p::run));
+        }
+
+        @Test
+        void ownProfile() {
+            new TenantIsolationEngine(world, doc).profileEdit(CASES);
+        }
+    }
+}
