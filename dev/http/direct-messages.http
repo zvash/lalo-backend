@@ -1,0 +1,29 @@
+### F3 step 1. Member search arrives in milestone 17. Use the member list and copy Ines's userId to inesId.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/members?status=ACTIVE
+Authorization: Bearer {{token}}
+
+### F3 step 2. Open the DM: 201 the first time, then 200. Copy id to conversationId.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/direct
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"userId":"{{inesId}}"}
+
+### F3 step 3. Send. Run it twice: the second answer is 200 with the same id and seq.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"clientMessageId":"{{clientMessageId}}","text":"Welcome to the team!"}
+
+### F3 step 4. Ines reads the history, new to old. Use make token USER=ines as inviteeToken.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages?limit=20
+Authorization: Bearer {{inviteeToken}}
+
+### Gap fill after seq 0 (CHT-09)
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages?afterSeq=0
+Authorization: Bearer {{inviteeToken}}
+
+### One conversation
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}
+Authorization: Bearer {{token}}

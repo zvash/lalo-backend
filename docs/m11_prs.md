@@ -184,8 +184,8 @@ dev/seed/seed.sh, dev/http/direct-messages.http, dev/http/http-client.env.json  
 | 2 | `m11/pr02` | **Complete** · `OrgScope`, conversation and organization locks, repositories, error codes, event records, `ConversationAccess` | 1 |
 | 3 | `m11/pr03` | **Complete** · `POST …/direct`, `GET …/{id}`, `ConversationCreated`; Chat isolation worlds and the first cases | 2 |
 | 4 | `m11/pr04` | **Complete** · Send (TRD 8.3), `MessagePosted`, concurrency, retry and CHT-12 tests; send isolation cases and replay | 3 |
-| 5 | `m11/pr05` | History with `beforeSeq` and `afterSeq`; history isolation cases | 4 |
-| 6 | `m11/pr06` | F3 test with real tokens, `make seed`, `dev/http/direct-messages.http` | 5 |
+| 5 | `m11/pr05` | **Complete** · History with `beforeSeq` and `afterSeq`; history isolation cases | 4 |
+| 6 | `m11/pr06` | **Complete** · F3 test with real tokens, `make seed`, `dev/http/direct-messages.http` | 5 |
 | 7 | `m11/pr07` | Platform handoff, documents, clean local acceptance and reports | all |
 
 Each PR that adds an operation also adds its tenant case, its conversation case and the regenerated
@@ -1718,3 +1718,24 @@ read-state preservation and access loss. Both isolation catalogs cover the new G
 
 The final runs had zero failures, errors or skips. Full verification and local acceptance
 remain in PR 7.
+
+### PR 6 — F3 over REST, seed and request collection, 15 December 2026
+
+`DirectMessageFlowIT` uses real dev-realm tokens, an isolated PostgreSQL database and Mailpit.
+Olivia invites Mehmet and Ines through the API. Mehmet finds Ines in the active member list.
+The first open returns 201 and both participants reopen the same DM with 200. The first send
+returns 201, its retry returns the same message with 200, and both participants read the exact
+text at sequence 1. Ines replies at sequence 2 and Mehmet reads the messages newest first.
+
+The request collection covers these four steps, gap fill and conversation detail. The seed
+script adds three Acme Design DMs with 40 messages each. Stable UUIDs let an interrupted
+run resume, and a completed run can find the last seed message even if newer messages exist.
+
+| Command or check | Result |
+| --- | --- |
+| `make it T=DirectMessageFlowIT` | One passed with zero failures, errors or skips. |
+| `make it T=DirectMessageFlowIT,InvitationFlowIT` | Both passed, including the invitation regression check. |
+| `make up && make run` | Five services and the local backend started on separate loopback ports in a disposable Compose project. Flyway applied V1–V14. |
+| `make seed && make seed` | First run created both organizations and all three DMs. Second run reported “nothing to do” for both organizations and all three DMs. |
+| PostgreSQL after both runs | Each DM had 40 messages at sequences 1–40, two senders and 40 distinct client message IDs. Four invitation sends and zero incomplete event publications remained. |
+| Seed after 101 newer messages in the welcome DM | The script found its completion marker on an older page and skipped all three DMs. Counts were 40, 40 and 141. |

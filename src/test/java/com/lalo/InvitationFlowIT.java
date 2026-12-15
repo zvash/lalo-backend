@@ -30,7 +30,7 @@ import tools.jackson.databind.JsonNode;
     IsolatedPostgresTestConfiguration.class,
     com.lalo.ValkeyTestConfiguration.class,
     MailTestConfiguration.Relay.class,
-    InvitationFlowIT.Smtp.class
+    MailTestConfiguration.Smtp.class
 })
 @DirtiesContext // Release the database pool after this dedicated Keycloak context.
 class InvitationFlowIT {
@@ -39,12 +39,7 @@ class InvitationFlowIT {
 
     @DynamicPropertySource
     static void keycloak(DynamicPropertyRegistry registry) {
-        DevKeycloak.CONTAINER.start();
-        String issuer = DevKeycloak.baseUrl() + "/realms/lalo";
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> issuer);
-        registry.add(
-                "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
-                () -> issuer + "/protocol/openid-connect/certs");
+        DevKeycloak.registerUserRealm(registry);
     }
 
     @BeforeEach
@@ -56,17 +51,6 @@ class InvitationFlowIT {
         return DevKeycloak.passwordGrant(realm, email, PASSWORD, "openid", 200)
                 .get("access_token")
                 .asString();
-    }
-
-    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
-    static class Smtp {
-        @org.springframework.context.annotation.Bean
-        org.springframework.test.context.DynamicPropertyRegistrar smtpProperties(Mailbox mailbox) {
-            return registry -> {
-                registry.add("spring.mail.host", mailbox::getHost);
-                registry.add("spring.mail.port", () -> mailbox.getMappedPort(1025));
-            };
-        }
     }
 
     JsonNode post(String token, String route, Object payload, int status) {
