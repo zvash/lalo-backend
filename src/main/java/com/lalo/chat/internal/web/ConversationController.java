@@ -1,5 +1,7 @@
 package com.lalo.chat.internal.web;
 
+import com.lalo.chat.events.ConversationKind;
+import com.lalo.chat.internal.conversation.ConversationList;
 import com.lalo.chat.internal.conversation.DirectConversationService;
 import com.lalo.identity.*;
 import com.lalo.shared.*;
@@ -11,6 +13,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,7 +22,10 @@ import org.springframework.web.bind.annotation.*;
 class ConversationController {
     private final DirectConversationService conversations;
 
-    ConversationController(DirectConversationService conversations) {
+    private final ConversationList listing;
+
+    ConversationController(DirectConversationService conversations, ConversationList listing) {
+        this.listing = listing;
         this.conversations = conversations;
     }
 
@@ -58,5 +65,20 @@ class ConversationController {
             @PathVariable UUID orgId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id) {
         return ConversationResponse.of(conversations.get(new OrgId(orgId), me.userId(), ConversationIds.parse(id)));
+    }
+
+    @Operation(
+            description = "Your conversations, newest message first. Conversations without messages come last. "
+                    + "New messages can move a conversation above your cursor. Refresh from the first page.") // Q4 b
+    @RequiresPermission(Permission.CHAT_USE)
+    @GetMapping("/v1/orgs/{orgId}/conversations")
+    CursorPage<ConversationResponse> list(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @ParameterObject @Valid CursorQuery query,
+            @RequestParam(required = false) @Nullable ConversationKind kind) {
+        var page = listing.page(new OrgId(orgId), me.userId(), kind, query.cursor(), query.limitOrDefault());
+        return new CursorPage<>(
+                page.items().stream().map(ConversationResponse::of).toList(), page.nextCursor());
     }
 }

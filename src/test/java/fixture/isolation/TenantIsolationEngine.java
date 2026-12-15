@@ -179,7 +179,7 @@ public final class TenantIsolationEngine {
                         .asString("");
                 require(!cursor.isBlank(), "A cursor");
                 var r = w.http.send(AHMED, "GET", path + "?cursor=" + cursor, null);
-                if (path.endsWith("invitations")) {
+                if (path.endsWith("invitations") || path.endsWith("conversations")) {
                     require(
                             "cursor".equals(r.body().at("/errors/0/field").asString(""))
                                     && "INVALID_FORMAT"
@@ -204,12 +204,25 @@ public final class TenantIsolationEngine {
         String table =
                 members ? "org.membership" : path.endsWith("invitations") ? "org.invitation" : "iam.security_audit_log";
         String column = members ? "user_id" : "id";
-        var ids = new HashSet<>(w.state
-                .db
-                .sql("select " + column + "::text from " + table + " where org_id=?::uuid")
-                .param(w.b)
-                .query(String.class)
-                .list());
+        HashSet<String> ids;
+        if (path.endsWith("conversations")) {
+            ids = new HashSet<>(w.state
+                    .db
+                    .sql("""
+select c.id::text from chat.conversation c join chat.conversation_member m on m.conversation_id=c.id and m.org_id=c.org_id
+where c.org_id=?::uuid and m.user_id=?::uuid and c.status='ACTIVE' and m.status='ACTIVE'
+""")
+                    .params(w.b, w.id(GUS))
+                    .query(String.class)
+                    .list());
+        } else {
+            ids = new HashSet<>(w.state
+                    .db
+                    .sql("select " + column + "::text from " + table + " where org_id=?::uuid")
+                    .param(w.b)
+                    .query(String.class)
+                    .list());
+        }
         for (var item : rows) {
             String id = item.get(members ? "userId" : "id").asString();
             require(ids.remove(id), "B row");

@@ -21,4 +21,6 @@ public interface ConversationWorld {
     Map<String, String> digest();
 
     List<ReplayScenario> replayScenarios();
+
+    Set<Kind> kinds();
 }

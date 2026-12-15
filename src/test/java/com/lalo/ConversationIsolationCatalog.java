@@ -6,6 +6,7 @@ import java.util.*;
 
 final class ConversationIsolationCatalog {
     static final List<ConversationCase> CASES = List.of(
+            new Listing("GET /v1/orgs/{orgId}/conversations", "/id"),
             new NoConversation(
                     "POST /v1/orgs/{orgId}/conversations/direct",
                     "CHT-01: Opens only the caller's DM. The request has no conversation ID."),

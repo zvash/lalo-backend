@@ -3,8 +3,9 @@ package com.lalo.chat.internal.store;
 import com.lalo.chat.events.ConversationKind;
 import com.lalo.chat.internal.conversation.*;
 import com.lalo.shared.*;
-import java.util.Optional;
+import java.util.*;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -102,5 +103,29 @@ public class ConversationRepository {
                 .param("id", id.value())
                 .query(AllocatedSeq.class)
                 .single();
+    }
+
+    public List<ConversationView> page(
+            OrgId org,
+            UserId caller,
+            @Nullable ConversationKind kind,
+            @Nullable ConversationPosition after,
+            int limit) {
+        scope.require(org);
+        String filter = kind == null ? "" : " and c.kind=:kind";
+        if (after != null)
+            filter += after.hasMessages()
+                    ? " and (c.last_message_at < :at or (c.last_message_at = :at and c.id < :id) or c.last_message_at is null)"
+                    : " and c.last_message_at is null and c.id < :id";
+        var q = jdbc.sql(VISIBLE + filter + " order by c.last_message_at desc nulls last,c.id desc limit :limit")
+                .param("org", org.value())
+                .param("caller", caller.value())
+                .param("limit", limit);
+        if (kind != null) q.param("kind", kind.name());
+        if (after != null) {
+            q.param("id", after.id());
+            if (after.hasMessages()) q.param("at", java.sql.Timestamp.from(after.lastMessageAt()));
+        }
+        return q.query(SUMMARY).list();
     }
 }

@@ -62,4 +62,8 @@ public record ProbeConversationWorld(IsolationClient http, ProbeGroups groups) i
                 },
                 "CONVERSATION_NOT_FOUND");
     }
+
+    public Set<Kind> kinds() {
+        return EnumSet.allOf(Kind.class);
+    }
 }

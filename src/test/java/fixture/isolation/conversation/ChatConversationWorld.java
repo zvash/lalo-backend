@@ -87,4 +87,8 @@ public final class ChatConversationWorld implements ConversationWorld {
                 },
                 "NOT_A_MEMBER"));
     }
+
+    public Set<Kind> kinds() {
+        return Set.of(Kind.DIRECT);
+    }
 }

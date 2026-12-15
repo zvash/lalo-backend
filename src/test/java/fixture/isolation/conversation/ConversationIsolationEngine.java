@@ -49,7 +49,7 @@ public final class ConversationIsolationEngine {
 
     public void listing(Listing c) {
         var op = doc.get(c.key());
-        for (var kind : Kind.values())
+        for (var kind : w.kinds())
             for (var actor : w.outsiders(kind).values()) {
                 String id = w.conversation(kind).toString();
                 var hidden = new HashMap<>(w.hiddenValues(kind));
@@ -74,6 +74,16 @@ public final class ConversationIsolationEngine {
                     path += (path.contains("?") ? "&" : "?") + "cursor=" + cursor;
                 }
             }
+        for (var kind : w.kinds()) {
+            if (kind == Kind.CLOSED_GROUP) continue;
+            var id = w.conversation(kind).toString();
+            var path = op.path().replace("{orgId}", w.org().toString());
+            var items = w.http().get(w.participant(kind), path).get("items");
+            require(
+                    items.valueStream()
+                            .anyMatch(item -> id.equals(item.at(c.idPointer()).asString(""))),
+                    "C3 missing conversation");
+        }
     }
 
     public void replay(ReplayScenario scenario) {
@@ -83,7 +93,7 @@ public final class ConversationIsolationEngine {
         unchanged(() -> {
             var retry = scenario.request().get();
             var markers = new HashMap<String, String>();
-            for (var kind : Kind.values()) markers.putAll(w.hiddenValues(kind));
+            for (var kind : w.kinds()) markers.putAll(w.hiddenValues(kind));
             passed(new NoData(markers)
                     .denied(
                             retry,

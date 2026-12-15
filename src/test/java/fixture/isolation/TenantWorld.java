@@ -67,6 +67,7 @@ public final class TenantWorld {
         expires = live.expires;
         resourcesA.put(Resource.A_USER, id(INES));
         resourcesB.put(Resource.A_USER, id(SARA));
+        direct(AHMED, a, OLIVIA);
         resourcesA.put(Resource.A_CONVERSATION, direct(AHMED, a, INES));
         resourcesB.put(Resource.A_CONVERSATION, direct(GUS, b, AHMED));
         var text = "Private-" + UUID.randomUUID();
