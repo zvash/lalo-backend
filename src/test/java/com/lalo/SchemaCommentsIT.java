@@ -21,7 +21,7 @@ class SchemaCommentsIT {
     JdbcClient jdbc;
 
     @Test
-    void allApplicationTablesColumnsConstraintsAndIndexesHaveComments() {
+    void allApplicationTablesColumnsConstraintsIndexesAndPoliciesHaveComments() {
         var missing = jdbc.sql("""
                 with tables as (
                     select c.oid, c.oid::regclass as name
@@ -44,6 +44,10 @@ class SchemaCommentsIT {
                 select 'index ' || i.indexrelid::regclass
                 from tables t join pg_index i on i.indrelid = t.oid
                 where obj_description(i.indexrelid, 'pg_class') is null
+                union all
+                select 'policy ' || t.name || '.' || p.polname
+                from tables t join pg_policy p on p.polrelid = t.oid
+                where obj_description(p.oid, 'pg_policy') is null
                 order by 1
                 """).query(String.class).list();
         assertThat(missing).as("Objects without comments").isEmpty();
