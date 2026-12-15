@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.support.TransactionTemplate;
 
-class SendConcurrencyIT extends SendFixture {
+class SendConcurrencyIT extends HighQuotaSendFixture {
     @Autowired
     TransactionTemplate tx;
 

@@ -46,6 +46,11 @@ api_request() {
   fi
   if [[ $code == 429 ]]; then
     delay=$(awk 'tolower($1)=="retry-after:" {print int($2)}' <<<"$result")
+    if [[ ${wait_when_limited:-false} == true ]]; then
+      if (( delay < 1 )); then delay=1; fi
+      sleep "$delay" || exit 1
+      return 75
+    fi
     fail "Too many requests. Wait $delay seconds before running make seed again."
   fi
   error=$(jq -r '.code // empty' <<<"${result#*$'\r\n\r\n'}" 2>/dev/null || true)
@@ -137,6 +142,16 @@ seed_finished() {
   printf 'false\n'
 }
 
+# CHT-13 allows 10 sends per second per user. The fixed clientMessageId makes a repeat safe (CHT-07).
+send_seed_message() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    wait_when_limited=true api_request "$@" >/dev/null && return
+    [[ $? == 75 ]] || exit 1
+  done
+  api_request "$@" >/dev/null   # sixth and final attempt, ordinary 429 failure
+}
+
 ensure_dm() {
   local first=$1 second=$2 set=$3 first_token second_token first_id second_id
   local response status conversation route complete last_id auth client_id payload line=0 message
@@ -164,7 +179,7 @@ ensure_dm() {
     if (( line % 2 == 0 )); then auth=$second_token; fi
     client_id=$(seed_message_id "$set" "$line")
     payload=$(jq -cn --arg id "$client_id" --arg text "$message" '{clientMessageId:$id,text:$text}')
-    api_request "$auth" "$route" -H 'Content-Type: application/json' -d "$payload" >/dev/null
+    send_seed_message "$auth" "$route" -H 'Content-Type: application/json' -d "$payload"
   done <"$seed_dir/$set.txt"
   echo "$name ($set DM): messages ready"
 }

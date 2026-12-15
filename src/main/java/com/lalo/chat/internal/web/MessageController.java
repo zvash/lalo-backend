@@ -56,6 +56,7 @@ class MessageController {
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.CHAT_USE)
     @NotIdempotent(reason = "clientMessageId deduplicates sends in the database (TRD 8.3).")
+    @RateLimited("message-send")
     @PostMapping(path = "/v1/orgs/{orgId}/conversations/{id}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<MessageResponse> send(
             CurrentUser me,
