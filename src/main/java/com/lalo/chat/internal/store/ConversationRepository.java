@@ -64,4 +64,21 @@ public class ConversationRepository {
                 .optional()
                 .isPresent();
     }
+
+    public record AllocatedSeq(long seq, java.time.Instant createdAt) {}
+
+    public AllocatedSeq allocate(OrgId org, ConversationId id) {
+        scope.require(org);
+        return jdbc.sql("""
+                update chat.conversation
+                set last_seq = last_seq + 1,
+                    last_message_at = greatest(clock_timestamp(), coalesce(last_message_at, created_at))
+                where id = :id and org_id = :org and status = 'ACTIVE'
+                returning last_seq as seq, last_message_at as created_at
+                """)
+                .param("org", org.value())
+                .param("id", id.value())
+                .query(AllocatedSeq.class)
+                .single();
+    }
 }

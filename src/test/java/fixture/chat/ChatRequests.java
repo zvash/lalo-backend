@@ -18,6 +18,16 @@ public class ChatRequests extends AccessRequests {
         return open(org, Map.of("userId", peer.value()), MediaType.APPLICATION_JSON);
     }
 
+    public ResponseEntity<String> send(OrgId org, java.util.UUID id, Object body) {
+        return client.post()
+                .uri(path(org) + id + "/messages")
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
+    }
+
     public ResponseEntity<String> open(OrgId org, Object body, MediaType type) {
         return client.post()
                 .uri(path(org) + "direct")

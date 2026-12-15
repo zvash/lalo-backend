@@ -1,10 +1,12 @@
 package com.lalo.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.lalo.PostgresTestConfiguration;
 import com.lalo.chat.events.*;
 import com.lalo.chat.internal.conversation.DirectConversationService;
+import com.lalo.chat.internal.message.MessageService;
 import com.lalo.identity.spi.*;
 import com.lalo.shared.*;
 import fixture.organizations.MembershipRows;
@@ -16,6 +18,7 @@ import org.springframework.modulith.test.*;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+@org.springframework.test.context.TestPropertySource(properties = "lalo.events.resubmission.cron=-")
 @ApplicationModuleTest(mode = ApplicationModuleTest.BootstrapMode.DIRECT_DEPENDENCIES)
 @Import({PostgresTestConfiguration.class, MembershipRows.class})
 class ChatEventsModuleIT {
@@ -48,5 +51,46 @@ class ChatEventsModuleIT {
                         creator,
                         List.of(peer, creator),
                         null));
+    }
+
+    @Test
+    void postedOnlyOnce(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService conversations,
+            @Autowired MessageService messages) {
+        var org = new OrgId(UUID.randomUUID());
+        var sender = new UserId(UUID.randomUUID());
+        var peer = new UserId(UUID.randomUUID());
+        for (var user : List.of(sender, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(
+                conversations.openDirect(org, sender, peer).conversation().id());
+        var key = UUID.randomUUID();
+        scenario.stimulate(() -> messages.send(org, sender, id, key, "Hello"))
+                .andWaitForEventOfType(MessagePosted.class)
+                .matching(e -> e.orgId().equals(org))
+                .toArrive();
+        rows.put(org, peer, OrganizationRole.MEMBER, MembershipStatus.LEFT);
+        var retry = messages.send(org, sender, id, key, "Other");
+        assertThat(retry.created()).isFalse();
+        assertThatThrownBy(() -> messages.send(org, sender, id, UUID.randomUUID(), "Hello"))
+                .hasMessage("PARTICIPANT_NOT_ACTIVE");
+        assertThatThrownBy(() -> messages.send(org, sender, new ConversationId(UUID.randomUUID()), key, "Hello"))
+                .hasMessage("CONVERSATION_NOT_FOUND");
+        var participants = List.of(sender, peer).stream()
+                .sorted(Comparator.comparing(u -> u.value().toString()))
+                .toList();
+        assertThat(events.ofType(MessagePosted.class))
+                .containsExactly(new MessagePosted(
+                        retry.message().id(),
+                        id,
+                        org,
+                        1,
+                        1,
+                        sender,
+                        participants,
+                        "Hello",
+                        retry.message().createdAt()));
     }
 }

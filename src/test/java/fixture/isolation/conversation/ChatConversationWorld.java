@@ -9,6 +9,8 @@ import java.util.*;
 public final class ChatConversationWorld implements ConversationWorld {
     private final TenantWorld world;
     private final UUID org, direct;
+    private final String text = "Private-" + UUID.randomUUID();
+    private final String replayText = "Replay-" + UUID.randomUUID();
 
     public ChatConversationWorld(TenantWorld world) {
         this.world = world;
@@ -21,6 +23,13 @@ public final class ChatConversationWorld implements ConversationWorld {
         world.join(OLIVIA, id, INES, "MEMBER");
         world.join(OLIVIA, id, AHMED, "ADMIN");
         direct = UUID.fromString(world.direct(OLIVIA, id, INES));
+        http().send(
+                        OLIVIA,
+                        "POST",
+                        "/v1/orgs/" + id + "/conversations/" + direct + "/messages",
+                        Map.of("clientMessageId", UUID.randomUUID(), "text", text),
+                        null)
+                .expect(201);
         world.state.drain();
     }
 
@@ -46,7 +55,17 @@ public final class ChatConversationWorld implements ConversationWorld {
     }
 
     public Map<String, String> hiddenValues(Kind kind) {
-        return Map.of(direct.toString(), "conversation ID", world.id(OLIVIA), "creator", world.id(INES), "peer");
+        return Map.of(
+                text,
+                "message",
+                replayText,
+                "stored message",
+                direct.toString(),
+                "conversation ID",
+                world.id(OLIVIA),
+                "creator",
+                world.id(INES),
+                "peer");
     }
 
     public Map<String, String> digest() {
@@ -54,6 +73,18 @@ public final class ChatConversationWorld implements ConversationWorld {
     }
 
     public List<ReplayScenario> replayScenarios() {
-        return List.of();
+        var id = org.toString();
+        world.join(OLIVIA, id, MEHMET, "MEMBER");
+        var dm = world.direct(MEHMET, id, OLIVIA);
+        var body = Map.of("clientMessageId", UUID.randomUUID(), "text", replayText);
+        return List.of(new ReplayScenario(
+                "Send retry after organization removal",
+                () -> http().send(MEHMET, "POST", "/v1/orgs/" + id + "/conversations/" + dm + "/messages", body, null),
+                () -> {
+                    http().send(OLIVIA, "DELETE", "/v1/orgs/" + id + "/members/" + world.id(MEHMET), null)
+                            .expect(204);
+                    world.state.drain();
+                },
+                "NOT_A_MEMBER"));
     }
 }

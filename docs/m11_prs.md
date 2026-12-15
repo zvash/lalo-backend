@@ -1,10 +1,10 @@
 # Milestone 11 — Chat storage and direct messages over REST: PR plan
 
-**PRs 0–3 complete · updated 15 December 2026.** [Q1–Q18](#design-decisions) are answered.
+**PRs 0–4 complete · updated 15 December 2026.** [Q1–Q18](#design-decisions) are answered.
 Use [TRD 0.3.15](TRD-changelog.md#0315--2026-12-15) for implementation, including the
 [PRD 0.3 changes](TRD-changelog.md#0312--2026-12-15) to V12 and read privacy.
-[PR 4](#pr-4--send-a-message-trd-83) is next.
-PRs 4–7 and local acceptance are pending. See the [reports](#reports).
+[PR 5](#pr-5--history-with-beforeseq-and-afterseq-cht-08-cht-09) is next.
+PRs 5–7 and local acceptance are pending. See the [reports](#reports).
 
 Planning baseline: AGENTS.md; TRD-v3 0.3.10 §6.3, §6.4 (Chat, MemberDirectory), §6.5 (MessagePosted,
 ConversationCreated, delivery and retries), §6.6, §7.1–§7.5, §8.3, §8.4, §8.8, §8.9, §9.1, §9.2 (conversation and
@@ -127,7 +127,8 @@ com.lalo.chat
   internal/store/ConversationRepository.java DM pair, get or create, one conversation, sequence numbers    (PR 2–4)
   internal/store/ConversationMemberRepository.java  participants, own messages read, access lists          (PR 2–4)
   internal/store/MessageRepository.java      stored send, insert, history ranges                           (PR 4, 5)
-  internal/store/*Row.java                   ConversationRow, LockedConversation, MessageRow, AllocatedSeq (PR 2)
+  internal/store/LockedConversation.java     locked conversation metadata                                  (PR 2)
+  internal/message/MessageView.java          stored message returned by the service                         (PR 4)
   internal/conversation/DirectConversationService.java   get or create, one conversation                  (PR 3)
   internal/conversation/JdbcConversationAccess.java      implements ConversationAccess                    (PR 2)
   internal/message/MessageService.java       TRD 8.3                                                       (PR 4)
@@ -165,7 +166,7 @@ src/test/java/fixture/chat/
   ChatRequests.java         extends AccessRequests: direct, send, history                                  (PR 3)
   ChatRows.java             owner SQL: read rows, group rows for Q11, bulk messages for history tests      (PR 2)
   ChatEventRecorder.java    synchronous test listener that counts Chat events in HTTP tests               (PR 3)
-  ConversationRowLock.java  holds the conversation row lock as lalo_owner, like OrgLock                   (PR 4)
+  SendConcurrencyIT uses fixture.db.OwnerJdbc.rollback to hold the row lock as lalo_owner                  (PR 4)
 src/test/java/fixture/isolation/
   Resource.A_CONVERSATION, Resource.A_USER, TenantWorld, StateDigest, TenantIsolationEngine, NoData,
   IsolationCase.Tenant.bodyResource (Q12 c)                                                                (PR 3)
@@ -182,7 +183,7 @@ dev/seed/seed.sh, dev/http/direct-messages.http, dev/http/http-client.env.json  
 | 1 | `m11/pr01` | **Complete** · V12–V14, RLS, grants, comments; schema, RLS and comment tests | 0 |
 | 2 | `m11/pr02` | **Complete** · `OrgScope`, conversation and organization locks, repositories, error codes, event records, `ConversationAccess` | 1 |
 | 3 | `m11/pr03` | **Complete** · `POST …/direct`, `GET …/{id}`, `ConversationCreated`; Chat isolation worlds and the first cases | 2 |
-| 4 | `m11/pr04` | Send (TRD 8.3), `MessagePosted`, concurrency, retry and CHT-12 tests; send isolation cases and replay | 3 |
+| 4 | `m11/pr04` | **Complete** · Send (TRD 8.3), `MessagePosted`, concurrency, retry and CHT-12 tests; send isolation cases and replay | 3 |
 | 5 | `m11/pr05` | History with `beforeSeq` and `afterSeq`; history isolation cases | 4 |
 | 6 | `m11/pr06` | F3 test with real tokens, `make seed`, `dev/http/direct-messages.http` | 5 |
 | 7 | `m11/pr07` | Platform handoff, documents, clean local acceptance and reports | all |
@@ -1215,11 +1216,12 @@ docker compose exec postgres psql -U postgres -d lalo \
 - **Flyway, checked in PR 1.** V14 created all 16 partitions as `lalo_owner` in the migration.
 - **Spring, checked in PR 2.** `OrgScopeIT` verified suspension, resumption and cleanup on commit
   and rollback with `TransactionTemplate` and PostgreSQL. See the [reports](#reports).
-- **Validation:** a malformed `clientMessageId` in the body and a non-numeric `beforeSeq` map to `INVALID_FORMAT` on
-  the right field through `ValidationErrors`.
-- **springdoc:** the `@ParameterObject` record with `Long` fields, `maxLength` 10,000 on `text`, and unique schema names.
+- **Validation, partly checked in PR 4.** A malformed `clientMessageId` gives `INVALID_FORMAT` on that field.
+  PR 5 checks a non-numeric `beforeSeq`.
+- **springdoc, partly checked in PR 4.** The contract sets `maxLength` to 10,000 on `text`. PR 5 checks
+  the `@ParameterObject` record with `Long` fields and unique schema names.
 - **Modulith, checked in PR 3.** `@ApplicationModuleTest` for Chat starts Identity and Organizations as direct dependencies.
-- **Hikari:** 50 parallel requests with six connections stay below the 30-second pool timeout.
+- **Hikari, checked in PR 4.** All 50 sends completed with six connections. The test confirmed six lock waits before releasing the conversation.
 - **Isolation context, checked in PR 3.** A third organization with the six existing dev-realm users needs no realm change.
 - **`make verify` time:** the new ITs add about one to two minutes to the 4 min 48 s of milestone 10.
 
@@ -1651,4 +1653,39 @@ The comparisons still check header names, problem fields and hidden data.
 | `make it T=ConversationIsolationEngineIT` | Five conversation isolation self-tests passed. |
 
 The final runs had zero failures, errors or skips. Spotless passed. PR 4 adds message sends.
+Full verification and local acceptance remain in PR 7.
+
+### PR 4 — Send a message, 15 December 2026
+
+`POST /v1/orgs/{orgId}/conversations/{id}/messages` returns the full message with 201.
+A valid retry with the same conversation, sender and `clientMessageId` returns the current
+stored version with 200, even if the request text changed. Only a new send advances the
+sequence, activity time and sender’s read position. Neither response exposes read positions.
+
+The send locks the conversation, takes the shared organization lock and checks access again.
+Tests covered removal and leave for both participants in both commit orders and on rollback.
+A former sender received 403. A peer’s exit blocked new sends with 409 and left stored retries
+available. Lost group participation and closed groups gave the same 404 as a missing conversation.
+A group send excluded a former organization member while cleanup was pending.
+
+With six connections waiting on the conversation lock, 50 sends received sequences 1–50.
+Five more rounds of 20 sends had no gaps. Ten parallel retries produced one message and one
+committed `MessagePosted`. A rollback left the sequence available for the next send.
+The test recorder uses an in-memory after-commit callback. Registering it as a transactional
+Modulith listener required a second connection during commit and exhausted the test pool.
+
+The HTTP tests accepted 10,000 emoji in UTF-8, rejected 10,001 code points and returned 413
+for an oversized escaped body. The log checks found no message text at production INFO or
+local DEBUG. Both isolation catalogs cover sends. With real tokens, Mehmet’s retry after
+removal from Initech Lab returned 403 and left Chat unchanged.
+
+**Verification on JDK 25 and PostgreSQL 18.7**
+
+| Command | Result |
+| --- | --- |
+| `make openapi` | Regenerated the send operation. `oasdiff` found no breaking changes against the release baseline. |
+| `make it T=SendMessageIT,SendRetryAccessIT,ChatEventsModuleIT,ChatLogPrivacyIT,SendConcurrencyIT,DirectConversationIT,OpenApiContractIT,IsolationSuitesIT,ConversationIsolationEngineIT,TenantIsolationNegativeIT` | 139 passed, including 25 concurrency tests, 82 isolation checks and contract drift. |
+| `DOCKER_HOST=tcp://127.0.0.1:9 make test` | 349 passed, including architecture, module boundaries and both offline catalogs. |
+
+The final runs had zero failures, errors or skips. Spotless passed. PR 5 adds message history.
 Full verification and local acceptance remain in PR 7.

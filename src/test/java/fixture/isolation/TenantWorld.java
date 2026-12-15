@@ -69,6 +69,15 @@ public final class TenantWorld {
         resourcesB.put(Resource.A_USER, id(SARA));
         resourcesA.put(Resource.A_CONVERSATION, direct(AHMED, a, INES));
         resourcesB.put(Resource.A_CONVERSATION, direct(GUS, b, AHMED));
+        var text = "Private-" + UUID.randomUUID();
+        http.send(
+                        AHMED,
+                        "POST",
+                        "/v1/orgs/" + a + "/conversations/" + resourcesA.get(Resource.A_CONVERSATION) + "/messages",
+                        Map.of("clientMessageId", UUID.randomUUID(), "text", text),
+                        null)
+                .expect(201);
+        markers.put(text, "message text");
         markers.put(resourcesA.get(Resource.A_CONVERSATION), "conversation ID");
         resourcesA.put(Resource.A_MEMBER, id(INES));
         resourcesA.put(Resource.A_INVITATION, live.id);

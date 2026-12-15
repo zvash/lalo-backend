@@ -48,6 +48,12 @@ class IsolationSuitesIT {
     @Nested
     class ConversationIsolation {
         @TestFactory
+        Stream<DynamicTest> replay() {
+            var engine = new ConversationIsolationEngine(chat, doc);
+            return chat.replayScenarios().stream().map(s -> DynamicTest.dynamicTest(s.name(), () -> engine.replay(s)));
+        }
+
+        @TestFactory
         Stream<DynamicTest> byId() {
             var engine = new ConversationIsolationEngine(chat, doc);
             return ConversationIsolationCatalog.CASES.stream()

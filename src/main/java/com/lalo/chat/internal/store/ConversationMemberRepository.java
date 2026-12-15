@@ -70,4 +70,18 @@ public class ConversationMemberRepository {
                 .query((rs, n) -> new UserId(rs.getObject(1, UUID.class)))
                 .list();
     }
+
+    public void markOwnMessageRead(OrgId org, ConversationId id, UserId sender, long seq) {
+        scope.require(org);
+        int updated = jdbc.sql("""
+                update chat.conversation_member set last_read_seq = greatest(last_read_seq, :seq)
+                where conversation_id = :id and org_id = :org and user_id = :sender and status = 'ACTIVE'
+                """)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("sender", sender.value())
+                .param("seq", seq)
+                .update();
+        if (updated != 1) throw new IllegalStateException("Missing active sender");
+    }
 }
