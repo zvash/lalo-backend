@@ -61,6 +61,14 @@ public class IsolationClient {
                     ? path.replace("{" + p.name() + "}", id)
                     : path + (path.contains("?") ? "&" : "?") + p.name() + "=" + id;
         }
+        for (var entry : ids.entrySet()) {
+            if (entry.getKey().startsWith("/")) {
+                var copy = (tools.jackson.databind.node.ObjectNode)
+                        ApiDocument.JSON.valueToTree(body).deepCopy();
+                copy.put(entry.getKey().substring(1), Objects.requireNonNull(entry.getValue()));
+                body = copy;
+            }
+        }
         return send(
                 actor,
                 op.method(),

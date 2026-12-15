@@ -50,6 +50,14 @@ public class OrganizationRepository {
                 .optional();
     }
 
+    public boolean lockShared(OrgId org) {
+        return jdbc.sql("select id from org.organization where id = ? and status = 'ACTIVE' for share")
+                .param(org.value())
+                .query(UUID.class)
+                .optional()
+                .isPresent();
+    }
+
     /** Serializes changes to one organization and its memberships (Q5). Call first in the transaction (F4). */
     public Optional<LockedOrganization> lock(OrgId org) {
         return jdbc.sql("""

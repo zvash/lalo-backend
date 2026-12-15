@@ -1,0 +1,79 @@
+package fixture.chat;
+
+import com.lalo.shared.ConversationId;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import fixture.db.OwnerJdbc;
+import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/** Seed conversations as the owner so the test setup is independent of the application scope. */
+public class ChatRows {
+    private final JdbcClient jdbc;
+
+    public ChatRows(PostgreSQLContainer db) {
+        jdbc = new OwnerJdbc(db).client();
+    }
+
+    public ConversationId direct(OrgId org, UserId user, Integer seconds) {
+        var id = UUID.randomUUID();
+        var peer = UUID.randomUUID();
+        jdbc.sql("""
+            insert into chat.conversation(id,org_id,kind,created_by,member_count,user_low,user_high,last_message_at)
+            values (:id,:org,'DIRECT',:user,2,least(:user,:peer),greatest(:user,:peer),
+                    timestamptz '2026-01-01 UTC' + :seconds * interval '1 second')
+            """)
+                .param("org", org.value())
+                .param("id", id)
+                .param("user", user.value())
+                .param("peer", peer)
+                .param("seconds", seconds)
+                .update();
+        jdbc.sql("""
+            insert into chat.conversation_member(conversation_id,org_id,user_id)
+            values (?,?,?),(?,?,?)
+            """)
+                .params(id, org.value(), user.value(), id, org.value(), peer)
+                .update();
+        return new ConversationId(id);
+    }
+
+    public ConversationId group(OrgId org, UserId user, boolean closed, boolean ended) {
+        var id = UUID.randomUUID();
+        jdbc.sql("""
+            insert into chat.conversation(id,org_id,kind,created_by,name,member_count,status,closed_at)
+            values (?,?,'GROUP',?,'Test',?,?,case when ? then now() end)
+            """)
+                .params(id, org.value(), user.value(), closed ? 0 : 1, closed ? "CLOSED" : "ACTIVE", closed)
+                .update();
+        jdbc.sql("""
+            insert into chat.conversation_member(conversation_id,org_id,user_id,status,ended_at,end_reason)
+            values (?,?,?,?,case when ? then now() end,case when ? then 'LEFT_ORGANIZATION' end)
+            """)
+                .params(id, org.value(), user.value(), ended ? "ENDED" : "ACTIVE", ended, ended)
+                .update();
+        return new ConversationId(id);
+    }
+
+    public void bulkGroups(OrgId org, UserId user, int count) {
+        jdbc.sql("""
+            with groups as (
+              insert into chat.conversation(id,org_id,kind,created_by,name,member_count,last_message_at)
+              select uuidv7(),?,'GROUP',?,'Test',1,timestamptz '2026-01-01 UTC' + n * interval '1 second'
+              from generate_series(1,?) n returning id,org_id,created_by
+            )
+            insert into chat.conversation_member(conversation_id,org_id,user_id)
+            select id,org_id,created_by from groups
+            """).params(org.value(), user.value(), count).update();
+    }
+
+    public void clear(OrgId org) {
+        jdbc.sql("delete from chat.conversation_member where org_id=?")
+                .param(org.value())
+                .update();
+        jdbc.sql("delete from chat.conversation where org_id=?")
+                .param(org.value())
+                .update();
+    }
+}

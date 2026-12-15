@@ -65,6 +65,11 @@ public final class TenantWorld {
         var live = invite(OLIVIA, a, "pending-" + run + "@isolation.test", "MEMBER");
         pending = live.token;
         expires = live.expires;
+        resourcesA.put(Resource.A_USER, id(INES));
+        resourcesB.put(Resource.A_USER, id(SARA));
+        resourcesA.put(Resource.A_CONVERSATION, direct(AHMED, a, INES));
+        resourcesB.put(Resource.A_CONVERSATION, direct(GUS, b, AHMED));
+        markers.put(resourcesA.get(Resource.A_CONVERSATION), "conversation ID");
         resourcesA.put(Resource.A_MEMBER, id(INES));
         resourcesA.put(Resource.A_INVITATION, live.id);
         resourcesB.put(Resource.A_MEMBER, id(SARA));
@@ -100,11 +105,18 @@ public final class TenantWorld {
             markers.put(invitation.id, "invitation ID");
             markers.put(invitation.token, "invitation token");
             if (address.endsWith("@isolation.test")) markers.put(address, "recipient");
-        } else resourcesB.put(Resource.A_INVITATION, invitation.id);
+        } else if (org.equals(b)) resourcesB.put(Resource.A_INVITATION, invitation.id);
         return invitation;
     }
 
-    private void join(Actor owner, String org, Actor actor, String role) {
+    public String direct(Actor actor, String org, Actor peer) {
+        return http.send(actor, "POST", "/v1/orgs/" + org + "/conversations/direct", Map.of("userId", id(peer)), null)
+                .expect(201)
+                .get("id")
+                .asString();
+    }
+
+    public void join(Actor owner, String org, Actor actor, String role) {
         var invite = invite(owner, org, profiles.get(actor).get("email").asString(), role);
         http.send(actor, "POST", "/v1/invitations/" + invite.token + "/accept", null)
                 .expect(200);

@@ -1,0 +1,52 @@
+package com.lalo.chat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.lalo.PostgresTestConfiguration;
+import com.lalo.chat.events.*;
+import com.lalo.chat.internal.conversation.DirectConversationService;
+import com.lalo.identity.spi.*;
+import com.lalo.shared.*;
+import fixture.organizations.MembershipRows;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.modulith.test.*;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+@ApplicationModuleTest(mode = ApplicationModuleTest.BootstrapMode.DIRECT_DEPENDENCIES)
+@Import({PostgresTestConfiguration.class, MembershipRows.class})
+class ChatEventsModuleIT {
+    @MockitoBean
+    JwtDecoder decoder;
+
+    @Test
+    void onlyTheCreatorPublishes(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService service) {
+        var org = new OrgId(UUID.randomUUID());
+        var creator = new UserId(UUID.fromString("8f000000-0000-4000-8000-000000000001"));
+        var peer = new UserId(UUID.fromString("10000000-0000-4000-8000-000000000002"));
+        assertThat(creator.value()).isLessThan(peer.value());
+        for (var user : List.of(creator, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        scenario.stimulate(() -> service.openDirect(org, creator, peer))
+                .andWaitForEventOfType(ConversationCreated.class)
+                .matching(e -> e.orgId().equals(org))
+                .toArrive();
+        var repeat = service.openDirect(org, peer, creator);
+        assertThat(repeat.created()).isFalse();
+        assertThat(events.ofType(ConversationCreated.class))
+                .containsExactly(new ConversationCreated(
+                        new ConversationId(repeat.conversation().id()),
+                        org,
+                        ConversationKind.DIRECT,
+                        null,
+                        creator,
+                        List.of(peer, creator),
+                        null));
+    }
+}

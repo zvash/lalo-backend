@@ -29,6 +29,21 @@ class IsolationCatalogTests {
     }
 
     @Test
+    void requiresMappedBodyUuid() throws Exception {
+        var contract = ApiDocument.contract();
+        var key = "POST /v1/orgs/{orgId}/conversations/direct";
+        var sample = tenant(key).body(Map.of("userId", UUID.randomUUID().toString()));
+        assertThat(IsolationCatalog.of(sample).findings(contract)).contains(key + ": choose a Resource for /userId.");
+        assertThat(IsolationCatalog.of(sample.bodyResource("/unknown", Resource.A_USER))
+                        .findings(contract))
+                .contains(key + ": remove unused resources.");
+        assertThat(IsolationCatalog.of(
+                                sample.bodyResource("/userId", Resource.A_USER).body(Map.of("userId", "bad")))
+                        .findings(contract))
+                .contains(key + ": invalid body resource or schema.");
+    }
+
+    @Test
     void readsReferencesAndEffectiveSecurity() {
         assertThat(doc.keys()).containsExactly(PREVIEW, GET, DELETE, POST);
         assertThat(doc.get(POST).tenant()).isTrue();

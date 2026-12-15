@@ -4,6 +4,7 @@ import static com.lalo.TenantIsolationCatalog.CASES;
 import static fixture.isolation.NoData.*;
 
 import fixture.isolation.*;
+import fixture.isolation.conversation.*;
 import fixture.keycloak.DevKeycloak;
 import fixture.mail.*;
 import java.util.stream.Stream;
@@ -21,6 +22,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
+            // Keep Tomcat's 100th request from adding Connection: close to just one reply in a pair.
+            "server.tomcat.max-keep-alive-requests=-1",
             "springdoc.api-docs.enabled=true",
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/",
             "lalo.events.resubmission.cron=-"
@@ -44,6 +47,16 @@ class IsolationSuitesIT {
 
     @Nested
     class ConversationIsolation {
+        @TestFactory
+        Stream<DynamicTest> byId() {
+            var engine = new ConversationIsolationEngine(chat, doc);
+            return ConversationIsolationCatalog.CASES.stream()
+                    .filter(ConversationCase.ById.class::isInstance)
+                    .map(ConversationCase.ById.class::cast)
+                    .map(c -> DynamicTest.dynamicTest(
+                            "C1 C4 " + c.key(), () -> engine.unchanged(() -> passed(engine.byId(c)))));
+        }
+
         @Test
         @DisplayName("NFR-10 conversation coverage")
         void coverage(@Autowired WebApplicationContext shared) {
@@ -67,12 +80,14 @@ class IsolationSuitesIT {
 
     ApiDocument doc;
     TenantWorld world;
+    ChatConversationWorld chat;
 
     @BeforeAll
     void setup(@LocalServerPort int port, @Autowired ControlledMailSender mail, @Autowired PostgreSQLContainer db) {
         var http = new IsolationClient(port, TokenSource.keycloak());
         doc = ApiDocument.parse(http.get(null, "/v3/api-docs").toString());
         world = new TenantWorld(http, new StateDigest(db, mail));
+        chat = new ChatConversationWorld(world);
     }
 
     @Nested

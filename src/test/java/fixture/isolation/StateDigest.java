@@ -33,6 +33,9 @@ select label, md5(string_agg(data, '|' order by data)) from (
 select 'organization' label,o::text data from org.organization o
 union all select 'membership',m::text from org.membership m
 union all select 'invitation',i::text from org.invitation i
+union all select 'conversation',c::text from chat.conversation c
+union all select 'conversation_member',cm::text from chat.conversation_member cm
+union all select 'message',msg::text from chat.message msg
 union all select 'audit',a::text from iam.security_audit_log a where a.org_id is not null
 union all select 'email',e::text from notify.email_log e
 union all select 'profile',case when user_id::text=? then (to_jsonb(p)-'display_name'-'updated_at')::text else p::text end from org.user_profile p
@@ -42,6 +45,21 @@ union all select 'profile',case when user_id::text=? then (to_jsonb(p)-'display_
                 .query((rs, i) -> result.put(rs.getString(1), rs.getString(2)))
                 .list();
         result.put("mail", String.valueOf(mail.sends()));
+        return result;
+    }
+
+    public Map<String, String> chat(UUID org) {
+        var result = new TreeMap<String, String>();
+        db.sql("""
+                select label, md5(string_agg(data, '|' order by data)) from (
+                select 'conversation' label,c::text data from chat.conversation c where org_id=:org
+                union all select 'conversation_member',m::text from chat.conversation_member m where org_id=:org
+                union all select 'message',msg::text from chat.message msg where org_id=:org
+                ) rows group by label
+                """)
+                .param("org", org)
+                .query((rs, i) -> result.put(rs.getString(1), rs.getString(2)))
+                .list();
         return result;
     }
 

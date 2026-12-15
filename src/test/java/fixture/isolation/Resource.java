@@ -1,11 +1,19 @@
 package fixture.isolation;
 
 public enum Resource {
+    A_CONVERSATION("CONVERSATION_NOT_FOUND"),
+    A_USER(422, "NOT_ACTIVE_MEMBERS"),
     A_MEMBER("MEMBER_NOT_FOUND"),
     A_INVITATION("INVITATION_NOT_FOUND");
-    public final String notFound;
+    public final String code;
+    public final int status;
 
     Resource(String code) {
-        notFound = code;
+        this(404, code);
+    }
+
+    Resource(int status, String code) {
+        this.status = status;
+        this.code = code;
     }
 }

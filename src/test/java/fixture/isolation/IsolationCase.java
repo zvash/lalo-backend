@@ -18,6 +18,12 @@ public sealed interface IsolationCase {
             return new Tenant(key, copy, body);
         }
 
+        public Tenant bodyResource(String pointer, Resource resource) {
+            if (!pointer.matches("/[a-zA-Z0-9_]+"))
+                throw new IllegalArgumentException("Expected a top-level body pointer");
+            return resource(pointer, resource);
+        }
+
         public Tenant body(Object sample) {
             return new Tenant(key, resources, sample);
         }

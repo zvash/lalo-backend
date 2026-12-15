@@ -3,14 +3,19 @@ package com.lalo.organizations;
 import static com.lalo.identity.spi.MembershipStatus.*;
 import static com.lalo.identity.spi.OrganizationRole.*;
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.await;
 
 import com.lalo.identity.spi.*;
+import com.lalo.organizations.internal.store.OrganizationRepository;
 import com.lalo.shared.*;
 import fixture.identity.*;
 import fixture.organizations.*;
 import java.util.*;
+import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @AccessWebTest
 class MemberDirectoryIT {
@@ -60,5 +65,76 @@ insert into org.membership(org_id,user_id,role) select ?,user_id,'MEMBER' from p
                 .toString()));
         assertThatIllegalArgumentException().isThrownBy(() -> directory.activeMembers(org, ids));
         assertThatIllegalArgumentException().isThrownBy(() -> directory.displayNames(org, ids));
+    }
+
+    @Autowired
+    TransactionTemplate tx;
+
+    @Autowired
+    OrganizationRepository organizations;
+
+    @Test
+    void sharedLockRequiresTransactionAndActiveOrganization() {
+        assertThatThrownBy(() -> directory.lockActiveOrganization(org))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        tx.executeWithoutResult(
+                t -> assertThat(directory.lockActiveOrganization(org)).isFalse());
+        rows.put(org, user, OWNER, ACTIVE);
+        rows.organizationStatus(org, "SUSPENDED");
+        tx.executeWithoutResult(
+                t -> assertThat(directory.lockActiveOrganization(org)).isFalse());
+    }
+
+    @Test
+    void writerWaitsForBothReadersWhileAnotherOrganizationCanChange() throws Exception {
+        var other = new OrgId(UUID.randomUUID());
+        rows.put(org, user, OWNER, ACTIVE);
+        rows.put(other, user, OWNER, ACTIVE);
+        var firstPid = new CompletableFuture<Integer>();
+        var releaseFirst = new CompletableFuture<Void>();
+        var writerPid = new CompletableFuture<Integer>();
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = executor.submit(() -> tx.executeWithoutResult(t -> {
+                assertThat(directory.lockActiveOrganization(org)).isTrue();
+                firstPid.complete(pid());
+                releaseFirst.orTimeout(20, TimeUnit.SECONDS).join();
+            }));
+            try {
+                int reader = firstPid.get(5, TimeUnit.SECONDS);
+                var writer = tx.execute(second -> {
+                    second.setRollbackOnly();
+                    rows.jdbc().sql("set local lock_timeout='3s'").update();
+                    assertThat(directory.lockActiveOrganization(org)).isTrue();
+                    var waiting = executor.submit(() -> tx.execute(t -> {
+                        rows.jdbc().sql("set local lock_timeout='15s'").update();
+                        assertThat(organizations.lock(other)).isPresent();
+                        writerPid.complete(pid());
+                        return organizations.lock(org);
+                    }));
+                    // PostgreSQL may wait on just one member of a shared row lock at a time.
+                    int blocked = writerPid.orTimeout(5, TimeUnit.SECONDS).join();
+                    awaitBlocker(blocked, reader);
+                    releaseFirst.complete(null);
+                    awaitBlocker(blocked, pid());
+                    return waiting;
+                });
+                assertThat(writer.get(5, TimeUnit.SECONDS)).isPresent();
+            } finally {
+                releaseFirst.complete(null);
+                first.get(5, TimeUnit.SECONDS);
+            }
+        }
+    }
+
+    private int pid() {
+        return rows.jdbc().sql("select pg_backend_pid()").query(Integer.class).single();
+    }
+
+    private void awaitBlocker(int writer, int reader) {
+        await().pollInSameThread().until(() -> rows.jdbc()
+                .sql("select ? = any(pg_blocking_pids(?))")
+                .params(reader, writer)
+                .query(Boolean.class)
+                .single());
     }
 }

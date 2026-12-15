@@ -126,6 +126,18 @@ public final class ApiDocument {
         return node;
     }
 
+    Set<String> bodyResources(Operation op) {
+        var pointers = new HashSet<String>();
+        var properties = resolve(op.schema()).path("properties");
+        for (String field : properties.propertyNames()) {
+            var property = resolve(properties.get(field));
+            if (!field.equals("clientMessageId")
+                    && "uuid".equals(property.path("format").asString(""))
+                    && "string".equals(property.path("type").asString(""))) pointers.add("/" + field);
+        }
+        return pointers;
+    }
+
     public boolean valid(Operation op, Object sample) {
         if (op.schema().isMissingNode()) return sample == null;
         try {

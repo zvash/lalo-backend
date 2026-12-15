@@ -1,8 +1,13 @@
 package com.lalo;
 
 import fixture.isolation.conversation.ConversationCase;
-import java.util.List;
+import fixture.isolation.conversation.ConversationCase.*;
+import java.util.*;
 
 final class ConversationIsolationCatalog {
-    static final List<ConversationCase> CASES = List.of();
+    static final List<ConversationCase> CASES = List.of(
+            new NoConversation(
+                    "POST /v1/orgs/{orgId}/conversations/direct",
+                    "CHT-01: Opens only the caller's DM. The request has no conversation ID."),
+            new ById("GET /v1/orgs/{orgId}/conversations/{id}", Set.of(Kind.DIRECT), null));
 }
