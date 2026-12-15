@@ -1,6 +1,6 @@
 # Milestone 12 — Conversation list, read state, edit and delete: PR plan
 
-**Milestone 12 in progress · PRs 0–1 complete.** PR 2 is next. See [Reports](#reports).
+**Milestone 12 in progress · PRs 0–2 complete.** PR 3 is next. See [Reports](#reports).
 
 Planning baseline: AGENTS.md; TRD-v3 0.3.15 §6.4 (Chat, MemberDirectory, ConversationAccess), §6.5
 (MessageEdited, MessageDeleted, ConversationRead, delivery and retries), §7.2, §7.3, §7.4, §7.6, §8.3, §8.4, §8.8,
@@ -178,7 +178,7 @@ src/test/java/com/lalo/TenantIsolationCatalog.java, ConversationIsolationCatalog
 | --- | --- | --- | --- |
 | 0 | — | **Complete** · [Design decisions](#design-decisions), TRD 0.3.16, changelog, AGENTS.md and guide | — |
 | 1 | `m12/pr01` | **Complete** · Event records, error codes, `message-send` on sends, 429 test, test quota, seed retry | 0 |
-| 2 | `m12/pr02` | Conversation summary on detail and DM open: unread count, preview, other person | 1 |
+| 2 | `m12/pr02` | **Complete** · Conversation summary on detail and DM open: unread count, preview, other person | 1 |
 | 3 | `m12/pr03` | Conversation list with cursor and `kind`; list isolation cases and engine changes | 2 |
 | 4 | `m12/pr04` | `PUT …/read`, `ConversationRead`, F3 step 6 and read isolation cases | 3 |
 | 5 | `m12/pr05` | Edit, `MessageEdited`, shared change path; message isolation (`A_MESSAGE`, engine) | 2 |
@@ -1407,3 +1407,7 @@ No application tests ran. PRs 1–7 and local acceptance remain pending.
 ### PR 1 — Limit sends and define chat change events, 15 December 2026
 
 Added immutable events, message errors, send throttling and bounded seed retries. Only SendConcurrencyIT raises its quota. `make openapi` passed after formatting. Docker-free `make test` passed 350 tests. The Step 1.6 `make it` selection expanded to all Chat ITs passed 221 tests including isolation and contract checks. `bash dev/seed/test-retry.sh` passed both six-attempt cases. `make up`, `make run` and two `make seed` runs succeeded in the disposable lalom12proof project. All three DMs reported nothing to do on repeat.
+
+### PR 2 — Show private unread counts and message previews, 15 December 2026
+
+Detail and DM open now share the newest message, grapheme-safe preview and active peer lookup. GET uses a repeatable snapshot. `make openapi` and Docker-free `make test` passed (352 tests). Updated the old post-exit assertion to expect a removed peer with no name. The complete Step 2.5 integration selection then passed, including a concurrent exit during name lookup and OpenAPI compatibility.

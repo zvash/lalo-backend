@@ -104,7 +104,16 @@ class DirectConversationIT {
         assertThat(first.getHeaders().getFirst("Location")).isEqualTo(location);
         assertThat(created.propertyNames())
                 .containsExactlyInAnyOrder(
-                        "id", "kind", "createdAt", "lastSeq", "lastReadSeq", "lastMessageAt", "otherUserId");
+                        "id",
+                        "kind",
+                        "createdAt",
+                        "lastSeq",
+                        "lastReadSeq",
+                        "lastMessageAt",
+                        "otherUserId",
+                        "unreadCount",
+                        "otherUser",
+                        "lastMessage");
         assertThat(created.get("kind").asString()).isEqualTo("DIRECT");
         assertThat(created.get("otherUserId").asString())
                 .isEqualTo(b.user.value().toString());
@@ -236,6 +245,9 @@ class DirectConversationIT {
             });
             var reply = waiting.get(10, TimeUnit.SECONDS);
             if (existing) {
+                var peer = (tools.jackson.databind.node.ObjectNode) first.get("otherUser");
+                peer.put("status", "REMOVED");
+                peer.putNull("displayName");
                 assertThat(body(reply, 200)).isEqualTo(first);
                 assertThat(body(a.get(path(org) + first.get("id").asString()), 200))
                         .isEqualTo(first);

@@ -164,6 +164,9 @@
             "enum" : [ "DIRECT", "GROUP" ],
             "type" : "string"
           },
+          "lastMessage" : {
+            "$ref" : "#/components/schemas/MessagePreviewResponse"
+          },
           "lastMessageAt" : {
             "format" : "date-time",
             "type" : [ "string", "null" ]
@@ -176,9 +179,16 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "otherUser" : {
+            "$ref" : "#/components/schemas/PersonResponse"
+          },
           "otherUserId" : {
             "format" : "uuid",
             "type" : [ "string", "null" ]
+          },
+          "unreadCount" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -484,6 +494,50 @@
         },
         "type" : "object"
       },
+      "MessagePreviewResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "editedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "USER", "SYSTEM" ],
+            "type" : "string"
+          },
+          "senderId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "seq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "text" : {
+            "description" : "Null for a deleted message.",
+            "type" : [ "string", "null" ]
+          },
+          "textTruncated" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "MessageResponse" : {
         "properties" : {
           "clientMessageId" : {
@@ -591,6 +645,23 @@
             "type" : "string"
           },
           "slug" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PersonResponse" : {
+        "properties" : {
+          "displayName" : {
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "description" : "Clients must accept new values.",
+            "enum" : [ "ACTIVE", "REMOVED" ],
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
             "type" : "string"
           }
         },
