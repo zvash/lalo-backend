@@ -3,6 +3,7 @@ package com.lalo.organizations.internal.membership;
 import com.lalo.organizations.DirectoryMember;
 import com.lalo.organizations.MemberDirectory;
 import com.lalo.organizations.internal.store.MembershipRepository;
+import com.lalo.organizations.internal.store.OrganizationRepository;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import java.util.Collection;
@@ -11,14 +12,25 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 class JdbcMemberDirectory implements MemberDirectory {
     private final MembershipRepository memberships;
     private static final int PAGE = 500;
 
-    JdbcMemberDirectory(MembershipRepository memberships) {
+    private final OrganizationRepository organizations;
+
+    JdbcMemberDirectory(MembershipRepository memberships, OrganizationRepository organizations) {
+        this.organizations = organizations;
         this.memberships = memberships;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockActiveOrganization(OrgId org) {
+        return organizations.lockShared(org);
     }
 
     public boolean isActiveMember(OrgId org, UserId user) {

@@ -1,0 +1,100 @@
+package com.lalo.chat;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.lalo.chat.events.ConversationKind;
+import com.lalo.chat.internal.store.*;
+import com.lalo.shared.*;
+import fixture.chat.ChatRows;
+import fixture.identity.AccessWebTest;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@AccessWebTest
+@Import(ChatRows.class)
+class ConversationAccessIT {
+    @Autowired
+    ChatRows rows;
+
+    @Autowired
+    ConversationAccess access;
+
+    @Autowired
+    ConversationLock lock;
+
+    @Autowired
+    OrgScope scope;
+
+    @Autowired
+    TransactionTemplate tx;
+
+    private final OrgId org = new OrgId(UUID.randomUUID());
+    private final OrgId other = new OrgId(UUID.randomUUID());
+    private final UserId user = new UserId(UUID.randomUUID());
+
+    @AfterEach
+    void cleanup() {
+        rows.clear(org);
+        rows.clear(other);
+    }
+
+    @Test
+    void newestFirstWithIdTiebreakAndEmptyLast() {
+        var empty = rows.direct(org, user, null);
+        var first = rows.direct(org, user, 1);
+        var second = rows.direct(org, user, 1);
+        var latest = rows.direct(org, user, 2);
+        var tied = List.of(first, second).stream()
+                .sorted(Comparator.comparing((ConversationId id) -> id.value().toString())
+                        .reversed())
+                .toList();
+        assertThat(access.activeConversationIds(org, user))
+                .containsExactly(latest, tied.getFirst(), tied.getLast(), empty);
+        assertThat(access.isParticipant(org, user, empty)).isTrue();
+    }
+
+    @Test
+    void requiresBothActiveRowsInTheRequestedOrganization() {
+        var active = rows.group(org, user, false, false);
+        var ended = rows.group(org, user, false, true);
+        // Keep the membership active to test the conversation status independently.
+        var closed = rows.group(org, user, true, false);
+        var foreign = rows.direct(other, user, 1);
+        var unrelated = rows.direct(org, new UserId(UUID.randomUUID()), 1);
+        var missing = new ConversationId(UUID.randomUUID());
+        assertThat(access.activeConversationIds(org, user)).containsExactly(active);
+        assertThat(access.activeConversationIds(other, user)).containsExactly(foreign);
+        assertThat(access.isParticipant(org, user, active)).isTrue();
+        for (var id : List.of(ended, closed, foreign, unrelated, missing)) {
+            assertThat(access.isParticipant(org, user, id)).isFalse();
+        }
+        tx.executeWithoutResult(t -> {
+            scope.enter(org);
+            assertThat(lock.lock(org, active))
+                    .contains(new LockedConversation(active.value(), ConversationKind.GROUP, 0));
+            for (var id : List.of(closed, foreign, missing))
+                assertThat(lock.lock(org, id)).isEmpty();
+        });
+    }
+
+    @Test
+    void capAppliesOnlyToTheList() {
+        var oldest = rows.direct(org, user, 0);
+        rows.bulkGroups(org, user, 10000);
+        assertThat(access.activeConversationIds(org, user)).hasSize(10000).doesNotContain(oldest);
+        assertThat(access.isParticipant(org, user, oldest)).isTrue();
+    }
+
+    @Test
+    void cannotSwitchInsideCallerTransaction() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> tx.executeWithoutResult(t -> {
+                    scope.enter(org);
+                    access.activeConversationIds(other, user);
+                }))
+                .withMessage("One organization per chat transaction");
+    }
+}

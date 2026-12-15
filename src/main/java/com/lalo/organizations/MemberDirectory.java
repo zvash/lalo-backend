@@ -11,6 +11,10 @@ import java.util.stream.Stream;
 public interface MemberDirectory {
     int MAX_IDS = 1_000;
 
+    /** Hold a shared lock until the caller's write transaction ends. False for missing or inactive organizations.
+     * Recheck access after acquiring the lock. Never upgrade it to a writer lock. */
+    boolean lockActiveOrganization(OrgId orgId);
+
     boolean isActiveMember(OrgId orgId, UserId userId);
 
     /** The given users who are active members now. Throws IllegalArgumentException above MAX_IDS. */

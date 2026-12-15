@@ -1,0 +1,75 @@
+package com.lalo.chat.events;
+
+import static org.assertj.core.api.Assertions.*;
+
+import com.lalo.shared.ConversationId;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class ChatEventsTests {
+    private final UUID message = UUID.randomUUID();
+    private final ConversationId conversation = new ConversationId(UUID.randomUUID());
+    private final OrgId org = new OrgId(UUID.randomUUID());
+    private final UserId sender = new UserId(UUID.randomUUID());
+    private final UserId peer = new UserId(UUID.randomUUID());
+    private final Instant now = Instant.now();
+    private final String canary = "private canary";
+
+    private MessagePosted post(long seq, int version, List<UserId> participants) {
+        return new MessagePosted(message, conversation, org, seq, version, sender, participants, canary, now);
+    }
+
+    @Test
+    void copiesOrderedListsAndRedactsPrivateText() {
+        var ids = new ArrayList<>(List.of(peer, sender));
+        var posted = post(1, 1, ids);
+        var system = new SystemMessage(message, 1, SystemEventType.GROUP_CREATED, sender, ids, canary, now);
+        var created = new ConversationCreated(conversation, org, ConversationKind.GROUP, canary, sender, ids, system);
+        ids.clear();
+        for (var copy : List.of(posted.participantIds(), system.userIds(), created.memberIds())) {
+            assertThat(copy).containsExactly(peer, sender);
+            assertThatThrownBy(copy::clear).isInstanceOf(UnsupportedOperationException.class);
+        }
+        assertThat(posted.body()).isEqualTo(canary);
+        for (var event : List.of(posted, system, created)) {
+            assertThat(event.toString()).doesNotContain(canary);
+        }
+    }
+
+    @Test
+    void directHasNoNameOrSystemMessage() {
+        var dm = new ConversationCreated(
+                conversation, org, ConversationKind.DIRECT, null, sender, List.of(sender, peer), null);
+        assertThat(dm.name()).isNull();
+        assertThat(dm.systemMessage()).isNull();
+    }
+
+    @Test
+    void sequencesAndVersionsStartAtOneAndParticipantsIncludeSender() {
+        assertThatIllegalArgumentException().isThrownBy(() -> post(0, 1, List.of(sender)));
+        assertThatIllegalArgumentException().isThrownBy(() -> post(1, 0, List.of(sender)));
+        assertThatIllegalArgumentException().isThrownBy(() -> post(1, 1, List.of(peer)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new SystemMessage(message, 0, SystemEventType.MEMBER_LEFT, null, List.of(peer), null, now));
+    }
+
+    @Test
+    void rejectsMissingFieldsAndNullListEntries() {
+        assertThatNullPointerException().isThrownBy(() -> post(1, 1, null));
+        assertThatNullPointerException().isThrownBy(() -> post(1, 1, java.util.Arrays.asList(sender, null)));
+        assertThatNullPointerException()
+                .isThrownBy(
+                        () -> new MessagePosted(message, conversation, org, 1, 1, sender, List.of(sender), null, now));
+        assertThatNullPointerException()
+                .isThrownBy(() ->
+                        new ConversationCreated(conversation, org, null, null, sender, List.of(sender, peer), null));
+        assertThatNullPointerException()
+                .isThrownBy(() -> new SystemMessage(message, 1, null, null, List.of(peer), null, now));
+    }
+}
