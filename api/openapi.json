@@ -164,6 +164,13 @@
             "enum" : [ "DIRECT", "GROUP" ],
             "type" : "string"
           },
+          "lastMessage" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MessagePreviewResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "lastMessageAt" : {
             "format" : "date-time",
             "type" : [ "string", "null" ]
@@ -176,9 +183,20 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "otherUser" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PersonResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "otherUserId" : {
             "format" : "uuid",
             "type" : [ "string", "null" ]
+          },
+          "unreadCount" : {
+            "format" : "int64",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -229,6 +247,20 @@
         },
         "type" : "object"
       },
+      "CursorPageConversationResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ConversationResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CursorPageInvitationResponse" : {
         "properties" : {
           "items" : {
@@ -269,6 +301,17 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "EditMessageRequest" : {
+        "properties" : {
+          "text" : {
+            "maxLength" : 10000,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "text" ],
         "type" : "object"
       },
       "FieldViolation" : {
@@ -484,6 +527,50 @@
         },
         "type" : "object"
       },
+      "MessagePreviewResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "editedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "USER", "SYSTEM" ],
+            "type" : "string"
+          },
+          "senderId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "seq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "text" : {
+            "description" : "Null for a deleted message.",
+            "type" : [ "string", "null" ]
+          },
+          "textTruncated" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "MessageResponse" : {
         "properties" : {
           "clientMessageId" : {
@@ -596,6 +683,23 @@
         },
         "type" : "object"
       },
+      "PersonResponse" : {
+        "properties" : {
+          "displayName" : {
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "description" : "Clients must accept new values.",
+            "enum" : [ "ACTIVE", "REMOVED" ],
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Problem" : {
         "properties" : {
           "code" : {
@@ -627,6 +731,17 @@
           }
         },
         "required" : [ "code", "status", "title", "traceId", "type" ],
+        "type" : "object"
+      },
+      "ReadRequest" : {
+        "properties" : {
+          "lastReadSeq" : {
+            "format" : "int64",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "lastReadSeq" ],
         "type" : "object"
       },
       "SendMessageRequest" : {
@@ -1241,7 +1356,7 @@
     "/v1/orgs/{orgId}/audit-log" : {
       "get" : {
         "description" : "Returns the last year of organization activity, newest first. Use nextCursor to continue. Requires the AUDIT_READ permission (Owner, Admin).",
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
@@ -1307,6 +1422,84 @@
         "summary" : "Read the organization security audit log",
         "tags" : [ "audit-log-controller" ],
         "x-lalo-permission" : "AUDIT_READ"
+      }
+    },
+    "/v1/orgs/{orgId}/conversations" : {
+      "get" : {
+        "description" : "Your conversations, newest message first. Conversations without messages come last. New messages can move a conversation above your cursor. Refresh from the first page. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use nextCursor from the previous page.",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "description" : "Use nextCursor from the previous page.",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "DIRECT", "GROUP" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageConversationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "conversation-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/direct" : {
@@ -1622,11 +1815,292 @@
           "413" : {
             "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
           },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
           "500" : {
             "$ref" : "#/components/responses/INTERNAL_ERROR"
           }
         },
         "tags" : [ "message-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      }
+    },
+    "/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}" : {
+      "delete" : {
+        "description" : "Deletes the text of your own message. The message keeps its place. Apps show \"This message was deleted\" when deletedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "messageId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER or FORBIDDEN. You can only change your own messages. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND, CONVERSATION_NOT_FOUND or MESSAGE_NOT_FOUND."
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "message-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      },
+      "patch" : {
+        "description" : "Changes the text of your own message. The same text rules as a send apply. Apps show the label \"edited\" when editedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "edit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "messageId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "The current message."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER or FORBIDDEN. You can only change your own messages. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND, CONVERSATION_NOT_FOUND or MESSAGE_NOT_FOUND."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "MESSAGE_DELETED. This message was deleted. This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "message-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      }
+    },
+    "/v1/orgs/{orgId}/conversations/{id}/read" : {
+      "put" : {
+        "description" : "Marks messages up to lastReadSeq as read. Read state only moves forward. A value above lastSeq stores lastSeq. Only you can see your read state. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "read",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND or CONVERSATION_NOT_FOUND."
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "conversation-controller" ],
         "x-lalo-permission" : "CHAT_USE"
       }
     },

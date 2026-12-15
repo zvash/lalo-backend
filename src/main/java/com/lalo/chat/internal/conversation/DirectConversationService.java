@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.*;
 public class DirectConversationService {
     public record Opened(boolean created, ConversationView conversation) {}
 
+    private final ConversationPeople people;
     private final OrgScope scope;
     private final ChatWriteAccess writeAccess;
     private final ConversationRepository conversations;
@@ -23,6 +24,7 @@ public class DirectConversationService {
     private final ApplicationEventPublisher events;
 
     DirectConversationService(
+            ConversationPeople people,
             OrgScope scope,
             ChatWriteAccess writeAccess,
             ConversationRepository conversations,
@@ -30,6 +32,7 @@ public class DirectConversationService {
             MemberDirectory directory,
             UuidV7 ids,
             ApplicationEventPublisher events) {
+        this.people = people;
         this.scope = scope;
         this.writeAccess = writeAccess;
         this.conversations = conversations;
@@ -46,24 +49,30 @@ public class DirectConversationService {
             throw ApiException.validation(List.of(new FieldViolation("userId", "SELF", "Choose another person.")));
         writeAccess.lockAndCheck(org, caller);
         var existing = conversations.findDirect(org, caller, other);
-        if (existing.isPresent()) return new Opened(false, existing.get());
+        if (existing.isPresent()) return opened(org, false, existing.get());
         if (!directory.isActiveMember(org, other)) throw new ApiException(ChatErrorCode.NOT_ACTIVE_MEMBERS);
         var id = new ConversationId(ids.generateId());
         if (conversations.insertDirect(org, id, caller, other)) {
             members.insertDirectPair(org, id, caller, other);
             events.publishEvent(new ConversationCreated(
                     id, org, ConversationKind.DIRECT, null, caller, members.activeIds(org, id), null));
-            return new Opened(true, conversations.view(org, id, caller).orElseThrow());
+            return opened(org, true, conversations.view(org, id, caller).orElseThrow());
         }
-        return new Opened(
+        return opened(
+                org,
                 false,
                 Visibility.orNotFound(
                         conversations.findDirect(org, caller, other), ChatErrorCode.CONVERSATION_NOT_FOUND));
     }
 
-    @Transactional(readOnly = true)
+    private Opened opened(OrgId org, boolean created, ConversationView view) {
+        return new Opened(created, people.attach(org, view));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ConversationView get(OrgId org, UserId caller, ConversationId id) {
         scope.enter(org);
-        return Visibility.orNotFound(conversations.view(org, id, caller), ChatErrorCode.CONVERSATION_NOT_FOUND);
+        return people.attach(
+                org, Visibility.orNotFound(conversations.view(org, id, caller), ChatErrorCode.CONVERSATION_NOT_FOUND));
     }
 }

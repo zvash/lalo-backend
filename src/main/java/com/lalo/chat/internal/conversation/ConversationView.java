@@ -12,4 +12,15 @@ public record ConversationView(
         long lastSeq,
         @Nullable Instant lastMessageAt,
         long lastReadSeq,
-        @Nullable UUID otherUserId) {}
+        @Nullable UUID otherUserId,
+        @Nullable LastMessage lastMessage,
+        @Nullable Person otherUser) {
+    public long unreadCount() {
+        return lastSeq - lastReadSeq;
+    }
+
+    ConversationView withOtherUser(Person person) {
+        return new ConversationView(
+                id, kind, createdAt, lastSeq, lastMessageAt, lastReadSeq, otherUserId, lastMessage, person);
+    }
+}

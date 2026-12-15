@@ -84,4 +84,24 @@ public class ConversationMemberRepository {
                 .update();
         if (updated != 1) throw new IllegalStateException("Missing active sender");
     }
+
+    public java.util.Optional<Long> advanceRead(OrgId org, ConversationId id, UserId caller, long seq) {
+        scope.require(org);
+        return jdbc.sql("""
+-- After locking the conversation and organization, update only an actual advance.
+update chat.conversation_member m
+   set last_read_seq = least(:seq, c.last_seq)
+  from chat.conversation c
+ where m.org_id = :org and m.conversation_id = :id and m.user_id = :caller and m.status = 'ACTIVE'
+   and c.org_id = m.org_id and c.id = m.conversation_id and c.status = 'ACTIVE'
+   and m.last_read_seq < least(:seq, c.last_seq)
+returning m.last_read_seq
+""")
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("caller", caller.value())
+                .param("seq", seq)
+                .query(Long.class)
+                .optional();
+    }
 }

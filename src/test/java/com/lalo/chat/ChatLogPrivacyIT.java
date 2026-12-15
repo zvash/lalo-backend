@@ -38,7 +38,15 @@ class ChatLogPrivacyIT {
     void check(SendFixture f, CapturedOutput output) {
         String text = "MessageCanary" + UUID.randomUUID();
         var data = Map.of("clientMessageId", f.key, "text", text);
-        f.body(f.a.send(f.org, f.dm, data), 201);
+        var mid = UUID.fromString(
+                f.body(f.a.send(f.org, f.dm, data), 201).get("id").asString());
+        f.body(f.edit(mid, text + "updated"), 200);
+        f.body(f.b.edit(f.org, f.dm, mid, Map.of("text", text)), 403);
+        f.body(f.edit(mid, text.repeat(300)), 400);
+        f.body(f.delete(mid), 200);
+        f.body(f.delete(mid), 200);
+        f.body(f.b.deleteMessage(f.org, f.dm, mid), 403);
+        f.body(f.edit(mid, text), 409);
         f.body(f.a.send(f.org, f.dm, data), 200);
         f.body(f.a.send(f.org, f.dm, Map.of("text", text)), 400);
         assertThat(output.getAll()).contains("/conversations/{id}/messages").doesNotContain(text);

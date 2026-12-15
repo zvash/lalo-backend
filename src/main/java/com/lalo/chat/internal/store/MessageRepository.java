@@ -102,4 +102,53 @@ public class MessageRepository {
                 .query(MessageView.class)
                 .single();
     }
+
+    public Optional<MessageView> find(OrgId org, ConversationId id, UUID messageId) {
+        scope.require(org);
+        return jdbc.sql("select " + COLUMNS
+                        + " from chat.message where org_id=:org and conversation_id=:id and id=:messageId")
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("messageId", messageId)
+                .query(MESSAGE_ROW)
+                .optional();
+    }
+
+    public MessageView edit(OrgId org, ConversationId id, UUID messageId, UserId caller, String text) {
+        scope.require(org);
+        return jdbc.sql("""
+update chat.message
+   set body = :body, version = version + 1,
+       edited_at = greatest(clock_timestamp(), created_at, coalesce(edited_at, created_at))
+ where org_id = :org and conversation_id = :id and id = :messageId
+   and kind = 'USER' and sender_id = :caller and deleted_at is null
+returning
+""" + COLUMNS)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("messageId", messageId)
+                .param("caller", caller.value())
+                .param("body", text)
+                .query(MESSAGE_ROW)
+                .single();
+    }
+
+    public MessageView delete(OrgId org, ConversationId id, UUID messageId, UserId caller) {
+        scope.require(org);
+        return jdbc.sql("""
+-- Q8 b, d. The text goes in the same statement that marks the deletion (V14 check, F8).
+update chat.message
+   set body = null, version = version + 1,
+       deleted_at = greatest(clock_timestamp(), created_at, coalesce(edited_at, created_at))
+ where org_id = :org and conversation_id = :id and id = :messageId
+   and kind = 'USER' and sender_id = :caller and deleted_at is null
+returning
+""" + COLUMNS)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("messageId", messageId)
+                .param("caller", caller.value())
+                .query(MESSAGE_ROW)
+                .single();
+    }
 }

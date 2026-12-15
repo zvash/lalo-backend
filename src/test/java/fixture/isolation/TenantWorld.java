@@ -67,16 +67,27 @@ public final class TenantWorld {
         expires = live.expires;
         resourcesA.put(Resource.A_USER, id(INES));
         resourcesB.put(Resource.A_USER, id(SARA));
+        direct(AHMED, a, OLIVIA);
         resourcesA.put(Resource.A_CONVERSATION, direct(AHMED, a, INES));
         resourcesB.put(Resource.A_CONVERSATION, direct(GUS, b, AHMED));
         var text = "Private-" + UUID.randomUUID();
-        http.send(
+        var posted = http.send(
                         AHMED,
                         "POST",
                         "/v1/orgs/" + a + "/conversations/" + resourcesA.get(Resource.A_CONVERSATION) + "/messages",
                         Map.of("clientMessageId", UUID.randomUUID(), "text", text),
                         null)
                 .expect(201);
+        resourcesA.put(Resource.A_MESSAGE, posted.get("id").asString());
+        markers.put(resourcesA.get(Resource.A_MESSAGE), "message ID");
+        var other = http.send(
+                        GUS,
+                        "POST",
+                        "/v1/orgs/" + b + "/conversations/" + resourcesB.get(Resource.A_CONVERSATION) + "/messages",
+                        Map.of("clientMessageId", UUID.randomUUID(), "text", "Test"),
+                        null)
+                .expect(201);
+        resourcesB.put(Resource.A_MESSAGE, other.get("id").asString());
         markers.put(text, "message text");
         markers.put(resourcesA.get(Resource.A_CONVERSATION), "conversation ID");
         resourcesA.put(Resource.A_MEMBER, id(INES));

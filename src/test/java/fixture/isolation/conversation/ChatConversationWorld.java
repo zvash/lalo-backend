@@ -8,7 +8,7 @@ import java.util.*;
 
 public final class ChatConversationWorld implements ConversationWorld {
     private final TenantWorld world;
-    private final UUID org, direct;
+    private final UUID org, direct, messageId;
     private final String text = "Private-" + UUID.randomUUID();
     private final String replayText = "Replay-" + UUID.randomUUID();
 
@@ -23,13 +23,14 @@ public final class ChatConversationWorld implements ConversationWorld {
         world.join(OLIVIA, id, INES, "MEMBER");
         world.join(OLIVIA, id, AHMED, "ADMIN");
         direct = UUID.fromString(world.direct(OLIVIA, id, INES));
-        http().send(
+        var posted = http().send(
                         OLIVIA,
                         "POST",
                         "/v1/orgs/" + id + "/conversations/" + direct + "/messages",
                         Map.of("clientMessageId", UUID.randomUUID(), "text", text),
                         null)
                 .expect(201);
+        messageId = UUID.fromString(posted.get("id").asString());
         world.state.drain();
     }
 
@@ -56,6 +57,8 @@ public final class ChatConversationWorld implements ConversationWorld {
 
     public Map<String, String> hiddenValues(Kind kind) {
         return Map.of(
+                messageId.toString(),
+                "message ID",
                 text,
                 "message",
                 replayText,
@@ -86,5 +89,13 @@ public final class ChatConversationWorld implements ConversationWorld {
                     world.state.drain();
                 },
                 "NOT_A_MEMBER"));
+    }
+
+    public Set<Kind> kinds() {
+        return Set.of(Kind.DIRECT);
+    }
+
+    public UUID message(Kind kind) {
+        return messageId;
     }
 }

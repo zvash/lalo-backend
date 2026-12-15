@@ -93,4 +93,81 @@ class ChatEventsModuleIT {
                         "Hello",
                         retry.message().createdAt()));
     }
+
+    @Test
+    void readOnlyOnAdvance(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService conversations,
+            @Autowired MessageService messages,
+            @Autowired com.lalo.chat.internal.conversation.ReadStateService reads) {
+        var org = new OrgId(UUID.randomUUID());
+        var sender = new UserId(UUID.randomUUID());
+        var peer = new UserId(UUID.randomUUID());
+        for (var user : List.of(sender, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(
+                conversations.openDirect(org, sender, peer).conversation().id());
+        var key = UUID.randomUUID();
+        messages.send(org, sender, id, key, "Hello");
+        scenario.stimulate(() -> reads.markRead(org, peer, id, 5))
+                .andWaitForEventOfType(ConversationRead.class)
+                .matching(e -> e.orgId().equals(org))
+                .toArrive();
+        reads.markRead(org, peer, id, 0);
+        reads.markRead(org, peer, id, 1);
+        assertThat(events.ofType(ConversationRead.class)).containsExactly(new ConversationRead(id, org, peer, 1));
+    }
+
+    @Test
+    void editOnlyOnChange(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService conversations,
+            @Autowired MessageService messages,
+            @Autowired com.lalo.chat.internal.message.MessageChangeService changes) {
+        var org = new OrgId(UUID.randomUUID());
+        var sender = new UserId(UUID.randomUUID());
+        var peer = new UserId(UUID.randomUUID());
+        for (var user : List.of(sender, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(
+                conversations.openDirect(org, sender, peer).conversation().id());
+        var key = UUID.randomUUID();
+        var mid = messages.send(org, sender, id, key, "Hello").message().id();
+        scenario.stimulate(() -> changes.edit(org, sender, id, mid, "Updated"))
+                .andWaitForEventOfType(MessageEdited.class)
+                .matching(e -> e.messageId().equals(mid))
+                .toArrive();
+        changes.edit(org, sender, id, mid, "Updated");
+        assertThatThrownBy(() -> changes.edit(org, peer, id, mid, "Other")).hasMessage("FORBIDDEN");
+        assertThatThrownBy(() -> changes.edit(org, sender, id, key, "Other")).hasMessage("MESSAGE_NOT_FOUND");
+        assertThat(events.ofType(MessageEdited.class)).hasSize(1);
+    }
+
+    @Test
+    void deleteOnce(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService conversations,
+            @Autowired MessageService messages,
+            @Autowired com.lalo.chat.internal.message.MessageChangeService changes) {
+        var org = new OrgId(UUID.randomUUID());
+        var sender = new UserId(UUID.randomUUID());
+        var peer = new UserId(UUID.randomUUID());
+        for (var user : List.of(sender, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(
+                conversations.openDirect(org, sender, peer).conversation().id());
+        var key = UUID.randomUUID();
+        var mid = messages.send(org, sender, id, key, "Hello").message().id();
+        scenario.stimulate(() -> changes.delete(org, sender, id, mid))
+                .andWaitForEventOfType(MessageDeleted.class)
+                .matching(e -> e.messageId().equals(mid))
+                .toArrive();
+        changes.delete(org, sender, id, mid);
+        assertThatThrownBy(() -> changes.edit(org, sender, id, mid, "Other")).hasMessage("MESSAGE_DELETED");
+        assertThat(events.ofType(MessageDeleted.class)).hasSize(1);
+        assertThat(events.ofType(MessageEdited.class)).isEmpty();
+    }
 }

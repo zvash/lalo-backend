@@ -95,4 +95,16 @@ public class ChatRows {
                 .param(org.value())
                 .update();
     }
+
+    public void lastMessageAt(ConversationId id, java.time.Instant at) {
+        jdbc.sql("update chat.conversation set last_message_at=? where id=?")
+                .params(java.sql.Timestamp.from(at), id.value())
+                .update();
+    }
+
+    public void readTo(ConversationId id, UserId user, long seq) {
+        jdbc.sql("update chat.conversation_member set last_read_seq=? where conversation_id=? and user_id=?")
+                .params(seq, id.value(), user.value())
+                .update();
+    }
 }

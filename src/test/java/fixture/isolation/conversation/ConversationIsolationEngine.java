@@ -28,8 +28,13 @@ public final class ConversationIsolationEngine {
             String id = w.conversation(kind).toString();
             String key = op.has("conversationId") ? "conversationId" : "id";
             String org = w.org().toString();
+            var ids = new HashMap<String, String>();
+            ids.put(key, id);
+            if (op.has("messageId")) ids.put("messageId", w.message(kind).toString());
+            var absent = new HashMap<>(ids);
+            absent.put(key, UUID.randomUUID().toString());
             if (kind != Kind.CLOSED_GROUP && op.method().equals("GET")) {
-                var visible = w.http().request(op, w.participant(kind), org, Map.of(key, id), c.body());
+                var visible = w.http().request(op, w.participant(kind), org, ids, c.body());
                 require(visible.status() == 200, "authorized conversation");
             }
             var actors = new LinkedHashMap<String, Actor>();
@@ -37,9 +42,8 @@ public final class ConversationIsolationEngine {
             require(actors.containsKey("C1 NEVER_JOINED") && (kind != Kind.GROUP || actors.size() == 3), "outsiders");
             if (kind == Kind.CLOSED_GROUP) actors.put("C2 participant", w.participant(kind));
             actors.forEach((role, actor) -> {
-                var actual = w.http().request(op, actor, org, Map.of(key, id), c.body());
-                var missing = w.http()
-                        .request(op, actor, org, Map.of(key, UUID.randomUUID().toString()), c.body());
+                var actual = w.http().request(op, actor, org, ids, c.body());
+                var missing = w.http().request(op, actor, org, absent, c.body());
                 var issues = new NoData(w.hiddenValues(kind)).hidden(actual, missing, "CONVERSATION_NOT_FOUND");
                 if (!issues.isEmpty()) failures.add(role + " " + kind + " " + issues);
             });
@@ -49,7 +53,7 @@ public final class ConversationIsolationEngine {
 
     public void listing(Listing c) {
         var op = doc.get(c.key());
-        for (var kind : Kind.values())
+        for (var kind : w.kinds())
             for (var actor : w.outsiders(kind).values()) {
                 String id = w.conversation(kind).toString();
                 var hidden = new HashMap<>(w.hiddenValues(kind));
@@ -74,6 +78,16 @@ public final class ConversationIsolationEngine {
                     path += (path.contains("?") ? "&" : "?") + "cursor=" + cursor;
                 }
             }
+        for (var kind : w.kinds()) {
+            if (kind == Kind.CLOSED_GROUP) continue;
+            var id = w.conversation(kind).toString();
+            var path = op.path().replace("{orgId}", w.org().toString());
+            var items = w.http().get(w.participant(kind), path).get("items");
+            require(
+                    items.valueStream()
+                            .anyMatch(item -> id.equals(item.at(c.idPointer()).asString(""))),
+                    "C3 missing conversation");
+        }
     }
 
     public void replay(ReplayScenario scenario) {
@@ -83,7 +97,7 @@ public final class ConversationIsolationEngine {
         unchanged(() -> {
             var retry = scenario.request().get();
             var markers = new HashMap<String, String>();
-            for (var kind : Kind.values()) markers.putAll(w.hiddenValues(kind));
+            for (var kind : w.kinds()) markers.putAll(w.hiddenValues(kind));
             passed(new NoData(markers)
                     .denied(
                             retry,

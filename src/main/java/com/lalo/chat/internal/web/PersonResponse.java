@@ -1,0 +1,22 @@
+package com.lalo.chat.internal.web;
+
+import com.lalo.chat.internal.conversation.*;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+record PersonResponse(
+        UUID userId,
+        @Schema(types = {"string", "null"}) @Nullable String displayName,
+
+        @Schema(description = "Clients must accept new values.")
+        Person.Status status) {
+    static PersonResponse of(Person p) {
+        return new PersonResponse(p.userId().value(), p.displayName(), p.status());
+    }
+
+    @Override
+    public String toString() {
+        return "PersonResponse[userId=" + userId + "]";
+    }
+}

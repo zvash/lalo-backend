@@ -1,6 +1,9 @@
 package com.lalo.chat.internal.web;
 
+import com.lalo.chat.events.ConversationKind;
+import com.lalo.chat.internal.conversation.ConversationList;
 import com.lalo.chat.internal.conversation.DirectConversationService;
+import com.lalo.chat.internal.conversation.ReadStateService;
 import com.lalo.identity.*;
 import com.lalo.shared.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +14,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,7 +23,13 @@ import org.springframework.web.bind.annotation.*;
 class ConversationController {
     private final DirectConversationService conversations;
 
-    ConversationController(DirectConversationService conversations) {
+    private final ConversationList listing;
+
+    private final ReadStateService reads;
+
+    ConversationController(ReadStateService reads, DirectConversationService conversations, ConversationList listing) {
+        this.reads = reads;
+        this.listing = listing;
         this.conversations = conversations;
     }
 
@@ -59,4 +70,44 @@ class ConversationController {
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id) {
         return ConversationResponse.of(conversations.get(new OrgId(orgId), me.userId(), ConversationIds.parse(id)));
     }
+
+    @Operation(
+            description = "Your conversations, newest message first. Conversations without messages come last. "
+                    + "New messages can move a conversation above your cursor. Refresh from the first page.") // Q4 b
+    @RequiresPermission(Permission.CHAT_USE)
+    @GetMapping("/v1/orgs/{orgId}/conversations")
+    CursorPage<ConversationResponse> list(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @ParameterObject @Valid CursorQuery query,
+            @Parameter(schema = @Schema(allowableValues = {"DIRECT", "GROUP"}))
+                    @RequestParam(required = false)
+                    @Nullable
+                    String kind) {
+        var filter =
+                switch (kind) {
+                    case null -> null;
+                    case "DIRECT", "GROUP" -> ConversationKind.valueOf(kind);
+                    default ->
+                        throw ApiException.validation(java.util.List.of(
+                                new FieldViolation("kind", "INVALID_FORMAT", "Use DIRECT or GROUP.")));
+                };
+        var page = listing.page(new OrgId(orgId), me.userId(), filter, query.cursor(), query.limitOrDefault());
+        return new CursorPage<>(
+                page.items().stream().map(ConversationResponse::of).toList(), page.nextCursor());
+    }
+
+    @Operation(
+            description = "Marks messages up to lastReadSeq as read. Read state only moves forward. "
+                    + "A value above lastSeq stores lastSeq. Only you can see your read state.")
+    @RequiresPermission(Permission.CHAT_USE)
+    @PutMapping(path = "/v1/orgs/{orgId}/conversations/{id}/read", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ConversationResponse read(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Valid @RequestBody ReadRequest request) {
+        return ConversationResponse.of(
+                reads.markRead(new OrgId(orgId), me.userId(), ConversationIds.parse(id), request.lastReadSeq()));
+    } // 200 with the caller's summary (Q6 d)
 }

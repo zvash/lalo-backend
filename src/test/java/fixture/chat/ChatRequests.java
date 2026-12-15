@@ -3,6 +3,7 @@ package fixture.chat;
 import com.lalo.shared.*;
 import fixture.identity.AccessRequests;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.*;
 
 public class ChatRequests extends AccessRequests {
@@ -34,6 +35,34 @@ public class ChatRequests extends AccessRequests {
                 .headers(h -> h.setBearerAuth(token))
                 .contentType(type)
                 .body(body)
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    public ResponseEntity<String> read(OrgId org, Object id, Object payload) {
+        return client.put()
+                .uri(path(org) + id + "/read")
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    public ResponseEntity<String> edit(OrgId org, UUID id, Object message, Object data) {
+        return client.patch()
+                .uri(path(org) + id + "/messages/" + message)
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(data)
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    public ResponseEntity<String> deleteMessage(OrgId org, UUID id, Object message) {
+        return client.delete()
+                .uri(path(org) + id + "/messages/" + message)
+                .headers(h -> h.setBearerAuth(token))
                 .retrieve()
                 .toEntity(String.class);
     }
