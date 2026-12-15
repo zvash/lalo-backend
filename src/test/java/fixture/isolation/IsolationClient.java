@@ -7,6 +7,25 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
 public class IsolationClient {
+    // A tenant probe sends both the real and missing-resource request. Pace the
+    // fixture before the next burst so the production quota cannot mask an access error.
+    private final Map<Actor, Integer> messageAttempts = new EnumMap<>(Actor.class);
+
+    private void paceMessages(Actor actor, String method, String path) {
+        if (actor == null || method.equals("GET") || !path.contains("/conversations/") || !path.contains("/messages"))
+            return;
+        if (messageAttempts.getOrDefault(actor, 0) == 10) {
+            try {
+                Thread.sleep(1050);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while waiting for the message quota", interrupted);
+            }
+            messageAttempts.put(actor, 0);
+        }
+        messageAttempts.merge(actor, 1, Integer::sum);
+    }
+
     private final RestClient client;
     private final TokenSource tokens;
 
@@ -38,6 +57,7 @@ public class IsolationClient {
 
     public Reply send(Actor actor, String method, String path, Object payload, String key) {
         try {
+            paceMessages(actor, method, path);
             var req = client.method(HttpMethod.valueOf(method)).uri(path);
             if (actor != null) req.headers(h -> h.setBearerAuth(tokens.token(actor)));
             if (key != null) req.header("Idempotency-Key", key);

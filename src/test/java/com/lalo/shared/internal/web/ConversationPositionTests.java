@@ -1,6 +1,5 @@
 package com.lalo.shared.internal.web;
 
-import static com.lalo.identity.spi.MembershipStatus.*;
 import static org.assertj.core.api.Assertions.*;
 
 import com.lalo.chat.internal.conversation.ConversationPosition;

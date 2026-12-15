@@ -81,6 +81,9 @@ class ConversationListIT extends SendFixture {
         var cursor = page("limit=1").get("nextCursor").asString();
         for (var q : List.of(
                 "kind=direct",
+                "kind=",
+                "kind= DIRECT",
+                "kind=DIRECT&kind=GROUP",
                 "kind=CHANNEL",
                 "cursor=" + cursor + "=",
                 "cursor=x",

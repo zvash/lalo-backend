@@ -80,8 +80,19 @@ class ConversationController {
             CurrentUser me,
             @PathVariable UUID orgId,
             @ParameterObject @Valid CursorQuery query,
-            @RequestParam(required = false) @Nullable ConversationKind kind) {
-        var page = listing.page(new OrgId(orgId), me.userId(), kind, query.cursor(), query.limitOrDefault());
+            @Parameter(schema = @Schema(allowableValues = {"DIRECT", "GROUP"}))
+                    @RequestParam(required = false)
+                    @Nullable
+                    String kind) {
+        var filter =
+                switch (kind) {
+                    case null -> null;
+                    case "DIRECT", "GROUP" -> ConversationKind.valueOf(kind);
+                    default ->
+                        throw ApiException.validation(java.util.List.of(
+                                new FieldViolation("kind", "INVALID_FORMAT", "Use DIRECT or GROUP.")));
+                };
+        var page = listing.page(new OrgId(orgId), me.userId(), filter, query.cursor(), query.limitOrDefault());
         return new CursorPage<>(
                 page.items().stream().map(ConversationResponse::of).toList(), page.nextCursor());
     }

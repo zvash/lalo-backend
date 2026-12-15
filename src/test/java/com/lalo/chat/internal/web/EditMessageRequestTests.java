@@ -1,6 +1,5 @@
 package com.lalo.chat.internal.web;
 
-import static com.lalo.identity.spi.MembershipStatus.*;
 import static org.assertj.core.api.Assertions.*;
 
 import java.util.*;

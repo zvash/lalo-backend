@@ -1,6 +1,6 @@
 # Milestone 12 — Conversation list, read state, edit and delete: PR plan
 
-**Milestone 12 in progress · PRs 0–6 complete.** PR 7 is next. See [Reports](#reports).
+**Milestone 12 complete · PRs 0–7 complete.** Local acceptance passed. See [Reports](#reports).
 
 Planning baseline: AGENTS.md; TRD-v3 0.3.15 §6.4 (Chat, MemberDirectory, ConversationAccess), §6.5
 (MessageEdited, MessageDeleted, ConversationRead, delivery and retries), §7.2, §7.3, §7.4, §7.6, §8.3, §8.4, §8.8,
@@ -132,7 +132,7 @@ com.lalo.chat
   internal/web/PersonResponse.java                userId, displayName, status (Q2)                      (PR 2)
   internal/web/MessagePreviewResponse.java        preview schema (Q3)                                   (PR 2)
   internal/web/PreviewText.java                   cut at a grapheme boundary within 200 code points     (PR 2)
-  internal/web/ConversationListQuery.java         kind, cursor, limit                                   (PR 3)
+  internal/web/ConversationController.java        kind and shared CursorQuery                           (PR 3)
   internal/web/ReadRequest.java                   lastReadSeq                                           (PR 4)
   internal/web/EditMessageRequest.java            text, normalized like a send                          (PR 5)
   internal/web/ConversationIds.java               parse(value, field) for id and messageId              (PR 5)
@@ -159,8 +159,8 @@ src/test/java/com/lalo/chat/events/ChatEventsTests          + three records (Doc
 src/test/java/com/lalo/chat/internal/web/
   PreviewTextTests            emoji sequences, flags, combining marks, 200 and 201 code points         (PR 2)
   ConversationResponseSchemaTests  allow-list of read-related properties (CHT-11)                      (PR 2)
-  ConversationPositionTests   versions, sorts, nulls, other organization, other kind                   (PR 3)
   EditMessageRequestTests     normalization and toString()                                             (PR 5)
+src/test/java/com/lalo/shared/internal/web/ConversationPositionTests   strict cursor decoding          (PR 3)
 src/test/java/com/lalo/DirectMessageFlowIT                  + F3 step 6 with real tokens                 (PR 4)
 src/test/java/fixture/chat/ChatRequests.java                + list, read, edit, delete                   (PR 2–6)
 src/test/java/fixture/chat/ChatRows.java                    + times, read positions, SYSTEM row          (PR 3, 5)
@@ -183,7 +183,7 @@ src/test/java/com/lalo/TenantIsolationCatalog.java, ConversationIsolationCatalog
 | 4 | `m12/pr04` | **Complete** · `PUT …/read`, `ConversationRead`, F3 step 6 and read isolation cases | 3 |
 | 5 | `m12/pr05` | **Complete** · Edit, `MessageEdited`, shared change path; message isolation (`A_MESSAGE`, engine) | 2 |
 | 6 | `m12/pr06` | **Complete** · Delete, `MessageDeleted`, no text left after delete | 5 |
-| 7 | `m12/pr07` | Platform handoff, documents, clean local acceptance and reports | all |
+| 7 | `m12/pr07` | **Complete** · Platform handoff, documents, clean local acceptance and reports | all |
 
 PR 4 needs the list from PR 3 for F3 step 6. PR 5 can start after PR 2.
 Merge PRs 3–5 in order because all three touch the isolation fixtures.
@@ -1116,6 +1116,8 @@ docker compose exec postgres psql -U postgres -d lalo \
 
 ## Checks pending at planning time
 
+These notes describe the pre-implementation baseline. See [Reports](#reports) for results.
+
 - **Build:** not run. The plan follows the code at `e2c2977`.
 - **Spring list binding (F3):** confirm in PR 1 that the full override replaces both limits and nothing else.
 - **Bucket4j windows (F2):** confirm in PR 1 that 11 parallel sends give exactly one 429 on a slow laptop. If not,
@@ -1402,7 +1404,7 @@ and [TRD 0.3.16](TRD-changelog.md#0316--2026-12-15). Checked the existing Chat l
 queries, cursor codec, interceptor order, quota configuration, V14 and local seed behavior.
 Verified one answer per question, the new Markdown links and shell example syntax. Earlier
 changelog entries and accepted ADRs are unchanged. Git ignores all five documents locally.
-No application tests ran. PRs 1–7 and local acceptance remain pending.
+PR 0 was documentation only. Implementation and acceptance followed in PRs 1–7.
 
 ### PR 1 — Limit sends and define chat change events, 15 December 2026
 
@@ -1410,7 +1412,7 @@ Added immutable events, message errors, send throttling and bounded seed retries
 
 ### PR 2 — Show private unread counts and message previews, 15 December 2026
 
-Detail and DM open now share the newest message, grapheme-safe preview and active peer lookup. GET uses a repeatable snapshot. `make openapi` and Docker-free `make test` passed (352 tests). Updated the old post-exit assertion to expect a removed peer with no name. The complete Step 2.5 integration selection then passed, including a concurrent exit during name lookup and OpenAPI compatibility.
+Detail and DM open now share the newest message, grapheme-safe preview and active peer lookup. GET uses a repeatable snapshot. `make openapi` and Docker-free `make test` passed (352 tests). Updated the old post-exit assertion to expect a removed peer with no name. All 108 Step 2.5 integration tests then passed, including a concurrent exit during name lookup and OpenAPI compatibility.
 
 ### PR 3 — Page active conversations by latest message, 15 December 2026
 
@@ -1422,8 +1424,32 @@ Added PUT read, strict integer validation, the event, isolation cases and HTTP c
 
 ### PR 5 — Edit sender messages under conversation locks, 15 December 2026
 
-Added PATCH, scoped lookup, versioned updates, recipient filtering and both isolation cases. The live isolation suite now executes the list case as well as registering it. Explicitly documented PATCH 200 after checking the generated schema. `make openapi`, Docker-free `make test` (354) and the Step 5.6 selection (132) passed. Ten contending edits produced versions 2–11. Exit, rollback, message substitution, quota, Scenario and INFO/DEBUG privacy checks passed.
+Added PATCH, scoped lookup, versioned updates, recipient filtering and both isolation cases. The live isolation suite now executes the list case added to the catalog in PR 3. The earlier probe tests covered the listing engine independently. Explicitly documented PATCH 200 after checking the generated schema. `make openapi`, Docker-free `make test` (354) and the Step 5.6 selection (132) passed. Ten contending edits produced versions 2–11. Exit, rollback, message substitution, quota, Scenario and INFO/DEBUG privacy checks passed.
 
 ### PR 6 — Delete message text and preserve sequence history, 15 December 2026
 
 DELETE clears live text and advances the version once. Added both catalog cases and HTTP requests. `make openapi`, Docker-free `make test` (354) and the Step 6.5 integration selection (200) passed. Ten parallel deletes produced one event. Both edit/delete orders, exit races, repeated requests, mixed quotas and the schema grants passed. The canary was absent from live messages, publication rows and captured logs. History, retry and preview kept the tombstone.
+
+### PR 7 — Complete milestone 12 acceptance and handoff, 15 December 2026
+
+Completed local acceptance on Java 25 with the Maven cache in offline mode. The handoff records the Valkey fallback, edge routing and log privacy, and the retention of deleted text in backups and pending publications. TRD §14.9 contains no conflicting milestone 12 request examples. No TRD change or migration was needed.
+
+The generated Chat canvas references AccessPolicy, MemberDirectory, CursorCodec and UuidV7. The module diagram matches the C4 dependencies on Identity, Organizations and Shared. The C4 Conversation Service covers ConversationList and ReadStateService. The Message Service covers MessageChangeService. Realtime and Search consumers remain scheduled for milestones 13 and 16.
+
+Acceptance found two contract issues. Spring accepted blank and padded kind values, and the two optional summary objects had non-null references. The controller now requires an exact kind and OpenAPI explicitly allows null for both objects. Real requests with blank, padded, lowercase and repeated kinds returned 400 INVALID_FORMAT. The first standalone isolation run also exposed three probes that hit the production quota. The fixture now pauses before another burst of ten writes by the same actor. It never retries a failed probe or raises the limit.
+
+| Command or check | Result |
+| --- | --- |
+| `make format && git status --short` | Clean before the PR 7 edits. Formatting ran again after the corrections. |
+| `make openapi` and targeted list and contract checks | Passed. 25 operations, all eight Chat operations in both catalogs, 200 responses and Retry-After headers on all three message writes. No breaking changes reported by oasdiff. |
+| `DOCKER_HOST=tcp://127.0.0.1:9 make test` | 354 passed. |
+| `make isolation` | 7 unit and 125 integration tests passed after pacing. |
+| `make docs` | 1 passed. Generated and checked the module canvas and diagrams. |
+| `make verify` | 354 unit and architecture tests and 892 integration tests passed in 5 min 17 s with zero failures, errors or skips. This meets QA-13. |
+| PostgreSQL plans as lalo_app | Detail used one message partition through message_p01_pkey (one row, one loop). The 1,000-group list used conversation_member_active_user_idx. See PR 3 for timings. |
+| `make reset && make up && make run` | All services started in the disposable lalom12proof project. V1–V14 applied. |
+| `make seed && make seed` | Second run reported nothing to do. Three DMs, 120 messages total, 40 in each. |
+| Real-token list and PUT read | Ines saw an ACTIVE peer and one unread message with the expected preview. Reading to 41 returned zero unread. |
+| PATCH and DELETE | Mehmet edited to version 2. Ines received 403 FORBIDDEN. Mehmet deleted to version 3 with null text. Scoped SQL returned t and 3. |
+| Burst and visibility | Ten 201 responses and one 429. Ahmed received 404 CONVERSATION_NOT_FOUND on PUT read. |
+| Publications and cleanup | Zero incomplete publications. Stopped the temporary backend and removed only the disposable project and its volumes. |

@@ -1,5 +1,8 @@
 package com.lalo.chat.internal.web;
 
+import io.swagger.v3.oas.models.media.Schema;
+import java.util.List;
+import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.*;
@@ -22,5 +25,18 @@ class ChatOpenApiConfiguration {
                     } else response.setDescription("ORGANIZATION_NOT_FOUND or CONVERSATION_NOT_FOUND.");
                 });
         });
+    }
+    // A reference alone excludes JSON null in OpenAPI 3.1.
+    @Bean
+    OpenApiCustomizer nullableSummaryFields() {
+        return api -> {
+            Schema<?> summary = api.getComponents().getSchemas().get("ConversationResponse");
+            if (summary == null) return;
+            for (var name : List.of("otherUser", "lastMessage")) {
+                var ref = summary.getProperties().get(name);
+                var empty = new Schema<>().types(Set.of("null"));
+                summary.addProperty(name, new Schema<>().oneOf(List.of(ref, empty)));
+            }
+        };
     }
 }

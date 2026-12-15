@@ -165,7 +165,11 @@
             "type" : "string"
           },
           "lastMessage" : {
-            "$ref" : "#/components/schemas/MessagePreviewResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MessagePreviewResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "lastMessageAt" : {
             "format" : "date-time",
@@ -180,7 +184,11 @@
             "type" : "integer"
           },
           "otherUser" : {
-            "$ref" : "#/components/schemas/PersonResponse"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/PersonResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "otherUserId" : {
             "format" : "uuid",
@@ -1456,7 +1464,7 @@
           "required" : false,
           "schema" : {
             "enum" : [ "DIRECT", "GROUP" ],
-            "type" : [ "string", "null" ]
+            "type" : "string"
           }
         } ],
         "responses" : {
