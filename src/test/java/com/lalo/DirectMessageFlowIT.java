@@ -44,7 +44,7 @@ class DirectMessageFlowIT {
     }
 
     @Test
-    @DisplayName("F3 steps 1–4 (CHT-01): two members open a DM, send and read messages in sequence")
+    @DisplayName("F3 steps 1–4 (CHT-01), F3 step 6 (CHT-11): Ines reads the DM and her unread count is 0")
     void directMessages(@LocalServerPort int port, @Autowired Mailbox mailbox) throws Exception {
         var client = ProbeConfiguration.client(port);
         var olivia = token("olivia@acme.test");
@@ -118,6 +118,23 @@ class DirectMessageFlowIT {
             assertThat(history.get("items").valueStream().toList()).containsExactly(posted);
         }
 
+        var list = base + "/conversations";
+        var mine = call(client, mehmet, HttpMethod.GET, list, null, false, 200);
+        var item = call(client, ines, HttpMethod.GET, list, null, false, 200).at("/items/0");
+        assertThat(item.get("id")).isEqualTo(id);
+        assertThat(item.get("unreadCount").asLong()).isOne();
+        var read = call(
+                client,
+                ines,
+                HttpMethod.PUT,
+                list + "/" + id.asString() + "/read",
+                Map.of("lastReadSeq", item.get("lastSeq").asLong()),
+                false,
+                200);
+        assertThat(read.get("unreadCount").asLong()).isZero();
+        assertThat(call(client, ines, HttpMethod.GET, list, null, false, 200).at("/items/0"))
+                .isEqualTo(read);
+        assertThat(call(client, mehmet, HttpMethod.GET, list, null, false, 200)).isEqualTo(mine);
         var reply = call(
                 client,
                 ines,

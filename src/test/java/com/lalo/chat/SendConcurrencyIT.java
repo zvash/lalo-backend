@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.lalo.chat.internal.message.MessageService;
-import com.lalo.organizations.internal.membership.MembershipService;
 import com.lalo.shared.ConversationId;
 import fixture.db.*;
 import java.util.*;
@@ -15,14 +14,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.support.TransactionTemplate;
 
 class SendConcurrencyIT extends HighQuotaSendFixture {
-    @Autowired
-    TransactionTemplate tx;
-
-    @Autowired
-    MembershipService memberships;
 
     @Autowired
     MessageService messages;
@@ -128,19 +121,6 @@ class SendConcurrencyIT extends HighQuotaSendFixture {
                         Arguments.of(order, true, false),
                         Arguments.of(order, false, true),
                         Arguments.of(order, false, false)));
-    }
-
-    private void exit(boolean sender, boolean remove) {
-        var target = sender ? a.user : b.user;
-        if (remove) memberships.remove(admin.user, org, target);
-        else memberships.leave(target, org);
-    }
-
-    private void awaitBlocked() {
-        await().pollInSameThread()
-                .until(() -> rows.jdbc().sql("""
-            select exists(select from pg_stat_activity where pg_backend_pid()=any(pg_blocking_pids(pid)))
-            """).query(Boolean.class).single());
     }
 
     @ParameterizedTest

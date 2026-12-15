@@ -27,3 +27,14 @@ Authorization: Bearer {{inviteeToken}}
 ### One conversation
 GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}
 Authorization: Bearer {{token}}
+
+### F3 step 6. Ines lists her conversations. The DM shows unreadCount 1. Set the lastSeq variable to the returned lastSeq.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations?limit=20
+Authorization: Bearer {{inviteeToken}}
+
+### F3 step 6. Ines reads the DM. The answer shows unreadCount 0.
+PUT {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/read
+Authorization: Bearer {{inviteeToken}}
+Content-Type: application/json
+
+{"lastReadSeq": {{lastSeq}}}

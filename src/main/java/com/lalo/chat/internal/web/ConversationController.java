@@ -3,6 +3,7 @@ package com.lalo.chat.internal.web;
 import com.lalo.chat.events.ConversationKind;
 import com.lalo.chat.internal.conversation.ConversationList;
 import com.lalo.chat.internal.conversation.DirectConversationService;
+import com.lalo.chat.internal.conversation.ReadStateService;
 import com.lalo.identity.*;
 import com.lalo.shared.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,7 +25,10 @@ class ConversationController {
 
     private final ConversationList listing;
 
-    ConversationController(DirectConversationService conversations, ConversationList listing) {
+    private final ReadStateService reads;
+
+    ConversationController(ReadStateService reads, DirectConversationService conversations, ConversationList listing) {
+        this.reads = reads;
         this.listing = listing;
         this.conversations = conversations;
     }
@@ -81,4 +85,18 @@ class ConversationController {
         return new CursorPage<>(
                 page.items().stream().map(ConversationResponse::of).toList(), page.nextCursor());
     }
+
+    @Operation(
+            description = "Marks messages up to lastReadSeq as read. Read state only moves forward. "
+                    + "A value above lastSeq stores lastSeq. Only you can see your read state.")
+    @RequiresPermission(Permission.CHAT_USE)
+    @PutMapping(path = "/v1/orgs/{orgId}/conversations/{id}/read", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ConversationResponse read(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Valid @RequestBody ReadRequest request) {
+        return ConversationResponse.of(
+                reads.markRead(new OrgId(orgId), me.userId(), ConversationIds.parse(id), request.lastReadSeq()));
+    } // 200 with the caller's summary (Q6 d)
 }

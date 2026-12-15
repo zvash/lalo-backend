@@ -37,4 +37,14 @@ public class ChatRequests extends AccessRequests {
                 .retrieve()
                 .toEntity(String.class);
     }
+
+    public ResponseEntity<String> read(OrgId org, Object id, Object payload) {
+        return client.put()
+                .uri(path(org) + id + "/read")
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(payload)
+                .retrieve()
+                .toEntity(String.class);
+    }
 }

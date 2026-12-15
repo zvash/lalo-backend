@@ -93,4 +93,29 @@ class ChatEventsModuleIT {
                         "Hello",
                         retry.message().createdAt()));
     }
+
+    @Test
+    void readOnlyOnAdvance(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService conversations,
+            @Autowired MessageService messages,
+            @Autowired com.lalo.chat.internal.conversation.ReadStateService reads) {
+        var org = new OrgId(UUID.randomUUID());
+        var sender = new UserId(UUID.randomUUID());
+        var peer = new UserId(UUID.randomUUID());
+        for (var user : List.of(sender, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(
+                conversations.openDirect(org, sender, peer).conversation().id());
+        var key = UUID.randomUUID();
+        messages.send(org, sender, id, key, "Hello");
+        scenario.stimulate(() -> reads.markRead(org, peer, id, 5))
+                .andWaitForEventOfType(ConversationRead.class)
+                .matching(e -> e.orgId().equals(org))
+                .toArrive();
+        reads.markRead(org, peer, id, 0);
+        reads.markRead(org, peer, id, 1);
+        assertThat(events.ofType(ConversationRead.class)).containsExactly(new ConversationRead(id, org, peer, 1));
+    }
 }

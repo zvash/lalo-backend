@@ -1,6 +1,6 @@
 # Milestone 12 — Conversation list, read state, edit and delete: PR plan
 
-**Milestone 12 in progress · PRs 0–3 complete.** PR 4 is next. See [Reports](#reports).
+**Milestone 12 in progress · PRs 0–4 complete.** PR 5 is next. See [Reports](#reports).
 
 Planning baseline: AGENTS.md; TRD-v3 0.3.15 §6.4 (Chat, MemberDirectory, ConversationAccess), §6.5
 (MessageEdited, MessageDeleted, ConversationRead, delivery and retries), §7.2, §7.3, §7.4, §7.6, §8.3, §8.4, §8.8,
@@ -180,7 +180,7 @@ src/test/java/com/lalo/TenantIsolationCatalog.java, ConversationIsolationCatalog
 | 1 | `m12/pr01` | **Complete** · Event records, error codes, `message-send` on sends, 429 test, test quota, seed retry | 0 |
 | 2 | `m12/pr02` | **Complete** · Conversation summary on detail and DM open: unread count, preview, other person | 1 |
 | 3 | `m12/pr03` | **Complete** · Conversation list with cursor and `kind`; list isolation cases and engine changes | 2 |
-| 4 | `m12/pr04` | `PUT …/read`, `ConversationRead`, F3 step 6 and read isolation cases | 3 |
+| 4 | `m12/pr04` | **Complete** · `PUT …/read`, `ConversationRead`, F3 step 6 and read isolation cases | 3 |
 | 5 | `m12/pr05` | Edit, `MessageEdited`, shared change path; message isolation (`A_MESSAGE`, engine) | 2 |
 | 6 | `m12/pr06` | Delete, `MessageDeleted`, no text left after delete | 5 |
 | 7 | `m12/pr07` | Platform handoff, documents, clean local acceptance and reports | all |
@@ -1415,3 +1415,7 @@ Detail and DM open now share the newest message, grapheme-safe preview and activ
 ### PR 3 — Page active conversations by latest message, 15 December 2026
 
 Added list and both isolation cases. Reused CursorQuery for size and limit validation with a separate kind parameter. `make openapi`, Docker-free `make test` (353) and the Step 3.7 integration selection (106) passed. Pages of 1, 50 and 100 returned the same 120 IDs. `EXPLAIN (ANALYZE, BUFFERS)` as lalo_app with 1,000 temporary groups, rolled back after measurement, showed `Limit (actual time=4.556..4.562 rows=51 loops=1)`, `Sort Method: top-N heapsort Memory: 38kB`, `Nested Loop Left Join` over 1,000 rows and `Execution Time: 4.848 ms`. This local fixture had no message bodies.
+
+### PR 4 — Advance private conversation read state, 15 December 2026
+
+Added PUT read, strict integer validation, the event, isolation cases and HTTP collection. `make openapi`, Docker-free `make test` (353) and the Step 4.7 selection (116) passed after retrying a transient missing class file during compilation. Scenario verified one event per advance. Twenty competing reads kept the highest value. Exit and group participation races passed. With real tokens Ines went from one unread to zero and Mehmet’s list stayed unchanged.

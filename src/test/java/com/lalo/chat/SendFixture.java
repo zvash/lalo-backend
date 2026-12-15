@@ -3,7 +3,9 @@ package com.lalo.chat;
 import static com.lalo.identity.spi.MembershipStatus.ACTIVE;
 import static com.lalo.identity.spi.OrganizationRole.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import com.lalo.organizations.internal.membership.MembershipService;
 import com.lalo.shared.*;
 import fixture.chat.*;
 import fixture.db.OwnerJdbc;
@@ -16,6 +18,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -106,5 +109,24 @@ abstract class SendFixture {
             from chat.conversation c where id=?
             """).param(id).query(String.class).single()
                 + events.posted(id).size();
+    }
+
+    @Autowired
+    TransactionTemplate tx;
+
+    @Autowired
+    MembershipService memberships;
+
+    void exit(boolean sender, boolean remove) {
+        var target = sender ? a.user : b.user;
+        if (remove) memberships.remove(admin.user, org, target);
+        else memberships.leave(target, org);
+    }
+
+    void awaitBlocked() {
+        await().pollInSameThread()
+                .until(() -> rows.jdbc().sql("""
+            select exists(select from pg_stat_activity where pg_backend_pid()=any(pg_blocking_pids(pid)))
+            """).query(Boolean.class).single());
     }
 }
