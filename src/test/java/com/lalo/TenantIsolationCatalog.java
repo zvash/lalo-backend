@@ -13,6 +13,7 @@ final class TenantIsolationCatalog {
                     .body(Map.of("userId", "0193a2c4-3333-7000-8000-0123456789ab"))
                     .bodyResource("/userId", A_USER),
             tenant("GET /v1/orgs/{orgId}/conversations/{id}").resource("id", A_CONVERSATION),
+            tenant("GET /v1/orgs/{orgId}/conversations/{id}/messages").resource("id", A_CONVERSATION),
             tenant("POST /v1/orgs/{orgId}/conversations/{id}/messages")
                     .resource("id", A_CONVERSATION)
                     .body(Map.of("clientMessageId", "0193a2c4-9999-7000-8000-0123456789ab", "text", "Intruder")),

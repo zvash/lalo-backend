@@ -1216,10 +1216,10 @@ docker compose exec postgres psql -U postgres -d lalo \
 - **Flyway, checked in PR 1.** V14 created all 16 partitions as `lalo_owner` in the migration.
 - **Spring, checked in PR 2.** `OrgScopeIT` verified suspension, resumption and cleanup on commit
   and rollback with `TransactionTemplate` and PostgreSQL. See the [reports](#reports).
-- **Validation, partly checked in PR 4.** A malformed `clientMessageId` gives `INVALID_FORMAT` on that field.
-  PR 5 checks a non-numeric `beforeSeq`.
-- **springdoc, partly checked in PR 4.** The contract sets `maxLength` to 10,000 on `text`. PR 5 checks
-  the `@ParameterObject` record with `Long` fields and unique schema names.
+- **Validation, checked in PRs 4 and 5.** Malformed `clientMessageId` and `beforeSeq` values give
+  `INVALID_FORMAT` on their own fields.
+- **springdoc, checked in PRs 4 and 5.** The contract sets `maxLength` to 10,000 on `text`, lists each
+  history bound as an optional `int64` query parameter and uses a distinct `MessagePageResponse` schema.
 - **Modulith, checked in PR 3.** `@ApplicationModuleTest` for Chat starts Identity and Organizations as direct dependencies.
 - **Hikari, checked in PR 4.** All 50 sends completed with six connections. The test confirmed six lock waits before releasing the conversation.
 - **Isolation context, checked in PR 3.** A third organization with the six existing dev-realm users needs no realm change.
@@ -1689,3 +1689,32 @@ removal from Initech Lab returned 403 and left Chat unchanged.
 
 The final runs had zero failures, errors or skips. Spotless passed. PR 5 adds message history.
 Full verification and local acceptance remain in PR 7.
+
+### PR 5 — History with `beforeSeq` and `afterSeq`, 15 December 2026
+
+`GET /v1/orgs/{orgId}/conversations/{id}/messages` returns `items` and `hasMore`.
+The default page has up to 50 messages, newest first. `beforeSeq` pages back from an
+exclusive upper bound. With `afterSeq`, results run oldest first. To fill a gap, advance
+`afterSeq` to the last returned sequence and keep `beforeSeq` fixed.
+
+One read-only, organization-scoped query checks the active conversation and caller's
+active participation, then fetches up to `limit + 1` messages. A visible empty window
+returns 200 with an empty list. A missing, foreign, closed or inaccessible conversation
+returns 404. The remaining DM participant can still read after the peer leaves, and the
+former organization member receives 403 on the next page.
+Reading does not advance either read position.
+
+`MessageHistoryIT` covered 120 messages without gaps or duplicates, both query
+directions, bounded gap fill, empty and reversed windows, field-specific 400 errors,
+read-state preservation and access loss. Both isolation catalogs cover the new GET.
+
+**Verification on JDK 25 and PostgreSQL 18.7**
+
+| Command | Result |
+| --- | --- |
+| `make openapi` | Regenerated the history operation. `oasdiff` found no breaking changes against the release baseline. |
+| `make it T=MessageHistoryIT,IsolationSuitesIT,DirectConversationIT,SendMessageIT,SendRetryAccessIT,OpenApiContractIT` | 122 passed, including 15 history tests, 88 isolation checks and the contract drift check. Spotless passed. |
+| `DOCKER_HOST=tcp://127.0.0.1:9 make test` | 349 passed, including architecture, module boundaries and both offline catalogs. |
+
+The final runs had zero failures, errors or skips. Full verification and local acceptance
+remain in PR 7.

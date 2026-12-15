@@ -1,5 +1,6 @@
 package com.lalo.chat.internal.web;
 
+import com.lalo.chat.internal.message.MessageHistory;
 import com.lalo.chat.internal.message.MessageService;
 import com.lalo.identity.*;
 import com.lalo.shared.*;
@@ -8,15 +9,37 @@ import io.swagger.v3.oas.annotations.media.*;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 class MessageController {
     private final MessageService messages;
+    private final MessageHistory history;
 
-    MessageController(MessageService messages) {
+    MessageController(MessageService messages, MessageHistory history) {
         this.messages = messages;
+        this.history = history;
+    }
+
+    @Operation(
+            description =
+                    "Read messages newest first, or oldest first when afterSeq is set. Both bounds are exclusive. To fill a gap, advance afterSeq to the last returned sequence and keep beforeSeq fixed.")
+    @RequiresPermission(Permission.CHAT_USE)
+    @GetMapping("/v1/orgs/{orgId}/conversations/{id}/messages")
+    MessagePageResponse history(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @ParameterObject @Valid HistoryQuery query) {
+        return MessagePageResponse.of(history.page(
+                new OrgId(orgId),
+                ConversationIds.parse(id),
+                me.userId(),
+                query.beforeSeq(),
+                query.afterSeq(),
+                query.limitOrDefault()));
     }
 
     @Operation(
