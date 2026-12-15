@@ -7,6 +7,10 @@ import java.util.*;
 final class ConversationIsolationCatalog {
     static final List<ConversationCase> CASES = List.of(
             new ById("PUT /v1/orgs/{orgId}/conversations/{id}/read", Set.of(Kind.DIRECT), Map.of("lastReadSeq", 1)),
+            new ById(
+                    "PATCH /v1/orgs/{orgId}/conversations/{id}/messages/{messageId}",
+                    Set.of(Kind.DIRECT),
+                    Map.of("text", "Intruder")),
             new Listing("GET /v1/orgs/{orgId}/conversations", "/id"),
             new NoConversation(
                     "POST /v1/orgs/{orgId}/conversations/direct",

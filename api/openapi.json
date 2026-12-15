@@ -295,6 +295,17 @@
         },
         "type" : "object"
       },
+      "EditMessageRequest" : {
+        "properties" : {
+          "text" : {
+            "maxLength" : 10000,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "text" ],
+        "type" : "object"
+      },
       "FieldViolation" : {
         "properties" : {
           "field" : {
@@ -1792,6 +1803,112 @@
               }
             },
             "description" : "PARTICIPANT_NOT_ACTIVE. The other person has left the organization. This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "message-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      }
+    },
+    "/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}" : {
+      "patch" : {
+        "description" : "Changes the text of your own message. The same text rules as a send apply. Apps show the label \"edited\" when editedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "edit",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "messageId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EditMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "The current message."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER or FORBIDDEN. You can only change your own messages. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND, CONVERSATION_NOT_FOUND or MESSAGE_NOT_FOUND."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "MESSAGE_DELETED. This message was deleted. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "413" : {
             "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"

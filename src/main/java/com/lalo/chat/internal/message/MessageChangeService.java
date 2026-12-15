@@ -1,0 +1,71 @@
+package com.lalo.chat.internal.message;
+
+import static com.lalo.chat.internal.ChatErrorCode.*;
+
+import com.lalo.chat.events.*;
+import com.lalo.chat.internal.store.*;
+import com.lalo.shared.*;
+import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+
+@Service
+public class MessageChangeService {
+    private final OrgScope scope;
+    private final ConversationLock lock;
+    private final ChatWriteAccess writeAccess;
+    private final ConversationMemberRepository members;
+    private final ApplicationEventPublisher events;
+    private final Recipients recipients;
+    private final MessageRepository messages;
+
+    MessageChangeService(
+            OrgScope scope,
+            ConversationLock lock,
+            ChatWriteAccess writeAccess,
+            ConversationMemberRepository members,
+            ApplicationEventPublisher events,
+            Recipients recipients,
+            MessageRepository messages) {
+        this.scope = scope;
+        this.lock = lock;
+        this.writeAccess = writeAccess;
+        this.members = members;
+        this.events = events;
+        this.recipients = recipients;
+        this.messages = messages;
+    }
+
+    private record Target(MessageView message, List<UserId> participants) {}
+    /** Q10 a: the send order. Conversation lock, shared organization lock and CHAT_USE, participation, then the message. */
+    private Target lockOwnMessage(OrgId org, UserId caller, ConversationId id, UUID messageId) {
+        scope.enter(org);
+        Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
+        writeAccess.lockAndCheck(org, caller);
+        var participants = members.activeIds(org, id);
+        if (!participants.contains(caller)) throw new ApiException(CONVERSATION_NOT_FOUND);
+        var message = Visibility.orNotFound(messages.find(org, id, messageId), MESSAGE_NOT_FOUND);
+        if (message.kind() != MessageView.MessageKind.USER || !caller.value().equals(message.senderId()))
+            throw new ApiException(CommonErrorCode.FORBIDDEN, "You can only change your own messages.", Map.of(), null);
+        return new Target(message, participants);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public MessageView edit(OrgId org, UserId caller, ConversationId id, UUID messageId, String text) {
+        var target = lockOwnMessage(org, caller, id, messageId);
+        if (target.message().deletedAt() != null) throw new ApiException(MESSAGE_DELETED); // Q9
+        if (text.equals(target.message().body())) return target.message(); // Q7 c
+        var edited = messages.edit(org, id, messageId, caller, text);
+        events.publishEvent(new MessageEdited(
+                edited.id(),
+                id,
+                org,
+                edited.seq(),
+                edited.version(),
+                recipients.of(org, target.participants(), caller),
+                text,
+                edited.editedAt())); // Q14 a
+        return edited;
+    }
+}

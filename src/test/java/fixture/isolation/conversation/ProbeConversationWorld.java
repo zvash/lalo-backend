@@ -66,4 +66,8 @@ public record ProbeConversationWorld(IsolationClient http, ProbeGroups groups) i
     public Set<Kind> kinds() {
         return EnumSet.allOf(Kind.class);
     }
+
+    public UUID message(Kind kind) {
+        throw new UnsupportedOperationException();
+    }
 }

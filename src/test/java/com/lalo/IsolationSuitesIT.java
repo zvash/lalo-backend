@@ -54,6 +54,16 @@ class IsolationSuitesIT {
         }
 
         @TestFactory
+        Stream<DynamicTest> listings() {
+            var engine = new ConversationIsolationEngine(chat, doc);
+            return ConversationIsolationCatalog.CASES.stream()
+                    .filter(ConversationCase.Listing.class::isInstance)
+                    .map(ConversationCase.Listing.class::cast)
+                    .map(c ->
+                            DynamicTest.dynamicTest("C3 " + c.key(), () -> engine.unchanged(() -> engine.listing(c))));
+        }
+
+        @TestFactory
         Stream<DynamicTest> byId() {
             var engine = new ConversationIsolationEngine(chat, doc);
             return ConversationIsolationCatalog.CASES.stream()

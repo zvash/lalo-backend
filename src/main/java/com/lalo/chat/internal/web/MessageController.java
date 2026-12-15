@@ -1,5 +1,6 @@
 package com.lalo.chat.internal.web;
 
+import com.lalo.chat.internal.message.MessageChangeService;
 import com.lalo.chat.internal.message.MessageHistory;
 import com.lalo.chat.internal.message.MessageService;
 import com.lalo.identity.*;
@@ -18,8 +19,11 @@ class MessageController {
     private final MessageService messages;
     private final MessageHistory history;
 
-    MessageController(MessageService messages, MessageHistory history) {
+    private final MessageChangeService changes;
+
+    MessageController(MessageChangeService changes, MessageService messages, MessageHistory history) {
         this.messages = messages;
+        this.changes = changes;
         this.history = history;
     }
 
@@ -67,5 +71,35 @@ class MessageController {
                 new OrgId(orgId), me.userId(), ConversationIds.parse(id), request.clientMessageId(), request.text());
         return ResponseEntity.status(sent.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(MessageResponse.of(sent.message()));
+    }
+
+    @ApiResponse(
+            responseCode = "409",
+            description = "MESSAGE_DELETED. This message was deleted.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @Operation(
+            description = "Changes the text of your own message. The same text rules as a send apply. "
+                    + "Apps show the label \"edited\" when editedAt is set.")
+    @RateLimited("message-send") // Q11 b
+    @RequiresPermission(Permission.CHAT_USE)
+    @ApiResponse(responseCode = "200", description = "The current message.", useReturnTypeSchema = true)
+    @PatchMapping(
+            path = "/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
+    MessageResponse edit(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String messageId,
+            @Valid @RequestBody EditMessageRequest request) {
+        return MessageResponse.of(changes.edit(
+                new OrgId(orgId),
+                me.userId(),
+                ConversationIds.parse(id),
+                ConversationIds.parse(messageId, "messageId"),
+                request.text()));
     }
 }

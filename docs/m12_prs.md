@@ -1,6 +1,6 @@
 # Milestone 12 — Conversation list, read state, edit and delete: PR plan
 
-**Milestone 12 in progress · PRs 0–4 complete.** PR 5 is next. See [Reports](#reports).
+**Milestone 12 in progress · PRs 0–5 complete.** PR 6 is next. See [Reports](#reports).
 
 Planning baseline: AGENTS.md; TRD-v3 0.3.15 §6.4 (Chat, MemberDirectory, ConversationAccess), §6.5
 (MessageEdited, MessageDeleted, ConversationRead, delivery and retries), §7.2, §7.3, §7.4, §7.6, §8.3, §8.4, §8.8,
@@ -181,7 +181,7 @@ src/test/java/com/lalo/TenantIsolationCatalog.java, ConversationIsolationCatalog
 | 2 | `m12/pr02` | **Complete** · Conversation summary on detail and DM open: unread count, preview, other person | 1 |
 | 3 | `m12/pr03` | **Complete** · Conversation list with cursor and `kind`; list isolation cases and engine changes | 2 |
 | 4 | `m12/pr04` | **Complete** · `PUT …/read`, `ConversationRead`, F3 step 6 and read isolation cases | 3 |
-| 5 | `m12/pr05` | Edit, `MessageEdited`, shared change path; message isolation (`A_MESSAGE`, engine) | 2 |
+| 5 | `m12/pr05` | **Complete** · Edit, `MessageEdited`, shared change path; message isolation (`A_MESSAGE`, engine) | 2 |
 | 6 | `m12/pr06` | Delete, `MessageDeleted`, no text left after delete | 5 |
 | 7 | `m12/pr07` | Platform handoff, documents, clean local acceptance and reports | all |
 
@@ -1419,3 +1419,7 @@ Added list and both isolation cases. Reused CursorQuery for size and limit valid
 ### PR 4 — Advance private conversation read state, 15 December 2026
 
 Added PUT read, strict integer validation, the event, isolation cases and HTTP collection. `make openapi`, Docker-free `make test` (353) and the Step 4.7 selection (116) passed after retrying a transient missing class file during compilation. Scenario verified one event per advance. Twenty competing reads kept the highest value. Exit and group participation races passed. With real tokens Ines went from one unread to zero and Mehmet’s list stayed unchanged.
+
+### PR 5 — Edit sender messages under conversation locks, 15 December 2026
+
+Added PATCH, scoped lookup, versioned updates, recipient filtering and both isolation cases. The live isolation suite now executes the list case as well as registering it. Explicitly documented PATCH 200 after checking the generated schema. `make openapi`, Docker-free `make test` (354) and the Step 5.6 selection (132) passed. Ten contending edits produced versions 2–11. Exit, rollback, message substitution, quota, Scenario and INFO/DEBUG privacy checks passed.

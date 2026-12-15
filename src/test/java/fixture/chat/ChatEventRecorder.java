@@ -53,4 +53,15 @@ public class ChatEventRecorder {
     public long count(OrgId org) {
         return events.stream().filter(e -> e.orgId().equals(org)).count();
     }
+
+    private final ConcurrentLinkedQueue<MessageEdited> edits = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void edited(MessageEdited e) {
+        recordAfterCommit(edits, e);
+    }
+
+    public List<MessageEdited> edits(UUID id) {
+        return edits.stream().filter(e -> e.conversationId().value().equals(id)).toList();
+    }
 }

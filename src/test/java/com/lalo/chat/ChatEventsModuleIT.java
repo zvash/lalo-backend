@@ -118,4 +118,30 @@ class ChatEventsModuleIT {
         reads.markRead(org, peer, id, 1);
         assertThat(events.ofType(ConversationRead.class)).containsExactly(new ConversationRead(id, org, peer, 1));
     }
+
+    @Test
+    void editOnlyOnChange(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService conversations,
+            @Autowired MessageService messages,
+            @Autowired com.lalo.chat.internal.message.MessageChangeService changes) {
+        var org = new OrgId(UUID.randomUUID());
+        var sender = new UserId(UUID.randomUUID());
+        var peer = new UserId(UUID.randomUUID());
+        for (var user : List.of(sender, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(
+                conversations.openDirect(org, sender, peer).conversation().id());
+        var key = UUID.randomUUID();
+        var mid = messages.send(org, sender, id, key, "Hello").message().id();
+        scenario.stimulate(() -> changes.edit(org, sender, id, mid, "Updated"))
+                .andWaitForEventOfType(MessageEdited.class)
+                .matching(e -> e.messageId().equals(mid))
+                .toArrive();
+        changes.edit(org, sender, id, mid, "Updated");
+        assertThatThrownBy(() -> changes.edit(org, peer, id, mid, "Other")).hasMessage("FORBIDDEN");
+        assertThatThrownBy(() -> changes.edit(org, sender, id, key, "Other")).hasMessage("MESSAGE_NOT_FOUND");
+        assertThat(events.ofType(MessageEdited.class)).hasSize(1);
+    }
 }

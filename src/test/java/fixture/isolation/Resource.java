@@ -1,6 +1,7 @@
 package fixture.isolation;
 
 public enum Resource {
+    A_MESSAGE("MESSAGE_NOT_FOUND"),
     A_CONVERSATION("CONVERSATION_NOT_FOUND"),
     A_USER(422, "NOT_ACTIVE_MEMBERS"),
     A_MEMBER("MEMBER_NOT_FOUND"),

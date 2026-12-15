@@ -23,4 +23,6 @@ public interface ConversationWorld {
     List<ReplayScenario> replayScenarios();
 
     Set<Kind> kinds();
+
+    UUID message(Kind kind);
 }

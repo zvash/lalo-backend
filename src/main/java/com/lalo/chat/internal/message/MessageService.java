@@ -22,6 +22,7 @@ public class MessageService {
     private final ConversationMemberRepository members;
     private final MessageRepository messages;
     private final MemberDirectory directory;
+    private final Recipients recipients;
     private final UuidV7 ids;
     private final ApplicationEventPublisher events;
 
@@ -33,6 +34,7 @@ public class MessageService {
             ConversationMemberRepository members,
             MessageRepository messages,
             MemberDirectory directory,
+            Recipients recipients,
             UuidV7 ids,
             ApplicationEventPublisher events) {
         this.scope = scope;
@@ -42,6 +44,7 @@ public class MessageService {
         this.members = members;
         this.messages = messages;
         this.directory = directory;
+        this.recipients = recipients;
         this.ids = ids;
         this.events = events;
     }
@@ -65,8 +68,7 @@ public class MessageService {
             if (!directory.isActiveMember(org, other))
                 throw new ApiException(PARTICIPANT_NOT_ACTIVE, "You can still read your messages.", Map.of(), null);
         } else {
-            participants = activeInOrganization(org, participants);
-            if (!participants.contains(sender)) throw new ApiException(CONVERSATION_NOT_FOUND);
+            participants = recipients.of(org, participants, sender);
         }
         var next = conversations.allocate(org, id);
         var row = messages.insertUser(org, id, ids.generateId(), next, sender, clientMessageId, text);
@@ -74,15 +76,5 @@ public class MessageService {
         events.publishEvent(new MessagePosted(
                 row.id(), id, org, row.seq(), row.version(), sender, participants, text, row.createdAt()));
         return new Sent(true, row);
-    }
-
-    private List<UserId> activeInOrganization(OrgId org, List<UserId> participants) {
-        var result = new ArrayList<UserId>();
-        for (int i = 0; i < participants.size(); i += MemberDirectory.MAX_IDS) {
-            var batch = participants.subList(i, Math.min(i + MemberDirectory.MAX_IDS, participants.size()));
-            var active = directory.activeMembers(org, batch);
-            batch.stream().filter(active::contains).forEach(result::add);
-        }
-        return result;
     }
 }

@@ -129,4 +129,26 @@ abstract class SendFixture {
             select exists(select from pg_stat_activity where pg_backend_pid()=any(pg_blocking_pids(pid)))
             """).query(Boolean.class).single());
     }
+
+    UUID post(UUID conversation) {
+        return UUID.fromString(body(send(conversation, key), 201).get("id").asString());
+    }
+
+    ResponseEntity<String> edit(UUID id, String text) {
+        return a.edit(org, dm, id, Map.of("text", text));
+    }
+
+    void system(UUID id) {
+        owner.sql(
+                        "update chat.message set kind='SYSTEM',sender_id=null,client_msg_id=null,body=null,system_event='{}' where id=?")
+                .param(id)
+                .update();
+    }
+
+    void endParticipation(UUID id) {
+        owner.sql(
+                        "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason='LEFT',ended_by=user_id where conversation_id=? and user_id=?")
+                .params(id, a.user.value())
+                .update();
+    }
 }
