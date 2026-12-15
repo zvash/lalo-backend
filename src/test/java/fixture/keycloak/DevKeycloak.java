@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
@@ -49,6 +50,15 @@ public final class DevKeycloak {
 
     public static String baseUrl() {
         return "http://" + CONTAINER.getHost() + ":" + CONTAINER.getMappedPort(8080);
+    }
+
+    public static void registerUserRealm(DynamicPropertyRegistry registry) {
+        CONTAINER.start();
+        String issuer = baseUrl() + "/realms/lalo";
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> issuer);
+        registry.add(
+                "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
+                () -> issuer + "/protocol/openid-connect/certs");
     }
 
     private static HttpResponse<String> send(HttpRequest.Builder request) throws Exception {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRD 14.8 steps 1 and 2. Only the local development realm accepts this grant.
+# TRD 14.8 steps 1–3. Only the local development realm accepts this grant.
 set -euo pipefail
 API=${API:-http://localhost:8080}
 KEYCLOAK=${KEYCLOAK:-http://localhost:8180}
@@ -40,6 +40,7 @@ api_request() {
   code=${result##*$'\n'}
   result=${result%$'\n'*}
   if [[ $code == 2?? ]]; then
+    if [[ ${include_status:-false} == true ]]; then printf '%s\n' "$code"; fi
     printf '%s\n' "${result#*$'\r\n\r\n'}"
     return
   fi
@@ -113,8 +114,63 @@ ensure_member() {
   changed=true
 }
 
+seed_message_id() {
+  local digest
+  # Reserve the UUID version and variant digits. The other digits come from SHA-256.
+  digest=$(printf 'lalo-seed:%s:%s:%s' "$org" "$1" "$2" | "${sha256[@]}") || return 1
+  printf '%s-%s-8%s-8%s-%s\n' "${digest:0:8}" "${digest:8:4}" "${digest:13:3}" "${digest:17:3}" "${digest:20:12}"
+}
+
+seed_finished() {
+  local auth=$1 route=$2 sender=$3 last_id=$4 page before='' limit=1
+  while :; do
+    page=$(api_request "$auth" "$route?limit=$limit${before:+&beforeSeq=$before}") || return 1
+    if jq -e --arg sender "$sender" --arg id "$last_id" \
+      'any(.items[]; .senderId == $sender and .clientMessageId == $id)' <<<"$page" >/dev/null; then
+      printf 'true\n'
+      return
+    fi
+    [[ $(jq -r '.hasMore' <<<"$page") == true ]] || break
+    before=$(jq -er '.items[-1].seq | numbers' <<<"$page") || return 1
+    limit=100
+  done
+  printf 'false\n'
+}
+
+ensure_dm() {
+  local first=$1 second=$2 set=$3 first_token second_token first_id second_id
+  local response status conversation route complete last_id auth client_id payload line=0 message
+  first_token=$(token "$first")
+  second_token=$(token "$second")
+  first_id=$(api_request "$first_token" me | jq -er .userId)
+  second_id=$(api_request "$second_token" me | jq -er .userId)
+  response=$(include_status=true api_request "$first_token" "orgs/$org/conversations/direct" \
+    -H 'Content-Type: application/json' -d "$(jq -cn --arg userId "$second_id" '{userId:$userId}')")
+  status=${response%%$'\n'*}
+  conversation=$(jq -er .id <<<"${response#*$'\n'}")
+  if [[ $status == 201 ]]; then echo "$name ($set DM): created"; fi
+
+  route="orgs/$org/conversations/$conversation/messages"
+  last_id=$(seed_message_id "$set" 40)
+  complete=$(seed_finished "$first_token" "$route" "$second_id" "$last_id")
+  if [[ $complete == true ]]; then
+    echo "$name ($set DM): nothing to do"
+    return
+  fi
+
+  while IFS= read -r message; do
+    line=$((line + 1))
+    auth=$first_token
+    if (( line % 2 == 0 )); then auth=$second_token; fi
+    client_id=$(seed_message_id "$set" "$line")
+    payload=$(jq -cn --arg id "$client_id" --arg text "$message" '{clientMessageId:$id,text:$text}')
+    api_request "$auth" "$route" -H 'Content-Type: application/json' -d "$payload" >/dev/null
+  done <"$seed_dir/$set.txt"
+  echo "$name ($set DM): messages ready"
+}
+
 ensure_org() {
-  local account=$1 slug=$2 name=$3 owner org existing changed=false members invitations
+  local account=$1 slug=$2 name=$3 owner org existing changed=false members invitations person
   owner=$(token "$account")
   existing=$(pages "$owner" orgs | jq -c --arg slug "$slug" 'select(.slug==$slug)')
   if [[ -z $existing ]]; then
@@ -133,7 +189,21 @@ ensure_org() {
     for person in sara mehmet ines; do ensure_member "$person@acme.test" MEMBER; done
   fi
   if [[ $changed == false ]]; then echo "$name: nothing to do"; fi
+  if [[ $slug == acme-design ]]; then
+    ensure_dm mehmet@acme.test ines@acme.test welcome
+    ensure_dm olivia@acme.test ahmed@acme.test planning
+    ensure_dm sara@acme.test ines@acme.test review
+  fi
 }
+
+seed_dir=$(dirname "${BASH_SOURCE[0]}")
+if command -v shasum >/dev/null; then
+  sha256=(shasum -a 256)
+elif command -v sha256sum >/dev/null; then
+  sha256=(sha256sum)
+else
+  fail "Install shasum or sha256sum to seed direct messages."
+fi
 
 ensure_org olivia@acme.test acme-design "Acme Design"
 ensure_org gus@globex.test globex "Globex"

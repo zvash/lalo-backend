@@ -2,6 +2,7 @@ package fixture.mail;
 
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 @TestConfiguration(proxyBeanMethods = false)
 public class MailTestConfiguration {
@@ -21,6 +22,17 @@ public class MailTestConfiguration {
         @Bean
         Mailbox mailbox() {
             return new Mailbox();
+        }
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    public static class Smtp {
+        @Bean
+        DynamicPropertyRegistrar smtpProperties(Mailbox mailbox) {
+            return registry -> {
+                registry.add("spring.mail.host", mailbox::getHost);
+                registry.add("spring.mail.port", () -> mailbox.getMappedPort(1025));
+            };
         }
     }
 }

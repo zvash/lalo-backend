@@ -184,9 +184,9 @@ dev/seed/seed.sh, dev/http/direct-messages.http, dev/http/http-client.env.json  
 | 2 | `m11/pr02` | **Complete** · `OrgScope`, conversation and organization locks, repositories, error codes, event records, `ConversationAccess` | 1 |
 | 3 | `m11/pr03` | **Complete** · `POST …/direct`, `GET …/{id}`, `ConversationCreated`; Chat isolation worlds and the first cases | 2 |
 | 4 | `m11/pr04` | **Complete** · Send (TRD 8.3), `MessagePosted`, concurrency, retry and CHT-12 tests; send isolation cases and replay | 3 |
-| 5 | `m11/pr05` | History with `beforeSeq` and `afterSeq`; history isolation cases | 4 |
-| 6 | `m11/pr06` | F3 test with real tokens, `make seed`, `dev/http/direct-messages.http` | 5 |
-| 7 | `m11/pr07` | Platform handoff, documents, clean local acceptance and reports | all |
+| 5 | `m11/pr05` | **Complete** · History with `beforeSeq` and `afterSeq`; history isolation cases | 4 |
+| 6 | `m11/pr06` | **Complete** · F3 test with real tokens, `make seed`, `dev/http/direct-messages.http` | 5 |
+| 7 | `m11/pr07` | **Complete** · Platform handoff, documents, clean local acceptance and reports | all |
 
 Each PR that adds an operation also adds its tenant case, its conversation case and the regenerated
 `api/openapi.json` (AGENTS.md). PR 5 could start after PR 3 with owner SQL messages, but the order above is simpler.
@@ -1718,3 +1718,68 @@ read-state preservation and access loss. Both isolation catalogs cover the new G
 
 The final runs had zero failures, errors or skips. Full verification and local acceptance
 remain in PR 7.
+
+### PR 6 — F3 over REST, seed and request collection, 15 December 2026
+
+`DirectMessageFlowIT` uses real dev-realm tokens, an isolated PostgreSQL database and Mailpit.
+Olivia invites Mehmet and Ines through the API. Mehmet finds Ines in the active member list.
+The first open returns 201 and both participants reopen the same DM with 200. The first send
+returns 201, its retry returns the same message with 200, and both participants read the exact
+text at sequence 1. Ines replies at sequence 2 and Mehmet reads the messages newest first.
+
+The request collection covers these four steps, gap fill and conversation detail. The seed
+script adds three Acme Design DMs with 40 messages each. Stable UUIDs let an interrupted
+run resume, and a completed run can find the last seed message even if newer messages exist.
+
+| Command or check | Result |
+| --- | --- |
+| `make it T=DirectMessageFlowIT` | One passed with zero failures, errors or skips. |
+| `make it T=DirectMessageFlowIT,InvitationFlowIT` | Both passed, including the invitation regression check. |
+| `make up && make run` | Five services and the local backend started on separate loopback ports in a disposable Compose project. Flyway applied V1–V14. |
+| `make seed && make seed` | First run created both organizations and all three DMs. Second run reported “nothing to do” for both organizations and all three DMs. |
+| PostgreSQL after both runs | Each DM had 40 messages at sequences 1–40, two senders and 40 distinct client message IDs. Four invitation sends and zero incomplete event publications remained. |
+| Seed after 101 newer messages in the welcome DM | The script found its completion marker on an older page and skipped all three DMs. Counts were 40, 40 and 141. |
+
+### PR 7 — Handoff, documents and acceptance, 15 December 2026
+
+The platform handoff calls for V12–V14 to run as `lalo_owner` and grants `lalo_app`
+SELECT, INSERT and UPDATE on the three Chat parents only. P5 checks ownership, privileges
+and RLS after each restore. Use session or transaction pooling so `SET LOCAL lalo.org_id`
+reaches the scoped query in the same transaction. Use `lalo_app` for routine reads.
+Keep the 16 hash partitions unless an ADR-004 review and migration plan approve a change.
+See the [local platform handoff](platform-handoff.md#chat-storage-milestone-11).
+
+The local agent instructions link the F3 test and request collection and give the expected
+seed counts. The local development guide links both implementation and acceptance reports.
+See the [agent instructions](../AGENTS.md#chat-and-direct-messages) and
+[development guide](Lalo_backend_Phase_1_development_guide_v2.md#milestone-11-chat-storage-and-direct-messages-over-rest).
+
+`make docs` generated the Chat module diagram and canvas. The canvas lists `ConversationAccess`
+through `JdbcConversationAccess` and dependencies on `MemberDirectory`, `AccessPolicy` and `UuidV7`.
+The [local C4 model](lalo-workspace-v3.dsl) groups DM open and detail under Conversation Service
+and send and history under Message Service. In code these map to `DirectConversationService`,
+`MessageService` and `MessageHistory`. The C4 model also shows the permission rechecks after
+the organization lock. Verified the `SET LOCAL` guidance in [TRD §14.9](TRD-v3.md#149-calling-the-api-locally)
+and [§14.14](TRD-v3.md#1414-troubleshooting) with the scoped and unscoped queries below.
+
+| Command or check | Result |
+| --- | --- |
+| `make format && git status --short` before documentation edits | Spotless succeeded. The working tree was clean. |
+| `DOCKER_HOST=tcp://127.0.0.1:9 make test` | 349 passed with zero failures, errors or skips. |
+| `make docs` | 1 passed with zero failures, errors or skips. Generated the module diagrams and canvases. |
+| `make verify` | 349 unit and 816 integration tests passed with zero failures, errors or skips. Both smoke token modes passed. OpenAPI matched the live contract and oasdiff found no breaking changes. Wall time was 5 min 27 s, below the 15-minute QA-13 limit. |
+| `make isolation` | 7 unit and 97 integration checks passed with zero failures, errors or skips. The report check found fresh results for both suites, both catalog classes and both negative test classes. |
+| `make reset && make up && make run` | Used fresh volumes in disposable project `lalom11proof20261215`. Five services and the local backend started. Flyway applied V1–V14. |
+| `make seed && make seed` | Both organizations and all three DMs reported “nothing to do” on the second run. |
+| Send, retry and read with dev-realm tokens | Mehmet received 201 then 200 for the same message ID. Ines read the same text and sequence 41. |
+| Read with Ahmed’s token | `404 CONVERSATION_NOT_FOUND`. |
+| Read with Gus’s token | `404 ORGANIZATION_NOT_FOUND`. |
+| PostgreSQL as `lalo_app` | 0 unscoped messages. 121 messages with Acme scope, split into DMs of 40, 40 and 41 messages. |
+| Chat grants and policies | All 19 tables belonged to `lalo_owner` and had RLS enabled without FORCE. Three parent policies covered `lalo_app`, which had SELECT, INSERT and UPDATE on the parents, no DELETE or TRUNCATE, and no BYPASSRLS. |
+| Incomplete Modulith publications | 0. |
+
+The disposable project used distinct loopback ports for the backend and Compose services.
+Its volumes were removed after the proof and pre-existing containers stayed running.
+Token requests used the remapped Keycloak endpoint with the same grant and client as `make token`.
+The handoff, agent instructions, development guide and C4 model follow the repository’s local
+document convention. This report is the committed record of the changes and proof.
