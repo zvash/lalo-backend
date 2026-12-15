@@ -72,8 +72,12 @@ public final class NoData {
     }
 
     public List<String> hidden(Reply actual, Reply reference, String code) {
-        var issues = denied(actual, 404, code);
-        for (String s : denied(reference, 404, code)) issues.add("reference " + s);
+        return hidden(actual, reference, 404, code);
+    }
+
+    public List<String> hidden(Reply actual, Reply reference, int status, String code) {
+        var issues = denied(actual, status, code);
+        for (String s : denied(reference, status, code)) issues.add("reference " + s);
         if (actual.status() != reference.status()
                 || !actual.headers().headerNames().equals(reference.headers().headerNames())
                 || !normalized(actual).equals(normalized(reference))) issues.add("N6 mismatch");

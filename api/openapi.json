@@ -150,6 +150,49 @@
         "required" : [ "role" ],
         "type" : "object"
       },
+      "ConversationResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "DIRECT", "GROUP" ],
+            "type" : "string"
+          },
+          "lastMessageAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "lastReadSeq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastSeq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "otherUserId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "CreateDirectRequest" : {
+        "properties" : {
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "userId" ],
+        "type" : "object"
+      },
       "CreateOrganizationRequest" : {
         "properties" : {
           "description" : {
@@ -1191,6 +1234,152 @@
         "summary" : "Read the organization security audit log",
         "tags" : [ "audit-log-controller" ],
         "x-lalo-permission" : "AUDIT_READ"
+      }
+    },
+    "/v1/orgs/{orgId}/conversations/direct" : {
+      "post" : {
+        "description" : "Returns your direct conversation or creates it. You can still open it after the other person leaves. Choosing yourself gives 400 VALIDATION_FAILED (SELF). Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "direct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateDirectRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "The existing DM."
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "A new DM. Location points to it.",
+            "headers" : {
+              "Location" : {
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "NOT_ACTIVE_MEMBERS. Choose an active member for a new conversation."
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "conversation-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      }
+    },
+    "/v1/orgs/{orgId}/conversations/{id}" : {
+      "get" : {
+        "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "get_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND or CONVERSATION_NOT_FOUND."
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "conversation-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/invitations" : {

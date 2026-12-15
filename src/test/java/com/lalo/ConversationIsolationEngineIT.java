@@ -64,6 +64,7 @@ class ConversationIsolationEngineIT {
     void missing() {
         var cases = new ArrayList<ConversationCase>(List.of(
                 secure, list, leak, messages, new ById("GET /v1/probe/conversations/{id}", Set.of(Kind.DIRECT), null)));
+        cases.addAll(ConversationIsolationCatalog.CASES);
         assertThat(findings(doc, cases)).containsExactly("No conversation case for " + broken.key());
         cases.add(broken);
         assertThat(findings(doc, cases)).isEmpty();

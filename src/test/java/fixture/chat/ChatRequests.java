@@ -1,0 +1,30 @@
+package fixture.chat;
+
+import com.lalo.shared.*;
+import fixture.identity.AccessRequests;
+import java.util.Map;
+import org.springframework.http.*;
+
+public class ChatRequests extends AccessRequests {
+    public ChatRequests(int port) {
+        super(port);
+    }
+
+    public static String path(OrgId org) {
+        return "/v1/orgs/" + org.value() + "/conversations/";
+    }
+
+    public ResponseEntity<String> direct(OrgId org, UserId peer) {
+        return open(org, Map.of("userId", peer.value()), MediaType.APPLICATION_JSON);
+    }
+
+    public ResponseEntity<String> open(OrgId org, Object body, MediaType type) {
+        return client.post()
+                .uri(path(org) + "direct")
+                .headers(h -> h.setBearerAuth(token))
+                .contentType(type)
+                .body(body)
+                .retrieve()
+                .toEntity(String.class);
+    }
+}

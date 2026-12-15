@@ -34,6 +34,21 @@ public record IsolationCatalog(List<IsolationCase> cases) {
                     if (!names.add(p.name()) || !t.resources().containsKey(p.name()))
                         issues.add(key + ": choose a Resource for " + p.name() + ".");
                 }
+                try {
+                    for (String pointer : doc.bodyResources(op)) {
+                        names.add(pointer);
+                        if (!t.resources().containsKey(pointer))
+                            issues.add(key + ": choose a Resource for " + pointer + ".");
+                        String value = ApiDocument.JSON
+                                .valueToTree(t.body())
+                                .at(pointer)
+                                .asString("");
+                        if (!UUID.fromString(value).toString().equalsIgnoreCase(value))
+                            issues.add(key + ": invalid body UUID.");
+                    }
+                } catch (IllegalArgumentException ex) {
+                    issues.add(key + ": invalid body resource or schema.");
+                }
                 if (!names.containsAll(t.resources().keySet())) issues.add(key + ": remove unused resources.");
             } else {
                 var check = entry instanceof Token t ? t.check() : ((OwnData) entry).check();

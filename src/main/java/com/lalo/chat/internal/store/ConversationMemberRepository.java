@@ -45,4 +45,29 @@ public class ConversationMemberRepository {
                 .optional()
                 .isPresent();
     }
+
+    public void insertDirectPair(OrgId org, ConversationId id, UserId caller, UserId other) {
+        scope.require(org);
+        jdbc.sql("""
+                insert into chat.conversation_member (org_id, conversation_id, user_id)
+                values (:org, :id, :caller), (:org, :id, :other)
+                """)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("caller", caller.value())
+                .param("other", other.value())
+                .update();
+    }
+
+    public List<UserId> activeIds(OrgId org, ConversationId id) {
+        scope.require(org);
+        return jdbc.sql("""
+                select user_id from chat.conversation_member
+                where org_id = :org and conversation_id = :id and status = 'ACTIVE' order by user_id
+                """)
+                .param("org", org.value())
+                .param("id", id.value())
+                .query((rs, n) -> new UserId(rs.getObject(1, UUID.class)))
+                .list();
+    }
 }

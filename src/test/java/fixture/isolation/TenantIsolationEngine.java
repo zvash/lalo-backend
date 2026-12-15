@@ -159,7 +159,7 @@ public final class TenantIsolationEngine {
                     ids.put(key, a.get(key));
                     var r = w.http.request(op, actor, w.b, ids, t.body());
                     ids.put(key, UUID.randomUUID().toString());
-                    return privacy.hidden(r, w.http.request(op, actor, w.b, ids, t.body()), res.notFound);
+                    return privacy.hidden(r, w.http.request(op, actor, w.b, ids, t.body()), res.status, res.code);
                 });
         });
         if (!op.method().equals("GET") || !a.isEmpty()) return;

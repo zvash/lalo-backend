@@ -20,6 +20,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
+            // Keep Tomcat's 100th request from adding Connection: close to just one reply in a pair.
+            "server.tomcat.max-keep-alive-requests=-1",
             "springdoc.api-docs.enabled=true",
             "springdoc.packages-to-scan=com.lalo,fixture.isolation.leaky",
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/",
