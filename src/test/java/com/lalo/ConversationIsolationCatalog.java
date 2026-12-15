@@ -13,5 +13,6 @@ final class ConversationIsolationCatalog {
                     "POST /v1/orgs/{orgId}/conversations/{id}/messages",
                     Set.of(Kind.DIRECT),
                     Map.of("clientMessageId", "0193a2c4-9999-7000-8000-0123456789ab", "text", "Intruder")),
-            new ById("GET /v1/orgs/{orgId}/conversations/{id}", Set.of(Kind.DIRECT), null));
+            new ById("GET /v1/orgs/{orgId}/conversations/{id}", Set.of(Kind.DIRECT), null),
+            new ById("GET /v1/orgs/{orgId}/conversations/{id}/messages", Set.of(Kind.DIRECT), null));
 }

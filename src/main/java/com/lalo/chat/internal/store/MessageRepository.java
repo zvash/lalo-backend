@@ -3,6 +3,8 @@ package com.lalo.chat.internal.store;
 import com.lalo.chat.internal.message.MessageView;
 import com.lalo.shared.*;
 import java.util.*;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -10,12 +12,55 @@ import org.springframework.stereotype.Repository;
 public class MessageRepository {
     private static final String COLUMNS =
             "id, seq, kind, sender_id, client_msg_id as client_message_id, body, version, created_at, edited_at, deleted_at";
+    private static final SimplePropertyRowMapper<MessageView> MESSAGE_ROW =
+            new SimplePropertyRowMapper<>(MessageView.class);
     private final OrgScope scope;
     private final JdbcClient jdbc;
 
     MessageRepository(OrgScope scope, JdbcClient jdbc) {
         this.scope = scope;
         this.jdbc = jdbc;
+    }
+
+    public Optional<List<MessageView>> visibleRange(
+            OrgId org, ConversationId id, UserId caller, @Nullable Long beforeSeq, @Nullable Long afterSeq, int limit) {
+        scope.require(org);
+        var order = afterSeq == null ? "desc" : "asc";
+        var query = jdbc.sql("""
+                select page.*
+                from chat.conversation c
+                join chat.conversation_member m on m.conversation_id = c.id and m.org_id = c.org_id
+                left join lateral (
+                    select %s from chat.message
+                    where org_id = c.org_id and conversation_id = c.id
+                    %s
+                    %s
+                    order by seq %s limit :limit
+                ) page on true
+                where c.org_id = :org and c.id = :id and c.status = 'ACTIVE'
+                  and m.user_id = :caller and m.status = 'ACTIVE'
+                order by page.seq %s
+                """.formatted(
+                                COLUMNS,
+                                beforeSeq == null ? "" : "and seq < :beforeSeq",
+                                afterSeq == null ? "" : "and seq > :afterSeq",
+                                order,
+                                order))
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("caller", caller.value())
+                .param("limit", limit);
+        if (beforeSeq != null) query.param("beforeSeq", beforeSeq);
+        if (afterSeq != null) query.param("afterSeq", afterSeq);
+        return query.query(rs -> {
+            if (!rs.next()) return Optional.empty();
+            if (rs.getObject("id") == null) return Optional.of(List.of());
+            var rows = new ArrayList<MessageView>();
+            do {
+                rows.add(MESSAGE_ROW.mapRow(rs, rows.size()));
+            } while (rs.next());
+            return Optional.of(rows);
+        });
     }
 
     public Optional<MessageView> findSent(OrgId org, ConversationId id, UserId sender, UUID clientMessageId) {

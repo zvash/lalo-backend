@@ -68,6 +68,25 @@ public class ChatRows {
             """).params(org.value(), user.value(), count).update();
     }
 
+    public void messages(OrgId org, ConversationId id, UserId sender, int count) {
+        jdbc.sql("""
+            with conversation as (
+                update chat.conversation
+                set last_seq = :count, last_message_at = now()
+                where org_id = :org and id = :id
+                returning id, org_id, last_message_at
+            )
+            insert into chat.message (conversation_id, org_id, seq, id, kind, sender_id, client_msg_id, body, created_at)
+            select c.id, c.org_id, n, uuidv7(), 'USER', :sender, uuidv7(), 'Test message', c.last_message_at
+            from conversation c cross join generate_series(1, :count) n
+            """)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("sender", sender.value())
+                .param("count", count)
+                .update();
+    }
+
     public void clear(OrgId org) {
         jdbc.sql("delete from chat.conversation_member where org_id=?")
                 .param(org.value())
