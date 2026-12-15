@@ -470,6 +470,50 @@
         },
         "type" : "object"
       },
+      "MessageResponse" : {
+        "properties" : {
+          "clientMessageId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "deletedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "editedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "kind" : {
+            "enum" : [ "USER", "SYSTEM" ],
+            "type" : "string"
+          },
+          "senderId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "seq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "MyMembershipResponse" : {
         "properties" : {
           "name" : {
@@ -569,6 +613,21 @@
           }
         },
         "required" : [ "code", "status", "title", "traceId", "type" ],
+        "type" : "object"
+      },
+      "SendMessageRequest" : {
+        "properties" : {
+          "clientMessageId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "text" : {
+            "maxLength" : 10000,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "clientMessageId", "text" ],
         "type" : "object"
       },
       "UpdateMeRequest" : {
@@ -1379,6 +1438,93 @@
           }
         },
         "tags" : [ "conversation-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      }
+    },
+    "/v1/orgs/{orgId}/conversations/{id}/messages" : {
+      "post" : {
+        "description" : "Send plain text in UTF-8. Leave non-ASCII characters unescaped to stay within the request size limit. Reuse the clientMessageId to retrieve an earlier send, even if the new text differs. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "send",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "The stored message."
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "The new message."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND or CONVERSATION_NOT_FOUND."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "PARTICIPANT_NOT_ACTIVE. The other person has left the organization. This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "message-controller" ],
         "x-lalo-permission" : "CHAT_USE"
       }
     },

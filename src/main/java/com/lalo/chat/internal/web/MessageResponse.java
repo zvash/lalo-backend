@@ -1,0 +1,39 @@
+package com.lalo.chat.internal.web;
+
+import com.lalo.chat.internal.message.MessageView;
+import com.lalo.chat.internal.message.MessageView.MessageKind;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+record MessageResponse(
+        UUID id,
+        long seq,
+        MessageKind kind,
+        @Schema(types = {"string", "null"}) @Nullable UUID senderId,
+        @Schema(types = {"string", "null"}) @Nullable UUID clientMessageId,
+        @Schema(types = {"string", "null"}) @Nullable String text,
+        int version,
+        Instant createdAt,
+        @Schema(types = {"string", "null"}) @Nullable Instant editedAt,
+        @Schema(types = {"string", "null"}) @Nullable Instant deletedAt) {
+    static MessageResponse of(MessageView row) {
+        return new MessageResponse(
+                row.id(),
+                row.seq(),
+                row.kind(),
+                row.senderId(),
+                row.clientMessageId(),
+                row.body(),
+                row.version(),
+                row.createdAt(),
+                row.editedAt(),
+                row.deletedAt());
+    }
+
+    @Override
+    public String toString() {
+        return "MessageResponse[id=" + id + ", seq=" + seq + "]";
+    }
+}
