@@ -1837,6 +1837,90 @@
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}" : {
+      "delete" : {
+        "description" : "Deletes the text of your own message. The message keeps its place. Apps show \"This message was deleted\" when deletedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "messageId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER or FORBIDDEN. You can only change your own messages. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND, CONVERSATION_NOT_FOUND or MESSAGE_NOT_FOUND."
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "message-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      },
       "patch" : {
         "description" : "Changes the text of your own message. The same text rules as a send apply. Apps show the label \"edited\" when editedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
         "operationId" : "edit",

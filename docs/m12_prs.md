@@ -1,6 +1,6 @@
 # Milestone 12 — Conversation list, read state, edit and delete: PR plan
 
-**Milestone 12 in progress · PRs 0–5 complete.** PR 6 is next. See [Reports](#reports).
+**Milestone 12 in progress · PRs 0–6 complete.** PR 7 is next. See [Reports](#reports).
 
 Planning baseline: AGENTS.md; TRD-v3 0.3.15 §6.4 (Chat, MemberDirectory, ConversationAccess), §6.5
 (MessageEdited, MessageDeleted, ConversationRead, delivery and retries), §7.2, §7.3, §7.4, §7.6, §8.3, §8.4, §8.8,
@@ -182,7 +182,7 @@ src/test/java/com/lalo/TenantIsolationCatalog.java, ConversationIsolationCatalog
 | 3 | `m12/pr03` | **Complete** · Conversation list with cursor and `kind`; list isolation cases and engine changes | 2 |
 | 4 | `m12/pr04` | **Complete** · `PUT …/read`, `ConversationRead`, F3 step 6 and read isolation cases | 3 |
 | 5 | `m12/pr05` | **Complete** · Edit, `MessageEdited`, shared change path; message isolation (`A_MESSAGE`, engine) | 2 |
-| 6 | `m12/pr06` | Delete, `MessageDeleted`, no text left after delete | 5 |
+| 6 | `m12/pr06` | **Complete** · Delete, `MessageDeleted`, no text left after delete | 5 |
 | 7 | `m12/pr07` | Platform handoff, documents, clean local acceptance and reports | all |
 
 PR 4 needs the list from PR 3 for F3 step 6. PR 5 can start after PR 2.
@@ -1423,3 +1423,7 @@ Added PUT read, strict integer validation, the event, isolation cases and HTTP c
 ### PR 5 — Edit sender messages under conversation locks, 15 December 2026
 
 Added PATCH, scoped lookup, versioned updates, recipient filtering and both isolation cases. The live isolation suite now executes the list case as well as registering it. Explicitly documented PATCH 200 after checking the generated schema. `make openapi`, Docker-free `make test` (354) and the Step 5.6 selection (132) passed. Ten contending edits produced versions 2–11. Exit, rollback, message substitution, quota, Scenario and INFO/DEBUG privacy checks passed.
+
+### PR 6 — Delete message text and preserve sequence history, 15 December 2026
+
+DELETE clears live text and advances the version once. Added both catalog cases and HTTP requests. `make openapi`, Docker-free `make test` (354) and the Step 6.5 integration selection (200) passed. Ten parallel deletes produced one event. Both edit/delete orders, exit races, repeated requests, mixed quotas and the schema grants passed. The canary was absent from live messages, publication rows and captured logs. History, retry and preview kept the tombstone.

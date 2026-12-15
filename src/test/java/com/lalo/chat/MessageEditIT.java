@@ -72,9 +72,7 @@ class MessageEditIT extends SendFixture {
         exit(false, false);
         body(edit(id, "Updated"), 200);
         assertThat(events.edits(dm).getFirst().participantIds()).containsExactly(a.user);
-        owner.sql("update chat.message set deleted_at=now(),body=null where id=?")
-                .param(id)
-                .update();
+        body(delete(id), 200);
         problem(edit(id, "other"), 409, "MESSAGE_DELETED");
     }
 

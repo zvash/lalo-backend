@@ -16,6 +16,9 @@ final class TenantIsolationCatalog {
                     .resource("id", A_CONVERSATION)
                     .resource("messageId", A_MESSAGE)
                     .body(Map.of("text", "Intruder")),
+            tenant("DELETE /v1/orgs/{orgId}/conversations/{id}/messages/{messageId}")
+                    .resource("id", A_CONVERSATION)
+                    .resource("messageId", A_MESSAGE),
             tenant("GET /v1/orgs/{orgId}/conversations"),
             tenant("POST /v1/orgs/{orgId}/conversations/direct")
                     .body(Map.of("userId", "0193a2c4-3333-7000-8000-0123456789ab"))

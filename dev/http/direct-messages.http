@@ -38,3 +38,14 @@ Authorization: Bearer {{inviteeToken}}
 Content-Type: application/json
 
 {"lastReadSeq": {{lastSeq}}}
+
+### Edit your message. Set messageId to the id from the send response.
+PATCH {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages/{{messageId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"text":"Welcome, Ines!"}
+
+### Delete your message. The response keeps the sequence number and has null text.
+DELETE {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages/{{messageId}}
+Authorization: Bearer {{token}}

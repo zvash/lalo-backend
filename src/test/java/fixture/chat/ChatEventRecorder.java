@@ -64,4 +64,17 @@ public class ChatEventRecorder {
     public List<MessageEdited> edits(UUID id) {
         return edits.stream().filter(e -> e.conversationId().value().equals(id)).toList();
     }
+
+    private final ConcurrentLinkedQueue<MessageDeleted> deletes = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void deleted(MessageDeleted e) {
+        recordAfterCommit(deletes, e);
+    }
+
+    public List<MessageDeleted> deletes(UUID id) {
+        return deletes.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
 }

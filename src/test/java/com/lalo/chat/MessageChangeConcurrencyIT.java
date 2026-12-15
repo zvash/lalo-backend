@@ -53,37 +53,87 @@ class MessageChangeConcurrencyIT extends HighQuotaSendFixture {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void exitFirst(boolean remove) throws Exception {
+    @CsvSource({"true,true", "false,true", "true,false", "false,false"})
+    void exitFirst(boolean remove, boolean deleting) throws Exception {
         var id = post(dm);
         var before = snapshot(dm);
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var future = tx.execute(status -> {
                 exit(true, remove);
-                var pending = pool.submit(() -> edit(id, "New"));
+                var pending = pool.submit(() -> deleting ? delete(id) : edit(id, "New"));
                 awaitBlocked();
                 return pending;
             });
             problem(future.get(), 403, "NOT_A_MEMBER");
             assertThat(snapshot(dm)).isEqualTo(before);
             assertThat(events.edits(dm)).isEmpty();
+            assertThat(events.deletes(dm)).isEmpty();
         }
     }
 
     @ParameterizedTest
-    @CsvSource({"true,true", "false,true", "true,false", "false,false"})
-    void editFirst(boolean remove, boolean rollback) throws Exception {
+    @CsvSource({
+        "true,true,true",
+        "true,true,false",
+        "true,false,true",
+        "true,false,false",
+        "false,true,true",
+        "false,true,false",
+        "false,false,true",
+        "false,false,false"
+    })
+    void changeFirst(boolean remove, boolean rollback, boolean deleting) throws Exception {
         var id = post(dm);
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var future = tx.execute(status -> {
-                changes.edit(org, a.user, new ConversationId(dm), id, "New");
+                if (deleting) changes.delete(org, a.user, new ConversationId(dm), id);
+                else changes.edit(org, a.user, new ConversationId(dm), id, "New");
                 var pending = pool.submit(() -> exit(true, remove));
                 awaitBlocked();
                 if (rollback) status.setRollbackOnly();
                 return pending;
             });
             future.get();
-            assertThat(events.edits(dm)).hasSize(rollback ? 0 : 1);
+            assertThat(events.edits(dm)).hasSize(rollback || deleting ? 0 : 1);
+            assertThat(events.deletes(dm)).hasSize(rollback || !deleting ? 0 : 1);
+        }
+    }
+
+    @Test
+    void simultaneousDeletes() throws Exception {
+        var id = post(dm);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var barrier = new CyclicBarrier(10);
+            var tasks = new ArrayList<Future<JsonNode>>();
+            for (int i = 0; i < 10; i++)
+                tasks.add(pool.submit(() -> {
+                    barrier.await();
+                    return body(delete(id), 200);
+                }));
+            var tombstone = tasks.getFirst().get();
+            assertThat(tombstone.get("version").asInt()).isEqualTo(2);
+            for (var task : tasks) assertThat(task.get()).isEqualTo(tombstone);
+            assertThat(events.deletes(dm)).hasSize(1);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void competingChanges(boolean editWins) throws Exception {
+        var id = post(dm);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var pending = tx.execute(status -> {
+                if (editWins) changes.edit(org, a.user, new ConversationId(dm), id, "Changed");
+                else changes.delete(org, a.user, new ConversationId(dm), id);
+                var future = pool.submit(() -> editWins ? delete(id) : edit(id, "Changed"));
+                awaitBlocked();
+                return future;
+            });
+            if (editWins)
+                assertThat(body(pending.get(), 200).get("version").asInt()).isEqualTo(3);
+            else problem(pending.get(), 409, "MESSAGE_DELETED");
+            assertThat(events.deletes(dm)).hasSize(1);
+            assertThat(body(send(dm, key), 200).get("text").isNull()).isTrue();
         }
     }
 }

@@ -11,6 +11,7 @@ final class ConversationIsolationCatalog {
                     "PATCH /v1/orgs/{orgId}/conversations/{id}/messages/{messageId}",
                     Set.of(Kind.DIRECT),
                     Map.of("text", "Intruder")),
+            new ById("DELETE /v1/orgs/{orgId}/conversations/{id}/messages/{messageId}", Set.of(Kind.DIRECT), null),
             new Listing("GET /v1/orgs/{orgId}/conversations", "/id"),
             new NoConversation(
                     "POST /v1/orgs/{orgId}/conversations/direct",

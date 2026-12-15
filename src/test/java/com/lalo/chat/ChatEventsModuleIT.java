@@ -144,4 +144,30 @@ class ChatEventsModuleIT {
         assertThatThrownBy(() -> changes.edit(org, sender, id, key, "Other")).hasMessage("MESSAGE_NOT_FOUND");
         assertThat(events.ofType(MessageEdited.class)).hasSize(1);
     }
+
+    @Test
+    void deleteOnce(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired DirectConversationService conversations,
+            @Autowired MessageService messages,
+            @Autowired com.lalo.chat.internal.message.MessageChangeService changes) {
+        var org = new OrgId(UUID.randomUUID());
+        var sender = new UserId(UUID.randomUUID());
+        var peer = new UserId(UUID.randomUUID());
+        for (var user : List.of(sender, peer)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(
+                conversations.openDirect(org, sender, peer).conversation().id());
+        var key = UUID.randomUUID();
+        var mid = messages.send(org, sender, id, key, "Hello").message().id();
+        scenario.stimulate(() -> changes.delete(org, sender, id, mid))
+                .andWaitForEventOfType(MessageDeleted.class)
+                .matching(e -> e.messageId().equals(mid))
+                .toArrive();
+        changes.delete(org, sender, id, mid);
+        assertThatThrownBy(() -> changes.edit(org, sender, id, mid, "Other")).hasMessage("MESSAGE_DELETED");
+        assertThat(events.ofType(MessageDeleted.class)).hasSize(1);
+        assertThat(events.ofType(MessageEdited.class)).isEmpty();
+    }
 }

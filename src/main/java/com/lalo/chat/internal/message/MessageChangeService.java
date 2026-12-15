@@ -68,4 +68,20 @@ public class MessageChangeService {
                 edited.editedAt())); // Q14 a
         return edited;
     }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public MessageView delete(OrgId org, UserId caller, ConversationId id, UUID messageId) {
+        var target = lockOwnMessage(org, caller, id, messageId); // the same checks as edit (Q10)
+        if (target.message().deletedAt() != null) return target.message(); // Q8 c
+        var deleted = messages.delete(org, id, messageId, caller);
+        events.publishEvent(new MessageDeleted(
+                deleted.id(),
+                id,
+                org,
+                deleted.seq(),
+                deleted.version(),
+                recipients.of(org, target.participants(), caller),
+                deleted.deletedAt()));
+        return deleted;
+    }
 }

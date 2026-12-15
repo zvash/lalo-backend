@@ -132,4 +132,23 @@ returning
                 .query(MESSAGE_ROW)
                 .single();
     }
+
+    public MessageView delete(OrgId org, ConversationId id, UUID messageId, UserId caller) {
+        scope.require(org);
+        return jdbc.sql("""
+-- Q8 b, d. The text goes in the same statement that marks the deletion (V14 check, F8).
+update chat.message
+   set body = null, version = version + 1,
+       deleted_at = greatest(clock_timestamp(), created_at, coalesce(edited_at, created_at))
+ where org_id = :org and conversation_id = :id and id = :messageId
+   and kind = 'USER' and sender_id = :caller and deleted_at is null
+returning
+""" + COLUMNS)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("messageId", messageId)
+                .param("caller", caller.value())
+                .query(MESSAGE_ROW)
+                .single();
+    }
 }

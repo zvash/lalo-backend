@@ -58,4 +58,12 @@ public class ChatRequests extends AccessRequests {
                 .retrieve()
                 .toEntity(String.class);
     }
+
+    public ResponseEntity<String> deleteMessage(OrgId org, UUID id, Object message) {
+        return client.delete()
+                .uri(path(org) + id + "/messages/" + message)
+                .headers(h -> h.setBearerAuth(token))
+                .retrieve()
+                .toEntity(String.class);
+    }
 }

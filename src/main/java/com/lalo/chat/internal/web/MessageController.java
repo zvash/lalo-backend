@@ -102,4 +102,22 @@ class MessageController {
                 ConversationIds.parse(messageId, "messageId"),
                 request.text()));
     }
+
+    @Operation(
+            description = "Deletes the text of your own message. The message keeps its place. "
+                    + "Apps show \"This message was deleted\" when deletedAt is set.")
+    @RateLimited("message-send") // Q11 b
+    @RequiresPermission(Permission.CHAT_USE)
+    @DeleteMapping("/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}")
+    MessageResponse delete(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String messageId) {
+        return MessageResponse.of(changes.delete(
+                new OrgId(orgId),
+                me.userId(),
+                ConversationIds.parse(id),
+                ConversationIds.parse(messageId, "messageId")));
+    } // 200 with the tombstone (Q8 a)
 }

@@ -43,10 +43,9 @@ class ChatLogPrivacyIT {
         f.body(f.edit(mid, text + "updated"), 200);
         f.body(f.b.edit(f.org, f.dm, mid, Map.of("text", text)), 403);
         f.body(f.edit(mid, text.repeat(300)), 400);
-        f.owner
-                .sql("update chat.message set body=null,deleted_at=now() where id=?")
-                .param(mid)
-                .update();
+        f.body(f.delete(mid), 200);
+        f.body(f.delete(mid), 200);
+        f.body(f.b.deleteMessage(f.org, f.dm, mid), 403);
         f.body(f.edit(mid, text), 409);
         f.body(f.a.send(f.org, f.dm, data), 200);
         f.body(f.a.send(f.org, f.dm, Map.of("text", text)), 400);

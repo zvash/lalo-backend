@@ -151,4 +151,8 @@ abstract class SendFixture {
                 .params(id, a.user.value())
                 .update();
     }
+
+    ResponseEntity<String> delete(UUID id) {
+        return a.deleteMessage(org, dm, id);
+    }
 }
