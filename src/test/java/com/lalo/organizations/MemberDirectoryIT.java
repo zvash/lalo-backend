@@ -29,6 +29,43 @@ class MemberDirectoryIT {
     MemberDirectory directory;
 
     @Test
+    void activeOrganizationsReflectCurrentMembershipAndOrganizationStatus() {
+        var second = new OrgId(UUID.randomUUID());
+        var other = new UserId(UUID.randomUUID());
+        var unknown = new UserId(UUID.randomUUID());
+        rows.put(org, user, OWNER, ACTIVE);
+        rows.put(second, user, MEMBER, ACTIVE);
+        rows.put(second, other, OWNER, ACTIVE);
+        var users = List.of(user, other, user, unknown);
+        assertThat(directory.activeOrganizations(user)).containsExactlyInAnyOrder(org, second);
+        assertThat(directory.activeOrganizations(unknown)).isEmpty();
+        assertThat(directory.activeOrganizations(users))
+                .isEqualTo(Map.of(user, Set.of(org, second), other, Set.of(second), unknown, Set.of()));
+
+        rows.put(second, user, MEMBER, LEFT);
+        rows.put(org, other, MEMBER, REMOVED);
+        assertThat(directory.activeOrganizations(users))
+                .isEqualTo(Map.of(user, Set.of(org), other, Set.of(second), unknown, Set.of()));
+
+        rows.organizationStatus(org, "SUSPENDED");
+        rows.organizationStatus(second, "DELETING");
+        assertThat(directory.activeOrganizations(user)).isEmpty();
+        assertThat(directory.activeOrganizations(users))
+                .isEqualTo(Map.of(user, Set.of(), other, Set.of(), unknown, Set.of()));
+    }
+
+    @Test
+    void activeOrganizationsLimitsDistinctUsersOnly() {
+        assertThat(directory.activeOrganizations(List.of())).isEmpty();
+        var ids = new ArrayList<UserId>();
+        for (int i = 0; i < 1000; i++) ids.add(new UserId(UUID.randomUUID()));
+        ids.add(ids.getFirst());
+        assertThat(directory.activeOrganizations(ids)).hasSize(1000);
+        ids.add(user);
+        assertThatIllegalArgumentException().isThrownBy(() -> directory.activeOrganizations(ids));
+    }
+
+    @Test
     void filters() {
         var former = new UserId(UUID.randomUUID());
         var other = new UserId(UUID.randomUUID());

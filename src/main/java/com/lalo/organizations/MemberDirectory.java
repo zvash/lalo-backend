@@ -17,6 +17,13 @@ public interface MemberDirectory {
 
     boolean isActiveMember(OrgId orgId, UserId userId);
 
+    /** Active organizations where this user is an active member. Empty for unknown users. */
+    Set<OrgId> activeOrganizations(UserId userId);
+
+    /** Includes every requested user, even those with no active organizations.
+     * Throws IllegalArgumentException above MAX_IDS distinct users. */
+    Map<UserId, Set<OrgId>> activeOrganizations(Collection<UserId> userIds);
+
     /** The given users who are active members now. Throws IllegalArgumentException above MAX_IDS. */
     Set<UserId> activeMembers(OrgId orgId, Collection<UserId> userIds);
 
