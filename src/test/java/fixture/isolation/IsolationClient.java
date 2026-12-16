@@ -26,10 +26,12 @@ public class IsolationClient {
         messageAttempts.merge(actor, 1, Integer::sum);
     }
 
+    public final int port;
     private final RestClient client;
     private final TokenSource tokens;
 
     public IsolationClient(int port, TokenSource tokens) {
+        this.port = port;
         client = ProbeConfiguration.client(port);
         this.tokens = tokens;
     }

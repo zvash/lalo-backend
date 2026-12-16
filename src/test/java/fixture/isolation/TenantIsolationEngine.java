@@ -106,6 +106,14 @@ public final class TenantIsolationEngine {
         var ticket = body.path("ticket").asString("");
         require(ticket.matches("[A-Za-z0-9_-]{43}"), "ticket format");
         require(w.id(actor).equals(redis.opsForValue().get(ValkeyProbe.ticketKey(ticket))), "ticket owner");
+        try (var socket = new fixture.realtime.RealtimeClient(w.http.port, ticket)) {
+            var ids = socket.ready();
+            var expected = new java.util.HashSet<String>();
+            for (var row : w.http.pages(actor, "/v1/orgs"))
+                expected.add(row.get("id").asString());
+            for (var id : ids) require(expected.remove(id.asString()), "unexpected socket membership");
+            require(expected.isEmpty(), "missing socket membership");
+        }
         return privacy.scan(response);
     }
 
