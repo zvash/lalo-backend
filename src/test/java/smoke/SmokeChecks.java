@@ -141,6 +141,73 @@ public final class SmokeChecks implements AutoCloseable {
                 "Owner member list");
         output.accept("PASS F2.5 ORG-05 active membership");
         output.accept("SKIP F2.6 member search (milestone 17)");
+        direct(owner, guest, org);
+    }
+
+    private RealtimeSocket open(Account user) {
+        return new RealtimeSocket(
+                target,
+                api.write("POST", "realtime/tickets", user.token, Map.of(), 200)
+                        .get("ticket")
+                        .asString());
+    }
+
+    private void direct(Account owner, Account guest, String org) {
+        step = "F3.1";
+        output.accept("SKIP F3.1 member search (milestone 17)");
+        String base = "orgs/" + org;
+        var member = api.get(base + "/members?status=ACTIVE", owner.token)
+                .get("items")
+                .valueStream()
+                .filter(row -> row.get("userId").equals(guest.profile.get("userId")))
+                .findFirst()
+                .orElseThrow();
+        output.accept("PASS F3.1 member list");
+        step = "F3.2";
+        var list = base + "/conversations";
+        var peer = Map.of("userId", member.get("userId"));
+        var id = api.write("POST", list + "/direct", owner.token, peer, 201).get("id");
+        check(
+                id.equals(api.write("POST", list + "/direct", owner.token, peer, 200)
+                        .get("id")),
+                "DM identity");
+        output.accept("PASS F3.2 CHT-01");
+        step = "F3.WS";
+        try (var receiver = open(guest);
+                var echo = open(owner)) {
+            for (var socket : List.of(receiver, echo)) socket.next("session.ready", System.nanoTime() + 5000000000L);
+            receiver.rejectReuse();
+            output.accept("PASS F3.WS tickets and connections");
+            step = "F3.3–F3.5";
+            String path = list + "/" + id.asString();
+            long end = System.nanoTime() + 5000000000L;
+            var posted = api.write(
+                    "POST",
+                    path + "/messages",
+                    owner.token,
+                    Map.of("clientMessageId", UUID.randomUUID(), "text", "Welcome to the team!"),
+                    201);
+            check(posted.get("seq").asLong() == 1, "First sequence");
+            for (var socket : List.of(receiver, echo)) {
+                var push = socket.next("message.created", end).get("message");
+                check(push.get("id").equals(posted.get("id")) && push.get("seq").asLong() == 1, "Message identity");
+            }
+            output.accept("PASS F3.3–F3.5 CHT-05");
+            step = "F3.6";
+            var item = api.get(list, guest.token).at("/items/0");
+            check(id.equals(item.get("id")) && item.get("unreadCount").asLong() == 1, "Unread");
+            var read = api.write("PUT", path + "/read", guest.token, Map.of("lastReadSeq", item.get("lastSeq")), 200);
+            check(read.get("unreadCount").asLong() == 0, "Read");
+            var frame = receiver.next("conversation.read", System.nanoTime() + 5000000000L);
+            check(
+                    id.equals(frame.get("conversationId"))
+                            && frame.get("lastReadSeq").asLong() == 1,
+                    "Private read");
+            long quiet = System.nanoTime() + 3000000000L;
+            echo.quiet(quiet);
+            receiver.quiet(quiet);
+            output.accept("PASS F3.6 CHT-11");
+        }
     }
 
     private void reset(Account owner) {

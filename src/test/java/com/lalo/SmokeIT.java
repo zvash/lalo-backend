@@ -19,7 +19,8 @@ import smoke.SmokeChecks;
 class SmokeIT {
     @ParameterizedTest(name = "{index} {0}")
     @ValueSource(strings = {"password:lalo-dev-cli", "pkce:lalo-web:http://127.0.0.1:3000/callback"})
-    @DisplayName("F1 F2 ID-01 ID-02 ID-03 ID-05 USR-01 ORG-01 ORG-03 ORG-05 ORG-06 with fresh accounts")
+    @DisplayName(
+            "F1 F2 F3 CHT-05 CHT-11 ID-01 ID-02 ID-03 ID-05 USR-01 ORG-01 ORG-03 ORG-05 ORG-06 with fresh accounts")
     void smoke(String tokens, @LocalServerPort int port, @Autowired SmokeStack.Services services) {
         try (var checks = new SmokeChecks(services.target(port, tokens), System.out::println)) {
             checks.run();

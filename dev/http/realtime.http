@@ -1,0 +1,9 @@
+### Use IntelliJ HTTP Client on the local stack. In VS Code use make watch USER=ines.
+# Keep the ticket private. Run both requests within 30 seconds.
+POST {{baseUrl}}/v1/realtime/tickets
+Authorization: Bearer {{inviteeToken}}
+
+> {% client.global.set("socketTicket", response.body.ticket); %}
+
+### Wait for session.ready before sending a DM. Do not send application frames.
+WEBSOCKET ws://localhost:8080/v1/realtime?ticket={{socketTicket}}
