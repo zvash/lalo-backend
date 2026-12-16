@@ -1,0 +1,4 @@
+{
+  "connections": 5000, "devices": 2, "ramp": 300, "settle": 5, "hold": 600, "drain": 10,
+  "rate": 50, "senderVus": 80, "receipt": 0.999, "httpFailure": 0.001
+}
