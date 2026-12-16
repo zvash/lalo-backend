@@ -3,6 +3,7 @@ package com.lalo.realtime.internal.socket;
 import org.springframework.web.socket.CloseStatus;
 
 final class CloseCodes {
+    static final CloseStatus RESTART = new CloseStatus(1012, "SERVICE_RESTART");
     static final CloseStatus RETRY = new CloseStatus(1013, "TRY_AGAIN_LATER");
     static final CloseStatus REVOKED = new CloseStatus(4001, "SESSION_REVOKED");
     static final CloseStatus FULL = new CloseStatus(4003, "TOO_MANY_SESSIONS");

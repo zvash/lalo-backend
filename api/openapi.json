@@ -842,6 +842,7 @@
     }
   },
   "info" : {
+    "description" : "See the [Realtime WebSocket protocol](./realtime/asyncapi.yaml) for ticket use, events and reconnects.",
     "title" : "Lalo API",
     "version" : "1"
   },

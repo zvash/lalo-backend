@@ -5,6 +5,10 @@ info:
   description: |
     POST /v1/realtime/tickets with a verified bearer token. Use the returned ticket once
     within 30 seconds in /v1/realtime?ticket={ticket} over WSS (WS on local loopback).
+    The upgrade ignores cookies and bearer headers. Omit Origin on native clients.
+    Browsers need one exact approved Origin. Expect 401 for a used, expired or invalid
+    ticket or inactive account, 403 for a disallowed Origin and 503 on service failure.
+    Honor Retry-After, including on 429 from the ticket endpoint (10 per minute per user).
     Keep tickets and URLs private. Send no application frames. Answer WebSocket pings.
     Each text frame is one JSON envelope with type, eventId, orgId, occurredAt (UTC)
     and data. session.ready has a null orgId. After ready refresh conversations over
@@ -14,10 +18,13 @@ info:
     message ID. Apply only newer versions, retain deletion tombstones and merge
     private read positions by maximum. Preserve exact 64-bit sequence numbers.
     Fetch DM summaries by conversationId. Reads reach only the reader's devices.
-    On membership.removed discard that organization's data. The reason can be null.
+    On membership.removed refresh memberships and clear inaccessible data. The
+    reason may be null. Refresh visible history to reconcile missed edits or deletes.
+    Use versions and sequences for order. Times may differ across listener retries.
+    The server bounds pending output at 512 KiB and each write at five seconds.
     Stay connected even with no organizations. session.revoked and server.shutdown
     have null orgId. Stop on 4001 SESSION_REVOKED and sign in again. Wait for another
-    device to disconnect on 4003 TOO_MANY_SESSIONS. For 1012 wait reconnectAfterMs.
+    device to disconnect on 4003 TOO_MANY_SESSIONS. For 1012 SERVICE_RESTART wait reconnectAfterMs.
     On 1013 TRY_AGAIN_LATER, 1011 SERVER_ERROR, 4004 PONG_TIMEOUT, 4005 SLOW_CONSUMER
     or transport loss use jittered backoff (1, 2, 4 seconds doubling up to 30).
     Poll REST every 30 seconds during an outage. A normal close uses 1000 or 1001.

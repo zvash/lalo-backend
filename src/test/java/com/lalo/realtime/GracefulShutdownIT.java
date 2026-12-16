@@ -25,6 +25,14 @@ class GracefulShutdownIT {
                     .run(args.toArray(String[]::new))) {
                 int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
                 String token = "test-" + UUID.randomUUID();
+                var lifecycle = context.getBean("realtimeShutdown", org.springframework.context.SmartLifecycle.class);
+                try (var initial = new RealtimeClient(port, RealtimeClient.ticket(port, token))) {
+                    initial.ready();
+                    lifecycle.stop();
+                    initial.next("server.shutdown");
+                    assertThat(initial.closeCode()).isEqualTo(1012);
+                    lifecycle.start();
+                }
                 var sockets = new ArrayList<RealtimeClient>();
                 try {
                     for (int i = 0; i < 3; i++) {

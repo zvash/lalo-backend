@@ -76,7 +76,12 @@ public final class SessionRegistry {
     private final AtomicInteger count;
     private final long lease;
     private final RealtimeProperties settings;
-    private volatile boolean accepting = true;
+    private volatile boolean accepting;
+
+    public void resume() {
+        channels.resume();
+        accepting = true;
+    }
 
     public boolean accepting() {
         return accepting && channels.healthy();
@@ -99,11 +104,11 @@ public final class SessionRegistry {
             s.finish(
                     new TextMessage(json.writeValueAsBytes(
                             new Envelope<>("server.shutdown", ids.generateId(), null, clock.instant(), data))),
-                    CloseStatus.SERVICE_RESTARTED);
+                    CloseCodes.RESTART);
         }
         while (!connected.isEmpty() && System.nanoTime() - end < 0)
             java.util.concurrent.locks.LockSupport.parkNanos(1000000);
-        connected.forEach(s -> Thread.startVirtualThread(() -> close(s, CloseStatus.SERVICE_RESTARTED)));
+        connected.forEach(s -> Thread.startVirtualThread(() -> close(s, CloseCodes.RESTART)));
         channels.stop();
     }
 

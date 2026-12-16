@@ -20,6 +20,7 @@ class RealtimeShutdown implements SmartLifecycle {
 
     @Override
     public void start() {
+        sessions.resume();
         running = true;
     }
 

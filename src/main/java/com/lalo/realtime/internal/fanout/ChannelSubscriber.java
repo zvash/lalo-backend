@@ -96,6 +96,15 @@ public final class ChannelSubscriber {
         }
     }
 
+    // Spring can restart a paused context. The old subscription no longer proves readiness.
+    public synchronized void resume() {
+        if (!stopped) return;
+        if (!container.isRunning()) container.start();
+        broken = listening;
+        missed.set(0);
+        stopped = false;
+    }
+
     public void stop() {
         stopped = true;
         container.stop();
