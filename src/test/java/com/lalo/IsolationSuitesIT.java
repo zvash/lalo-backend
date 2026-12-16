@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.*;
 import org.springframework.web.context.WebApplicationContext;
@@ -94,6 +95,9 @@ class IsolationSuitesIT {
     @Autowired
     WebApplicationContext context;
 
+    @Autowired
+    StringRedisTemplate redis;
+
     ApiDocument doc;
     TenantWorld world;
     ChatConversationWorld chat;
@@ -118,13 +122,13 @@ class IsolationSuitesIT {
 
         @TestFactory
         Stream<DynamicTest> isolation() {
-            return new TenantIsolationEngine(world, doc)
+            return new TenantIsolationEngine(world, doc, redis)
                     .probes(CASES).stream().map(p -> DynamicTest.dynamicTest(p.label(), p::run));
         }
 
         @Test
         void ownProfile() {
-            new TenantIsolationEngine(world, doc).profileEdit(CASES);
+            new TenantIsolationEngine(world, doc, redis).profileEdit(CASES);
         }
     }
 }

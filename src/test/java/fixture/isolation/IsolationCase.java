@@ -41,6 +41,7 @@ public sealed interface IsolationCase {
         PROFILE("GET /v1/me"),
         PATCH_PROFILE("PATCH /v1/me"),
         MY_ORGS("GET /v1/orgs"),
+        TICKET("POST /v1/realtime/tickets"),
         SLUG_CONFLICT("POST /v1/orgs"),
         PREVIEW("GET /v1/invitations/{token}"),
         MISMATCH("POST /v1/invitations/{token}/accept");

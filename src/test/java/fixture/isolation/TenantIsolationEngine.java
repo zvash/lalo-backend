@@ -5,8 +5,10 @@ import static fixture.isolation.NoData.*;
 
 import fixture.isolation.IsolationCase.*;
 import fixture.isolation.IsolationClient.Reply;
+import fixture.realtime.ValkeyProbe;
 import java.util.*;
 import java.util.function.Supplier;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import tools.jackson.databind.JsonNode;
 
 public final class TenantIsolationEngine {
@@ -19,12 +21,14 @@ public final class TenantIsolationEngine {
     final TenantWorld w;
     final NoData privacy;
     final ApiDocument doc;
+    private final StringRedisTemplate redis;
     final List<Probe> probes = new ArrayList<>();
     final Map<String, String> before;
 
-    public TenantIsolationEngine(TenantWorld world, ApiDocument document) {
+    public TenantIsolationEngine(TenantWorld world, ApiDocument document, StringRedisTemplate redis) {
         w = world;
         doc = document;
+        this.redis = redis;
         privacy = new NoData(w.markers);
         before = w.state.snapshot("");
     }
@@ -58,6 +62,11 @@ public final class TenantIsolationEngine {
                                 return privacy.scan(r);
                             });
                     }
+                    case TICKET -> {
+                        for (var actor : List.of(GUS, MEHMET, SARA)) {
+                            add(op, "CHT-05 " + actor, () -> ticket(op, actor));
+                        }
+                    }
                     case PATCH_PROFILE -> {} // Isolated write window in profileEdit.
                     case SLUG_CONFLICT ->
                         add(op, "ORG-01", () -> {
@@ -87,6 +96,17 @@ public final class TenantIsolationEngine {
             return List.of();
         }));
         return List.copyOf(probes);
+    }
+
+    private List<String> ticket(Operation op, Actor actor) {
+        var response = w.http.send(actor, op.method(), op.path(), null);
+        var body = response.expect(200);
+        require(Set.copyOf(body.propertyNames()).equals(Set.of("ticket", "expiresAt")), "ticket fields");
+        require("no-store".equals(response.headers().getCacheControl()), "ticket cache control");
+        var ticket = body.path("ticket").asString("");
+        require(ticket.matches("[A-Za-z0-9_-]{43}"), "ticket format");
+        require(w.id(actor).equals(redis.opsForValue().get(ValkeyProbe.ticketKey(ticket))), "ticket owner");
+        return privacy.scan(response);
     }
 
     public void profileEdit(IsolationCatalog catalog) {

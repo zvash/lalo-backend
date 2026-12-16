@@ -47,6 +47,7 @@ final class TenantIsolationCatalog {
             tenant("GET /v1/orgs/{orgId}/audit-log"),
             // No organization in the request (Q6)
             ownData("GET /v1/me", "USR-01: own profile and active memberships", Check.PROFILE),
+            ownData("POST /v1/realtime/tickets", "CHT-05: a ticket opens only the caller's own events", Check.TICKET),
             ownData("PATCH /v1/me", "USR-02: changes only the caller", Check.PATCH_PROFILE)
                     .body(Map.of("displayName", "Changed Gus")),
             ownData("GET /v1/orgs", "USR-04: own active organizations", Check.MY_ORGS),
