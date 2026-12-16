@@ -1,6 +1,7 @@
 package com.lalo.shared.internal.web;
 
 import com.lalo.shared.ApiException;
+import com.lalo.shared.ProblemResponses;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -17,7 +18,7 @@ import org.springframework.web.servlet.HandlerMapping;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-final class ProblemFactory {
+class ProblemFactory implements ProblemResponses {
     private static final Pattern UUID = Pattern.compile("(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
     private static final Pattern ID_VARIABLE = Pattern.compile("\\{(id|[a-zA-Z]+Id)\\}");
 
@@ -29,6 +30,17 @@ final class ProblemFactory {
         this.api = api;
         this.traceIds = traceIds;
         this.mapper = mapper;
+    }
+
+    @Override
+    public void refuse(HttpServletRequest request, HttpServletResponse response, ApiException failure) {
+        response.setStatus(failure.errorCode().httpStatus());
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        try {
+            write(request, response, failure);
+        } catch (IOException | RuntimeException ignored) {
+            // The handshake must still abort if the connection is already gone.
+        }
     }
 
     void write(HttpServletRequest request, HttpServletResponse response, ApiException failure) throws IOException {
@@ -50,7 +62,8 @@ final class ProblemFactory {
         problem.setProperty("traceId", traceIds.forRequest(request));
         failure.properties().forEach(problem::setProperty);
 
-        // MVC fills a missing ProblemDetail.instance from the raw URL. Serialize directly to keep it absent.
+        // MVC fills a missing ProblemDetail.instance from the raw URL. Serialize directly to keep it
+        // absent.
         var body = mapper.writeValueAsBytes(problem);
         response.resetBuffer();
         response.setStatus(code.httpStatus());
@@ -70,7 +83,8 @@ final class ProblemFactory {
         response.getOutputStream().write(body);
     }
 
-    // Only echo literal route segments and canonical UUID identifiers. Tokens and wildcard matches stay private.
+    // Only echo literal route segments and canonical UUID identifiers. Tokens and wildcard matches
+    // stay private.
     private static boolean hasSafePath(HttpServletRequest request) {
         if (request.getDispatcherType() == DispatcherType.ERROR
                 || !(request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE) instanceof HandlerMethod)

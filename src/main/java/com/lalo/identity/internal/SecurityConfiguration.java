@@ -23,7 +23,8 @@ class SecurityConfiguration {
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
         AuthenticationEntryPoint entryPoint = (request, response, failure) -> {
             if (!response.isCommitted()) {
-                // Decoder descriptions may contain token data. Only send the standard challenge and error code.
+                // Decoder descriptions may contain token data. Only send the standard challenge and error
+                // code.
                 String challenge =
                         failure instanceof OAuth2AuthenticationException ? "Bearer error=\"invalid_token\"" : "Bearer";
                 response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
@@ -37,9 +38,11 @@ class SecurityConfiguration {
         };
         var preview = org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
                 .matcher(org.springframework.http.HttpMethod.GET, "/v1/invitations/{token}");
+        var realtime = org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults()
+                .matcher(org.springframework.http.HttpMethod.GET, "/v1/realtime");
         var bearer = new org.springframework.security.oauth2.server.resource.web.authentication
                 .BearerTokenAuthenticationConverter();
-        return http.authorizeHttpRequests(requests -> requests.requestMatchers(preview)
+        return http.authorizeHttpRequests(requests -> requests.requestMatchers(preview, realtime)
                         .permitAll()
                         // Actuator is only on the management port (8081), which the edge never exposes.
                         .requestMatchers("/actuator/**")
@@ -54,13 +57,15 @@ class SecurityConfiguration {
                         .permitAll()
                         .anyRequest()
                         .authenticated())
-                // The stateless API accepts bearer tokens only. Missing tokens must reach the 401 entry point.
+                // The stateless API accepts bearer tokens only. Missing tokens must reach the 401 entry
+                // point.
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/v1/**"))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(
                         errors -> errors.authenticationEntryPoint(entryPoint).accessDeniedHandler(denied))
                 .oauth2ResourceServer(resourceServer -> resourceServer
-                        .authenticationConverter(request -> preview.matches(request) ? null : bearer.convert(request))
+                        .authenticationConverter(request ->
+                                preview.matches(request) || realtime.matches(request) ? null : bearer.convert(request))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(converter))
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(denied))
