@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "type",
+    "eventId",
+    "orgId",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "const": "conversation.created"
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "orgId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "kind",
+        "creatorId",
+        "memberIds",
+        "createdAt"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "const": "DIRECT"
+        },
+        "creatorId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "memberIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

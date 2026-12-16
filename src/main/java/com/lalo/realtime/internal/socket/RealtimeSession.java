@@ -1,23 +1,42 @@
 package com.lalo.realtime.internal.socket;
 
+import com.lalo.realtime.internal.fanout.ChannelFrame;
 import com.lalo.shared.UserId;
 import java.io.IOException;
 import java.util.UUID;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 final class RealtimeSession {
+    private static final int LIMIT = 512 * 1024;
+
+    private record Write(TextMessage message, @Nullable ChannelFrame event, int bytes) {}
+
+    private final LinkedBlockingQueue<Write> queue = new LinkedBlockingQueue<>();
+    private final SessionRegistry registry;
+    private final Thread writer = Thread.ofVirtual().unstarted(this::drain);
+    private int backlog;
+    private boolean stopping;
+
     final String id = UUID.randomUUID().toString();
     final UserId user;
     private final WebSocketSession socket;
     private final AtomicBoolean closed = new AtomicBoolean();
     private volatile long deadline;
 
-    RealtimeSession(WebSocketSession socket, UserId user, long deadline) {
-        this.socket = new ConcurrentWebSocketSessionDecorator(socket, 5000, 512 * 1024);
+    RealtimeSession(WebSocketSession socket, UserId user, long deadline, SessionRegistry registry) {
+        this.registry = registry;
+        if (socket instanceof NativeWebSocketSession nativeSocket
+                && nativeSocket.getNativeSession() instanceof jakarta.websocket.Session transport) {
+            transport.getUserProperties().put("org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT", 5000L);
+        }
+        this.socket = new ConcurrentWebSocketSessionDecorator(socket, 5000, LIMIT);
         this.user = user;
         this.deadline = deadline;
     }
@@ -32,20 +51,57 @@ final class RealtimeSession {
         return live();
     }
 
-    void writeReady(TextMessage frame, SessionRegistry registry) {
-        if (!live()) {
-            registry.close(this, CloseCodes.RETRY);
+    void start() {
+        writer.start();
+    }
+
+    synchronized void send(TextMessage message, @Nullable ChannelFrame event) {
+        if (closed.get() || stopping) return;
+        int bytes = message.asBytes().length;
+        if (bytes > LIMIT - backlog) {
+            stopping = true;
+            Thread.startVirtualThread(() -> registry.close(this, CloseCodes.SLOW));
             return;
         }
+        backlog += bytes;
+        queue.add(new Write(message, event, bytes));
+    }
+
+    private void drain() {
         try {
-            socket.sendMessage(frame);
-        } catch (IOException | RuntimeException ignored) {
+            while (!closed.get()) {
+                var write = queue.take();
+                if (!live()) {
+                    registry.close(this, CloseCodes.RETRY);
+                    return;
+                }
+                var timeout = new CompletableFuture<Void>();
+                timeout.orTimeout(5, TimeUnit.SECONDS).exceptionally(failure -> {
+                    Thread.startVirtualThread(() -> registry.close(this, CloseCodes.SLOW));
+                    return null;
+                });
+                try {
+                    socket.sendMessage(write.message());
+                } finally {
+                    timeout.complete(null);
+                }
+                synchronized (this) {
+                    backlog -= write.bytes();
+                }
+                if (write.event() != null) registry.delivered(write.event());
+            }
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        } catch (IOException | RuntimeException failure) {
             registry.close(this, CloseCodes.ERROR);
         }
     }
 
     boolean markClosed() {
-        return closed.compareAndSet(false, true);
+        if (!closed.compareAndSet(false, true)) return false;
+        if (Thread.currentThread() != writer) writer.interrupt();
+        queue.clear();
+        return true;
     }
 
     void disconnect(CloseStatus status) {

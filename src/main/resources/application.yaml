@@ -103,6 +103,7 @@ lalo:
     allowed-origins: []
     max-inbound-message: 4KB
     slot-refresh-interval: 25s
+    gate-ttl: 24h
   mail:
     from: ${LALO_MAIL_FROM:}
     message-id-domain: ${LALO_MAIL_MESSAGE_ID_DOMAIN:}

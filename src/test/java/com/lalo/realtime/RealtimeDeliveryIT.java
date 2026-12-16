@@ -1,0 +1,100 @@
+package com.lalo.realtime;
+
+import static fixture.organizations.OrgRequests.expect;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import com.lalo.identity.spi.*;
+import fixture.chat.ChatRequests;
+import fixture.identity.AccessWebTest;
+import fixture.organizations.MembershipRows;
+import fixture.realtime.RealtimeClient;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+@AccessWebTest
+class RealtimeDeliveryIT {
+    @LocalServerPort
+    int port;
+
+    private RealtimeClient open(ChatRequests caller) {
+        var socket = new RealtimeClient(port, RealtimeClient.ticket(port, caller.token));
+        socket.ready();
+        return socket;
+    }
+
+    @Test
+    void dmLifecycleAndPrivateRead(
+            @Autowired MembershipRows rows, @Autowired MeterRegistry meters, @Autowired StringRedisTemplate redis)
+            throws Exception {
+        var a = new ChatRequests(port);
+        var b = new ChatRequests(port);
+        var c = new ChatRequests(port);
+        var org = a.org;
+        for (var member : List.of(a, b, c))
+            rows.put(org, member.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        try (var first = open(a);
+                var second = open(a);
+                var peer = open(b);
+                var outsider = open(c)) {
+            var participants = List.of(first, second, peer);
+            var view = expect(a.direct(org, b.user), 201);
+            var id = UUID.fromString(view.get("id").asString());
+            for (var client : participants) {
+                var created = client.next("conversation.created");
+                assertThat(created.at("/data/conversationId")).isEqualTo(view.get("id"));
+                assertThat(created.at("/data/createdAt")).isEqualTo(view.get("createdAt"));
+                assertThat(created.get("orgId").asString())
+                        .isEqualTo(org.value().toString());
+            }
+            expect(a.direct(org, b.user), 200);
+            var sent = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "hello 🚀")), 201);
+            for (var client : participants) {
+                var message = client.next("message.created").at("/data/message");
+                for (String key : List.of("id", "seq", "version", "text", "createdAt", "senderId"))
+                    assertThat(message.get(key)).isEqualTo(sent.get(key));
+            }
+            var mid = sent.get("id").asString();
+            var edit = expect(a.edit(org, id, mid, Map.of("text", "updated")), 200);
+            for (var client : participants) {
+                var update = client.next("message.updated").at("/data/message");
+                assertThat(update.get("text").asString()).isEqualTo("updated");
+                assertThat(update.get("version").asInt()).isEqualTo(2);
+                assertThat(update.get("editedAt")).isEqualTo(edit.get("editedAt"));
+            }
+            var read = expect(b.read(org, id, Map.of("lastReadSeq", 99)), 200);
+            assertThat(peer.next("conversation.read").at("/data/lastReadSeq")).isEqualTo(read.get("lastReadSeq"));
+            var deleted = expect(a.deleteMessage(org, id, mid), 200);
+            for (var client : participants) {
+                var event = client.next("message.deleted");
+                assertThat(event.toString()).doesNotContain("text", "updated");
+                assertThat(event.at("/data/message/version").asInt()).isEqualTo(3);
+                assertThat(event.at("/data/message/deletedAt")).isEqualTo(deleted.get("deletedAt"));
+            }
+            var dropped = meters.counter("lalo.realtime.dropped", "reason", "malformed");
+            double before = dropped.count();
+            redis.convertAndSend("rt:u:{" + a.user.value() + "}", "invalid");
+            await().until(() -> dropped.count() > before);
+            assertThat(meters.timer("lalo.realtime.delivery", "type", "message.created")
+                            .count())
+                    .isGreaterThanOrEqualTo(3);
+            assertThat(meters.summary("lalo.realtime.fanout.receivers", "type", "message.created")
+                            .max())
+                    .isEqualTo(2);
+            var hidden = meters.counter("lalo.realtime.dropped", "reason", "organization");
+            double previous = hidden.count();
+            var header = """
+                    {"v":1,"kind":"event","type":"message.created","orgId":"%s","sourceTime":"2026-12-16T00:00:00Z"}
+                    """.formatted(UUID.randomUUID());
+            redis.convertAndSend("rt:u:{" + a.user.value() + "}", header + "{\"hidden\":true}");
+            await().until(() -> hidden.count() > previous);
+            first.quiet();
+            second.quiet();
+            outsider.quiet();
+        }
+    }
+}

@@ -1,8 +1,11 @@
 package com.lalo.realtime.internal.fanout;
 
 import com.lalo.shared.UserId;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.task.SyncTaskExecutor;
@@ -13,12 +16,21 @@ import org.springframework.data.redis.connection.SubscriptionListener;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public final class ChannelSubscriber {
     private final RedisMessageListenerContainer container;
 
-    ChannelSubscriber(@Qualifier("realtimeChannels") RedisMessageListenerContainer container) {
+    private final ObjectMapper json;
+    private final Counter malformed;
+
+    ChannelSubscriber(
+            @Qualifier("realtimeChannels") RedisMessageListenerContainer container,
+            ObjectMapper json,
+            MeterRegistry meters) {
+        this.json = json;
+        malformed = meters.counter("lalo.realtime.dropped", "reason", "malformed");
         this.container = container;
     }
 
@@ -31,9 +43,9 @@ public final class ChannelSubscriber {
         return container;
     }
 
-    public Runnable subscribe(UserId user) {
+    public Runnable subscribe(UserId user, Consumer<ChannelFrame> deliver) {
         var topic = new ChannelTopic(UserChannels.name(user));
-        var listener = new Listener();
+        var listener = new Listener(deliver);
         Runnable remove = () -> container.removeMessageListener(listener, topic);
         try {
             container.addMessageListener(listener, topic);
@@ -45,7 +57,13 @@ public final class ChannelSubscriber {
         }
     }
 
-    private static final class Listener implements MessageListener, SubscriptionListener {
+    private final class Listener implements MessageListener, SubscriptionListener {
+        private final Consumer<ChannelFrame> deliver;
+
+        Listener(Consumer<ChannelFrame> deliver) {
+            this.deliver = deliver;
+        }
+
         private final CompletableFuture<Void> confirmed = new CompletableFuture<>();
 
         @Override
@@ -55,7 +73,14 @@ public final class ChannelSubscriber {
 
         @Override
         public void onMessage(Message message, byte[] pattern) {
-            // PR 4 introduces the channel frame format. Never forward unvalidated bytes.
+            ChannelFrame frame;
+            try {
+                frame = ChannelFrame.decode(json, message.getBody());
+            } catch (RuntimeException invalid) {
+                malformed.increment();
+                return;
+            }
+            deliver.accept(frame);
         }
     }
 }

@@ -12,10 +12,12 @@ public record RealtimeProperties(
         Duration sessionSlotTtl,
         List<String> allowedOrigins,
         DataSize maxInboundMessage,
-        Duration slotRefreshInterval) {
+        Duration slotRefreshInterval,
+        Duration gateTtl) {
     public RealtimeProperties {
         allowedOrigins = List.copyOf(allowedOrigins);
-        if (maxSessionsPerUser < 1
+        if (gateTtl.toMillis() < 1
+                || maxSessionsPerUser < 1
                 || maxSessionsPerUser > 10
                 || sessionSlotTtl.toMillis() < 1
                 || sessionSlotTtl.compareTo(Duration.ofSeconds(60)) > 0

@@ -50,7 +50,8 @@ class ChatEventsModuleIT {
                         null,
                         creator,
                         List.of(peer, creator),
-                        null));
+                        null,
+                        repeat.conversation().createdAt()));
     }
 
     @Test

@@ -54,9 +54,17 @@ public class DirectConversationService {
         var id = new ConversationId(ids.generateId());
         if (conversations.insertDirect(org, id, caller, other)) {
             members.insertDirectPair(org, id, caller, other);
+            var view = conversations.view(org, id, caller).orElseThrow();
             events.publishEvent(new ConversationCreated(
-                    id, org, ConversationKind.DIRECT, null, caller, members.activeIds(org, id), null));
-            return opened(org, true, conversations.view(org, id, caller).orElseThrow());
+                    id,
+                    org,
+                    ConversationKind.DIRECT,
+                    null,
+                    caller,
+                    members.activeIds(org, id),
+                    null,
+                    view.createdAt()));
+            return opened(org, true, view);
         }
         return opened(
                 org,
