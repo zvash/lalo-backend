@@ -98,6 +98,11 @@ logging:
 lalo:
   realtime:
     ticket-ttl: 30s
+    max-sessions-per-user: 10
+    session-slot-ttl: 60s
+    allowed-origins: []
+    max-inbound-message: 4KB
+    slot-refresh-interval: 25s
   mail:
     from: ${LALO_MAIL_FROM:}
     message-id-domain: ${LALO_MAIL_MESSAGE_ID_DOMAIN:}

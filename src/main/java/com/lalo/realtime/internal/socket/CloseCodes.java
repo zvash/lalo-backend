@@ -1,0 +1,23 @@
+package com.lalo.realtime.internal.socket;
+
+import org.springframework.web.socket.CloseStatus;
+
+final class CloseCodes {
+    static final CloseStatus RETRY = new CloseStatus(1013, "TRY_AGAIN_LATER");
+    static final CloseStatus FULL = new CloseStatus(4003, "TOO_MANY_SESSIONS");
+    static final CloseStatus ERROR = new CloseStatus(1011, "SERVER_ERROR");
+
+    private CloseCodes() {}
+
+    static String reason(CloseStatus status) {
+        return switch (status.getCode()) {
+            case 1000, 1001 -> "normal";
+            case 1003 -> "unsupported_data";
+            case 1009 -> "too_large";
+            case 1011 -> "server_error";
+            case 1013 -> "try_again_later";
+            case 4003 -> "too_many_sessions";
+            default -> "transport_loss";
+        };
+    }
+}

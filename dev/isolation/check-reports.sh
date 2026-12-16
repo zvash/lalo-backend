@@ -21,7 +21,7 @@ check_report() {
 for class in fixture.isolation.IsolationCatalogTests com.lalo.TenantIsolationCatalogTests; do
   check_report "$unit/TEST-$class.xml" "$class"
 done
-for class in com.lalo.TenantIsolationNegativeIT com.lalo.ConversationIsolationEngineIT; do
+for class in com.lalo.TenantIsolationNegativeIT com.lalo.ConversationIsolationEngineIT com.lalo.RealtimeIsolationIT; do
   check_report "$integration/TEST-$class.xml" "$class"
 done
 for suite in TenantIsolation ConversationIsolation; do

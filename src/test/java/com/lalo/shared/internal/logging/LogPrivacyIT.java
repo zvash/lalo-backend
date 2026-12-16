@@ -9,6 +9,7 @@ import com.lalo.identity.spi.OrganizationRole;
 import fixture.FreshLogging;
 import fixture.identity.*;
 import fixture.organizations.MembershipRows;
+import fixture.realtime.RealtimeClient;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProbeConversations;
 import fixture.web.ProbeWebTest;
@@ -51,6 +52,11 @@ class LogPrivacyIT {
     @TestPropertySource(properties = "logging.level.root=INFO")
     class Production {
         @Test
+        void upgrade(@LocalServerPort int port, CapturedOutput output) {
+            checkUpgrade(port, output, true);
+        }
+
+        @Test
         void audit(
                 @LocalServerPort int port,
                 CapturedOutput output,
@@ -75,6 +81,11 @@ class LogPrivacyIT {
     @TestPropertySource(properties = {"spring.docker.compose.enabled=false", "management.server.port=0"})
     class Local {
         @Test
+        void upgrade(@LocalServerPort int port, CapturedOutput output) {
+            checkUpgrade(port, output, false);
+        }
+
+        @Test
         void audit(
                 @LocalServerPort int port,
                 CapturedOutput output,
@@ -88,6 +99,19 @@ class LogPrivacyIT {
         void plainText(@LocalServerPort int port, CapturedOutput output) {
             checkPrivacy(port, output, false);
         }
+    }
+
+    private void checkUpgrade(int port, CapturedOutput output, boolean structured) {
+        var ticket = RealtimeClient.ticket(port, "test-" + UUID.randomUUID());
+        var marker = UUID.randomUUID().toString();
+        try (var socket = new RealtimeClient(port, ticket + "&canary=" + marker)) {
+            socket.ready();
+        }
+        String route = structured ? "\"route\":\"/v1/realtime\"" : "route=/v1/realtime ";
+        String status = structured ? "\"status\":101" : "status=101";
+        await().until(() -> output.getAll().lines().anyMatch(line -> line.contains(route) && line.contains(status)));
+        org.junit.jupiter.api.Assertions.assertFalse(
+                output.getAll().contains(ticket) || output.getAll().contains(marker));
     }
 
     private void checkAudit(int port, CapturedOutput output, MembershipRows memberships, JdbcClient jdbc) {

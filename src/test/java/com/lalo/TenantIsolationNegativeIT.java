@@ -81,7 +81,10 @@ class TenantIsolationNegativeIT {
     @Test
     void undocumented(@Autowired WebApplicationContext context) {
         assertThat(LiveRoutes.findings(context, doc, "fixture.isolation.leaky."))
-                .contains("Undocumented GET /v1/hidden", "Functional route functionalFixture");
+                .contains(
+                        "Undocumented GET /v1/hidden",
+                        "Functional route functionalFixture",
+                        "Undocumented non-REST route /v1/hidden-url");
     }
 
     @Test

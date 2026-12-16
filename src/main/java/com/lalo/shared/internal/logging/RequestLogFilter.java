@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerMapping;
 
 final class RequestLogFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(RequestLogFilter.class);
@@ -29,6 +30,11 @@ final class RequestLogFilter extends OncePerRequestFilter {
         } finally {
             try {
                 String method = request.getMethod();
+                if ("UNMAPPED".equals(MDC.get("route"))
+                        && request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String route
+                        && "/v1/realtime".equals(route)) {
+                    MDC.put("route", route);
+                }
                 log.atInfo()
                         .addKeyValue("method", METHODS.contains(method) ? method : "OTHER")
                         .addKeyValue("status", response.getStatus())

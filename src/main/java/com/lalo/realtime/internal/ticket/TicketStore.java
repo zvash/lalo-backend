@@ -53,7 +53,7 @@ public final class TicketStore {
         throw unavailableFailure();
     }
 
-    Redemption redeem(@Nullable String ticket) {
+    public Redemption redeem(@Nullable String ticket) {
         if (ticket == null || !Tickets.wellFormed(ticket)) {
             return new Missing();
         }
@@ -87,11 +87,11 @@ public final class TicketStore {
         return new Unavailable();
     }
 
-    sealed interface Redemption permits Found, Missing, Unavailable {}
+    public sealed interface Redemption permits Found, Missing, Unavailable {}
 
-    record Found(UserId user) implements Redemption {}
+    public record Found(UserId user) implements Redemption {}
 
-    record Missing() implements Redemption {}
+    public record Missing() implements Redemption {}
 
-    record Unavailable() implements Redemption {}
+    public record Unavailable() implements Redemption {}
 }

@@ -1,0 +1,107 @@
+package fixture.realtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import fixture.web.ProbeConfiguration;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
+import org.springframework.http.MediaType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
+    private static final HttpClient CLIENT = HttpClient.newHttpClient();
+    private static final JsonMapper JSON = new JsonMapper();
+    private final StringBuilder buffer = new StringBuilder();
+    private final CompletableFuture<JsonNode> first = new CompletableFuture<>();
+    public final CompletableFuture<Integer> closed = new CompletableFuture<>();
+    public final WebSocket socket;
+    public volatile String reason;
+
+    public RealtimeClient(int port, String ticket, String... headers) {
+        var builder = CLIENT.newWebSocketBuilder();
+        for (int i = 0; i < headers.length; i += 2) builder.header(headers[i], headers[i + 1]);
+        socket = builder.buildAsync(URI.create("ws://127.0.0.1:" + port + "/v1/realtime?ticket=" + ticket), this)
+                .orTimeout(10, TimeUnit.SECONDS)
+                .join();
+    }
+
+    public static String ticket(int port, String token) {
+        var response = ProbeConfiguration.client(port)
+                .post()
+                .uri("/v1/realtime/tickets")
+                .headers(h -> h.setBearerAuth(token))
+                .retrieve()
+                .toEntity(String.class);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        return JSON.readTree(response.getBody()).path("ticket").asString();
+    }
+
+    public static String organization(int port, String token) {
+        var response = ProbeConfiguration.client(port)
+                .post()
+                .uri("/v1/orgs")
+                .headers(h -> h.setBearerAuth(token))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("name", "Socket test", "slug", "rt-" + UUID.randomUUID()))
+                .retrieve()
+                .toEntity(String.class);
+        assertThat(response.getStatusCode().value()).isEqualTo(201);
+        return JSON.readTree(response.getBody()).path("id").asString();
+    }
+
+    @Override
+    public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
+        buffer.append(data);
+        if (last) {
+            first.complete(JSON.readTree(buffer.toString()));
+            buffer.setLength(0);
+        }
+        ws.request(1);
+        return null;
+    }
+
+    @Override
+    public CompletionStage<?> onClose(WebSocket ws, int status, String message) {
+        reason = message;
+        closed.complete(status);
+        return null;
+    }
+
+    @Override
+    public void onError(WebSocket ws, Throwable failure) {
+        first.completeExceptionally(failure);
+        closed.completeExceptionally(failure);
+    }
+
+    public JsonNode ready() {
+        var event = first.orTimeout(6, TimeUnit.SECONDS).join();
+        assertThat(event.path("type").asString()).isEqualTo("session.ready");
+        assertThat(UUID.fromString(event.path("eventId").asString()).version()).isEqualTo(7);
+        assertThat(event.path("orgId").isNull()).isTrue();
+        assertThat(event.path("data").path("heartbeatIntervalMs").asInt()).isEqualTo(25000);
+        return event.path("data").path("organizationIds");
+    }
+
+    public boolean receivedFrame() {
+        return first.isDone();
+    }
+
+    public int closeCode() {
+        return closed.orTimeout(6, TimeUnit.SECONDS).join();
+    }
+
+    @Override
+    public void close() {
+        if (!closed.isDone() && !socket.isOutputClosed())
+            socket.sendClose(1000, "").join();
+        closeCode();
+    }
+}
