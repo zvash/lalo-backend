@@ -53,6 +53,16 @@ public final class FanoutPublisher {
         }
     }
 
+    public void control(UserId user, MembershipFrame control) {
+        if (System.nanoTime() - retryAt < 0) throw unavailable();
+        try {
+            redis.convertAndSend(UserChannels.name(user), "membership:1\n" + json.writeValueAsString(control));
+        } catch (RuntimeException failure) {
+            retryAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+            throw unavailable();
+        }
+    }
+
     public void publish(Envelope<?> event, List<UserId> recipients, Gate gate) {
         if (System.nanoTime() - retryAt < 0) throw unavailable();
         var type = Arrays.stream(EventType.values())

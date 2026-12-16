@@ -57,6 +57,18 @@ channels:
           schemaFormat: application/schema+json;version=draft-2020-12
           schema:
             $ref: './schemas/message.deleted.json'
+      membership.removed:
+        name: membership.removed
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/membership.removed.json'
+      session.revoked:
+        name: session.revoked
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/session.revoked.json'
 operations:
   push:
     action: send

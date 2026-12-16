@@ -92,7 +92,9 @@ final class TicketHandshakeInterceptor implements HandshakeInterceptor {
                 var values = http.getParameterValues("ticket");
                 var result = store.redeem(
                         values != null && values.length == 1 && "GET".equals(http.getMethod()) ? values[0] : null);
+                long checked = System.nanoTime();
                 if (result instanceof TicketStore.Found(var user) && accounts.isActive(user)) {
+                    attributes.put("accountChecked", checked);
                     attributes.put(USER, user);
                     attributes.put("realtime.organizations", directory.activeOrganizations(user));
                     return true;

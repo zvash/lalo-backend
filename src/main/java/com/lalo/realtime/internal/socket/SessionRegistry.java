@@ -1,10 +1,12 @@
 package com.lalo.realtime.internal.socket;
 
+import com.lalo.identity.AccountStatus;
 import com.lalo.organizations.MemberDirectory;
 import com.lalo.realtime.internal.RealtimeProperties;
 import com.lalo.realtime.internal.envelope.Envelope;
 import com.lalo.realtime.internal.fanout.ChannelFrame;
 import com.lalo.realtime.internal.fanout.ChannelSubscriber;
+import com.lalo.realtime.internal.fanout.MembershipFrame;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import com.lalo.shared.UuidV7;
@@ -12,10 +14,9 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -27,13 +28,44 @@ import tools.jackson.databind.ObjectMapper;
 public final class SessionRegistry {
     private static final class LocalUser {
         final Set<RealtimeSession> sessions = new CopyOnWriteArraySet<>();
-        volatile Set<OrgId> organizations = Set.of();
+
+        // Identity tokens survive refreshes, but never a removal followed by a rejoin.
+        final Map<OrgId, Object> grants = new ConcurrentHashMap<>();
+        // Keep newer point reads until a full snapshot supersedes them.
+        final Map<OrgId, Long> points = new HashMap<>();
+        volatile long snapshot;
+        volatile long account;
+        volatile boolean revoked;
+        volatile boolean admitted;
+
+        boolean valid(long now) {
+            return admitted && !revoked && now - snapshot < WINDOW && now - account < ACCOUNT;
+        }
+
         Runnable unsubscribe = () -> {};
     }
 
     private final ConcurrentHashMap<UserId, LocalUser> users = new ConcurrentHashMap<>();
     private final Set<RealtimeSession> connected = ConcurrentHashMap.newKeySet();
+    private static final long WINDOW = TimeUnit.SECONDS.toNanos(5);
+    private static final long ACCOUNT = TimeUnit.MINUTES.toNanos(5);
+    private final AccountStatus accounts;
     private final SessionSlots slots;
+    private final ScheduledExecutorService watchdog =
+            Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().factory());
+    private final AtomicBoolean refreshing = new AtomicBoolean(), checking = new AtomicBoolean();
+    private final Semaphore controls = new Semaphore(2);
+
+    @jakarta.annotation.PostConstruct
+    void startChecks() {
+        watchdog.scheduleAtFixedRate(() -> tick(System.nanoTime()), 100, 100, TimeUnit.MILLISECONDS);
+    }
+
+    @jakarta.annotation.PreDestroy
+    void stopChecks() {
+        watchdog.shutdownNow();
+    }
+
     private final ChannelSubscriber channels;
     private final MemberDirectory directory;
     private final Clock clock;
@@ -45,6 +77,7 @@ public final class SessionRegistry {
     private final long lease;
 
     SessionRegistry(
+            AccountStatus accounts,
             SessionSlots slots,
             ChannelSubscriber channels,
             MemberDirectory directory,
@@ -53,6 +86,7 @@ public final class SessionRegistry {
             ObjectMapper json,
             MeterRegistry meters,
             RealtimeProperties settings) {
+        this.accounts = accounts;
         this.slots = slots;
         this.channels = channels;
         this.directory = directory;
@@ -79,14 +113,14 @@ public final class SessionRegistry {
                 close(session, CloseCodes.FULL);
                 return;
             }
-            register(session);
+            register(session, (Long) socket.getAttributes().get("accountChecked"));
         } catch (RuntimeException ignored) {
             unavailable.increment();
             close(session, CloseCodes.RETRY);
         }
     }
 
-    private void register(RealtimeSession session) {
+    private void register(RealtimeSession session, long checked) {
         var user = session.user;
         while (session.live()) {
             var local = users.computeIfAbsent(user, ignored -> new LocalUser());
@@ -95,14 +129,20 @@ public final class SessionRegistry {
                 if (users.get(user) != local) continue;
                 try {
                     if (local.sessions.isEmpty())
-                        local.unsubscribe = channels.subscribe(user, frame -> deliver(local, frame));
+                        local.unsubscribe = channels.subscribe(
+                                user, frame -> deliver(local, frame), change -> control(user, local, change));
+                    long start = System.nanoTime();
                     var current = directory.activeOrganizations(user);
                     var payload = new Envelope.Ready(
                             25000, current.stream().map(OrgId::value).sorted().toList());
                     var frame = new TextMessage(json.writeValueAsBytes(
                             new Envelope<>("session.ready", ids.generateId(), null, clock.instant(), payload)));
                     if (!session.live()) break;
-                    local.organizations = current;
+                    long now = System.nanoTime();
+                    if (now - start >= WINDOW || now - checked >= ACCOUNT || local.admitted && !local.valid(now)) break;
+                    apply(local, start, current);
+                    if (!local.admitted || checked - local.account > 0) local.account = checked;
+                    local.admitted = true;
                     session.send(frame, null);
                     local.sessions.add(session);
                     connected.add(session);
@@ -118,11 +158,141 @@ public final class SessionRegistry {
 
     // Never acquire the registration lock here. Subscription confirmation uses this same dispatch thread.
     private void deliver(LocalUser local, ChannelFrame frame) {
-        if (!local.organizations.contains(frame.orgId())) {
+        var generation = local.grants.get(frame.orgId());
+        if (generation == null || !local.valid(System.nanoTime())) {
             meters.counter("lalo.realtime.dropped", "reason", "organization").increment();
             return;
         }
-        for (var session : local.sessions) session.send(frame.payload(), frame);
+        for (var session : local.sessions)
+            session.enqueue(
+                    frame.payload(),
+                    frame,
+                    () -> local.valid(System.nanoTime()) && local.grants.get(frame.orgId()) == generation,
+                    null);
+    }
+
+    private void control(UserId user, LocalUser local, MembershipFrame change) {
+        Thread.startVirtualThread(() -> {
+            controls.acquireUninterruptibly();
+            try {
+                var org = new OrgId(change.orgId());
+                long start = System.nanoTime();
+                boolean active = directory.isActiveMember(org, user);
+                synchronized (local) {
+                    if (!local.valid(System.nanoTime())
+                            || start - local.snapshot <= 0
+                            || start - local.points.getOrDefault(org, local.snapshot) <= 0) return;
+                    local.points.put(org, start);
+                    update(local, org, active, change.reason() == null ? null : change);
+                }
+            } catch (RuntimeException failure) {
+                unavailable.increment();
+            } finally {
+                controls.release();
+            }
+        });
+    }
+
+    private void apply(LocalUser local, long start, Set<OrgId> current) {
+        if (local.admitted && start - local.snapshot <= 0) return;
+        var all = new HashSet<>(local.grants.keySet());
+        all.addAll(current);
+        for (var org : all) {
+            if (start - local.points.getOrDefault(org, start) < 0) continue;
+            update(local, org, current.contains(org), null);
+        }
+        local.points.values().removeIf(t -> start - t >= 0);
+        local.snapshot = start;
+    }
+
+    private record Exit(String reason) {}
+
+    private void update(LocalUser local, OrgId org, boolean active, MembershipFrame change) {
+        if (active) {
+            local.grants.computeIfAbsent(org, key -> new Object());
+            return;
+        }
+        if (local.grants.remove(org) == null) return;
+        var event = new Envelope<>(
+                "membership.removed",
+                change == null ? ids.generateId() : change.eventId(),
+                org.value(),
+                change == null ? clock.instant() : change.occurredAt(),
+                new Exit(change == null ? null : change.reason()));
+        var frame = new TextMessage(json.writeValueAsBytes(event));
+        for (var session : local.sessions) session.send(frame, null);
+    }
+
+    private void tick(long now) {
+        tick(now, now);
+    }
+
+    void tick(long now, long accountNow) {
+        var memberships = new LinkedHashMap<UserId, LocalUser>();
+        var statuses = new LinkedHashMap<UserId, LocalUser>();
+        users.forEach((user, local) -> {
+            if (!local.admitted || local.revoked) return;
+            if (!local.valid(now) || accountNow - local.account >= ACCOUNT) {
+                local.revoked = true;
+                local.sessions.forEach(s -> Thread.startVirtualThread(() -> close(s, CloseCodes.RETRY)));
+                return;
+            }
+            if (now - local.snapshot >= TimeUnit.SECONDS.toNanos(4)) memberships.put(user, local);
+            if (accountNow - local.account >= TimeUnit.MINUTES.toNanos(4)) statuses.put(user, local);
+        });
+        refresh(memberships, refreshing, false);
+        refresh(statuses, checking, true);
+    }
+
+    private void refresh(Map<UserId, LocalUser> pending, AtomicBoolean busy, boolean account) {
+        if (pending.isEmpty() || !busy.compareAndSet(false, true)) return;
+        Thread.startVirtualThread(() -> {
+            try {
+                var keys = List.copyOf(pending.keySet());
+                for (int i = 0; i < keys.size(); i += 1000) {
+                    var batch = keys.subList(i, Math.min(i + 1000, keys.size()));
+                    try {
+                        long start = System.nanoTime();
+                        if (account) {
+                            var active = accounts.active(batch);
+                            for (var id : batch) accountResult(pending.get(id), start, active.contains(id));
+                        } else {
+                            var result = directory.activeOrganizations(batch);
+                            meters.timer("lalo.realtime.membership.query")
+                                    .record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
+                            meters.summary("lalo.realtime.membership.rows")
+                                    .record(result.values().stream()
+                                            .mapToInt(Set::size)
+                                            .sum());
+                            for (var id : batch) {
+                                var local = pending.get(id);
+                                synchronized (local) {
+                                    if (local.valid(System.nanoTime())) apply(local, start, result.get(id));
+                                }
+                            }
+                        }
+                    } catch (RuntimeException failure) {
+                        unavailable.increment();
+                    }
+                }
+            } finally {
+                busy.set(false);
+            }
+        });
+    }
+
+    private void accountResult(LocalUser local, long start, boolean active) {
+        synchronized (local) {
+            if (!local.valid(System.nanoTime()) || start - local.account <= 0) return;
+            if (active) {
+                local.account = start;
+                return;
+            }
+            local.revoked = true;
+            var frame = new TextMessage(json.writeValueAsBytes(
+                    new Envelope<>("session.revoked", ids.generateId(), null, clock.instant(), Map.of())));
+            local.sessions.forEach(s -> s.finish(frame, CloseCodes.REVOKED));
+        }
     }
 
     void delivered(ChannelFrame frame) {

@@ -43,9 +43,9 @@ public final class ChannelSubscriber {
         return container;
     }
 
-    public Runnable subscribe(UserId user, Consumer<ChannelFrame> deliver) {
+    public Runnable subscribe(UserId user, Consumer<ChannelFrame> deliver, Consumer<MembershipFrame> control) {
         var topic = new ChannelTopic(UserChannels.name(user));
-        var listener = new Listener(deliver);
+        var listener = new Listener(deliver, control);
         Runnable remove = () -> container.removeMessageListener(listener, topic);
         try {
             container.addMessageListener(listener, topic);
@@ -58,10 +58,12 @@ public final class ChannelSubscriber {
     }
 
     private final class Listener implements MessageListener, SubscriptionListener {
+        private final Consumer<MembershipFrame> control;
         private final Consumer<ChannelFrame> deliver;
 
-        Listener(Consumer<ChannelFrame> deliver) {
+        Listener(Consumer<ChannelFrame> deliver, Consumer<MembershipFrame> control) {
             this.deliver = deliver;
+            this.control = control;
         }
 
         private final CompletableFuture<Void> confirmed = new CompletableFuture<>();
@@ -75,6 +77,12 @@ public final class ChannelSubscriber {
         public void onMessage(Message message, byte[] pattern) {
             ChannelFrame frame;
             try {
+                if (message.getBody()[0] == 'm') {
+                    String raw = new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8);
+                    if (!raw.startsWith("membership:1\n")) throw new IllegalArgumentException();
+                    control.accept(json.readValue(raw.substring(13), MembershipFrame.class));
+                    return;
+                }
                 frame = ChannelFrame.decode(json, message.getBody());
             } catch (RuntimeException invalid) {
                 malformed.increment();
