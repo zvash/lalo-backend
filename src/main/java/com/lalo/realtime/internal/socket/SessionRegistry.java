@@ -3,6 +3,7 @@ package com.lalo.realtime.internal.socket;
 import com.lalo.organizations.MemberDirectory;
 import com.lalo.realtime.internal.RealtimeProperties;
 import com.lalo.realtime.internal.envelope.Envelope;
+import com.lalo.realtime.internal.fanout.ChannelFrame;
 import com.lalo.realtime.internal.fanout.ChannelSubscriber;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
@@ -10,10 +11,11 @@ import com.lalo.shared.UuidV7;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
-import java.util.HashSet;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -24,8 +26,8 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public final class SessionRegistry {
     private static final class LocalUser {
-        final Set<RealtimeSession> sessions = new HashSet<>();
-        Set<OrgId> organizations = Set.of();
+        final Set<RealtimeSession> sessions = new CopyOnWriteArraySet<>();
+        volatile Set<OrgId> organizations = Set.of();
         Runnable unsubscribe = () -> {};
     }
 
@@ -64,7 +66,7 @@ public final class SessionRegistry {
     }
 
     void open(WebSocketSession socket, UserId user) {
-        var session = new RealtimeSession(socket, user, System.nanoTime() + lease);
+        var session = new RealtimeSession(socket, user, System.nanoTime() + lease, this);
         count.incrementAndGet();
         try {
             boolean claimed;
@@ -92,7 +94,8 @@ public final class SessionRegistry {
                 // A last close may have removed this entry while we waited.
                 if (users.get(user) != local) continue;
                 try {
-                    if (local.sessions.isEmpty()) local.unsubscribe = channels.subscribe(user);
+                    if (local.sessions.isEmpty())
+                        local.unsubscribe = channels.subscribe(user, frame -> deliver(local, frame));
                     var current = directory.activeOrganizations(user);
                     var payload = new Envelope.Ready(
                             25000, current.stream().map(OrgId::value).sorted().toList());
@@ -100,9 +103,10 @@ public final class SessionRegistry {
                             new Envelope<>("session.ready", ids.generateId(), null, clock.instant(), payload)));
                     if (!session.live()) break;
                     local.organizations = current;
+                    session.send(frame, null);
                     local.sessions.add(session);
                     connected.add(session);
-                    Thread.startVirtualThread(() -> session.writeReady(frame, this));
+                    session.start();
                     return;
                 } finally {
                     removeIfEmpty(user, local);
@@ -110,6 +114,22 @@ public final class SessionRegistry {
             }
         }
         close(session, CloseCodes.RETRY);
+    }
+
+    // Never acquire the registration lock here. Subscription confirmation uses this same dispatch thread.
+    private void deliver(LocalUser local, ChannelFrame frame) {
+        if (!local.organizations.contains(frame.orgId())) {
+            meters.counter("lalo.realtime.dropped", "reason", "organization").increment();
+            return;
+        }
+        for (var session : local.sessions) session.send(frame.payload(), frame);
+    }
+
+    void delivered(ChannelFrame frame) {
+        if (frame.type().message()) {
+            meters.timer("lalo.realtime.delivery", "type", frame.type().wire())
+                    .record(Duration.between(frame.sourceTime(), clock.instant()));
+        }
     }
 
     private void removeIfEmpty(UserId user, LocalUser local) {
@@ -130,6 +150,7 @@ public final class SessionRegistry {
         count.decrementAndGet();
         meters.counter("lalo.realtime.closed", "reason", CloseCodes.reason(status))
                 .increment();
+        if (status == CloseCodes.SLOW) Thread.startVirtualThread(() -> session.disconnect(status));
         slots.release(session);
         var local = users.get(session.user);
         if (local != null) {
@@ -138,7 +159,7 @@ public final class SessionRegistry {
             }
         }
         connected.remove(session);
-        session.disconnect(status);
+        if (status != CloseCodes.SLOW) session.disconnect(status);
     }
 
     public void renewSlots() {

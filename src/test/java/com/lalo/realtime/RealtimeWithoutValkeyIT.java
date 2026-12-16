@@ -2,34 +2,26 @@ package com.lalo.realtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.lalo.IsolatedValkeyTestConfiguration;
-import com.lalo.PostgresTestConfiguration;
 import fixture.web.ProbeConfiguration;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.test.annotation.DirtiesContext;
-import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.json.JsonMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({PostgresTestConfiguration.class, IsolatedValkeyTestConfiguration.class, ProbeConfiguration.class})
-@DirtiesContext
-class RealtimeWithoutValkeyIT {
+class RealtimeWithoutValkeyIT extends OutageFixture {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Test
-    void ticketsRequireValkeyAndProfileStillWorks(
-            @LocalServerPort int port, @Autowired @Qualifier("valkey") GenericContainer<?> valkey) {
-        var client = ProbeConfiguration.client(port);
-        var token = "test-" + UUID.randomUUID();
+    void ticketsRequireValkeyAndProfileStillWorks() {
         valkey.stop();
-
+        send("first");
+        failed(1);
+        long start = System.nanoTime();
+        for (int i = 0; i < 4; i++) send("retry window");
+        failed(5);
+        assertThat(System.nanoTime() - start)
+                .isLessThan(java.time.Duration.ofSeconds(1).toNanos());
+        var client = ProbeConfiguration.client(port);
+        var token = sender.token;
         var response = client.post()
                 .uri("/v1/realtime/tickets")
                 .headers(headers -> headers.setBearerAuth(token))

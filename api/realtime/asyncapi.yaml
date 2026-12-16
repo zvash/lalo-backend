@@ -1,0 +1,64 @@
+asyncapi: 3.0.0
+info:
+  title: Lalo realtime
+  version: 1.0.0
+  description: |
+    POST /v1/realtime/tickets with a verified bearer token. Use the returned ticket once
+    within 30 seconds in /v1/realtime?ticket={ticket} over WSS (WS on local loopback).
+    Keep tickets and URLs private. Send no application frames. Answer WebSocket pings.
+    Each text frame is one JSON envelope with type, eventId, orgId, occurredAt (UTC)
+    and data. session.ready has a null orgId. After ready refresh conversations over
+    REST and refill gaps using afterSeq, keeping beforeSeq fixed while paging.
+    Reconnect with a fresh ticket. Events can be lost, repeated or reordered.
+    Ignore unknown types and fields. Deduplicate by eventId. Match sender echoes by
+    message ID. Apply only newer versions, retain deletion tombstones and merge
+    private read positions by maximum. Preserve exact 64-bit sequence numbers.
+    Fetch DM summaries by conversationId. Reads reach only the reader's devices.
+    Group USER messages start in milestone 14. Group lifecycle and system events
+    are future types for milestone 15.
+defaultContentType: application/json
+channels:
+  realtime:
+    address: /v1/realtime
+    messages:
+      session.ready:
+        name: session.ready
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/session.ready.json'
+      conversation.created:
+        name: conversation.created
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/conversation.created.json'
+      conversation.read:
+        name: conversation.read
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/conversation.read.json'
+      message.created:
+        name: message.created
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/message.created.json'
+      message.updated:
+        name: message.updated
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/message.updated.json'
+      message.deleted:
+        name: message.deleted
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/message.deleted.json'
+operations:
+  push:
+    action: send
+    channel:
+      $ref: '#/channels/realtime'

@@ -18,6 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
     private static final JsonMapper JSON = new JsonMapper();
+    private final java.util.concurrent.LinkedBlockingQueue<JsonNode> events =
+            new java.util.concurrent.LinkedBlockingQueue<>();
     private final StringBuilder buffer = new StringBuilder();
     private final CompletableFuture<JsonNode> first = new CompletableFuture<>();
     public final CompletableFuture<Integer> closed = new CompletableFuture<>();
@@ -61,7 +63,8 @@ public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
     public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
         buffer.append(data);
         if (last) {
-            first.complete(JSON.readTree(buffer.toString()));
+            var frame = JSON.readTree(buffer.toString());
+            if (!first.complete(frame)) events.add(frame);
             buffer.setLength(0);
         }
         ws.request(1);
@@ -83,11 +86,24 @@ public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
 
     public JsonNode ready() {
         var event = first.orTimeout(6, TimeUnit.SECONDS).join();
+        Protocol.validate(event);
         assertThat(event.path("type").asString()).isEqualTo("session.ready");
         assertThat(UUID.fromString(event.path("eventId").asString()).version()).isEqualTo(7);
         assertThat(event.path("orgId").isNull()).isTrue();
         assertThat(event.path("data").path("heartbeatIntervalMs").asInt()).isEqualTo(25000);
         return event.path("data").path("organizationIds");
+    }
+
+    public JsonNode next(String type) throws InterruptedException {
+        var event = events.poll(6, TimeUnit.SECONDS);
+        assertThat(event).as(type).isNotNull();
+        Protocol.validate(event);
+        assertThat(event.path("type").asString()).isEqualTo(type);
+        return event;
+    }
+
+    public void quiet() throws InterruptedException {
+        assertThat(events.poll(2, TimeUnit.SECONDS)).isNull();
     }
 
     public boolean receivedFrame() {

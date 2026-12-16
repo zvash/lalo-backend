@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "type",
+    "eventId",
+    "orgId",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "const": "session.ready"
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "orgId": {
+      "const": null
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "heartbeatIntervalMs",
+        "organizationIds"
+      ],
+      "properties": {
+        "heartbeatIntervalMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9223372036854775807
+        },
+        "organizationIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  }
+}

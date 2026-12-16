@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "type",
+    "eventId",
+    "orgId",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "const": "message.deleted"
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "orgId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "message"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "message": {
+          "type": "object",
+          "required": [
+            "id",
+            "seq",
+            "version",
+            "deletedAt"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "seq": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9223372036854775807
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "deletedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "text"
+                ]
+              },
+              {
+                "required": [
+                  "body"
+                ]
+              },
+              {
+                "required": [
+                  "clientMessageId"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
