@@ -40,6 +40,17 @@ class JdbcMemberDirectory implements MemberDirectory {
                 .isPresent();
     }
 
+    @Override
+    public Set<OrgId> activeOrganizations(UserId userId) {
+        return activeOrganizations(Set.of(userId)).get(userId);
+    }
+
+    @Override
+    public Map<UserId, Set<OrgId>> activeOrganizations(Collection<UserId> userIds) {
+        var ids = batch(userIds);
+        return ids.isEmpty() ? Map.of() : memberships.activeOrganizationIds(ids);
+    }
+
     private static Set<UserId> batch(Collection<UserId> users) {
         var ids = Set.copyOf(users);
         if (ids.size() > MAX_IDS) throw new IllegalArgumentException("Too many users.");

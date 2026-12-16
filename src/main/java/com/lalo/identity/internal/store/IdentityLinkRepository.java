@@ -4,7 +4,9 @@ import com.lalo.shared.NotTenantScoped;
 import com.lalo.shared.UserId;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -30,6 +32,15 @@ public class IdentityLinkRepository {
         public String toString() {
             return "Link[userId=" + userId.value() + "]";
         }
+    }
+
+    public Set<UserId> activeUsers(Collection<UserId> users) {
+        return Set.copyOf(jdbc.sql("""
+                select user_id from iam.identity_link where user_id = any(:ids) and status = 'ACTIVE'
+                """)
+                .param("ids", users.stream().map(UserId::value).toArray(UUID[]::new))
+                .query((rs, n) -> new UserId(rs.getObject(1, UUID.class)))
+                .list());
     }
 
     public Optional<UserId> existingUser(String issuer, String subject) {

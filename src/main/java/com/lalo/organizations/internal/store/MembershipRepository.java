@@ -10,6 +10,8 @@ import com.lalo.shared.NotTenantScoped;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -92,6 +94,24 @@ public class MembershipRepository {
         jdbc.sql("insert into org.membership(org_id,user_id,role) values(?,?,?)")
                 .params(org.value(), user.value(), role.name())
                 .update();
+    }
+
+    @NotTenantScoped(reason = "Realtime loads the connected user's own organizations (TRD 10.1).")
+    public Map<UserId, Set<OrgId>> activeOrganizationIds(Collection<UserId> users) {
+        Map<UserId, Set<OrgId>> result = new HashMap<>();
+        users.forEach(user -> result.put(user, new HashSet<>()));
+        jdbc.sql("""
+                select m.user_id, m.org_id
+                from org.membership m join org.organization o on o.id = m.org_id
+                where m.user_id = any(:ids) and m.status = 'ACTIVE' and o.status = 'ACTIVE'
+                """)
+                .param("ids", users.stream().map(UserId::value).toArray(UUID[]::new))
+                .query(rs -> {
+                    var user = new UserId(rs.getObject(1, UUID.class));
+                    result.get(user).add(new OrgId(rs.getObject(2, UUID.class)));
+                });
+        result.replaceAll((user, orgs) -> Set.copyOf(orgs));
+        return Map.copyOf(result);
     }
 
     @NotTenantScoped(reason = "USR-04 lists only the authenticated user's active organizations.")
