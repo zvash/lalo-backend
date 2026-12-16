@@ -44,7 +44,7 @@ class DirectMessageFlowIT {
     }
 
     @Test
-    @DisplayName("F3 steps 1–4 (CHT-01), F3 step 6 (CHT-11): Ines reads the DM and her unread count is 0")
+    @DisplayName("F3 steps 1–5 (CHT-01), F3 step 6 (CHT-11): Ines reads the DM and her unread count is 0")
     void directMessages(@LocalServerPort int port, @Autowired Mailbox mailbox) throws Exception {
         var client = ProbeConfiguration.client(port);
         var olivia = token("olivia@acme.test");
@@ -107,7 +107,15 @@ class DirectMessageFlowIT {
 
         var messages = base + "/conversations/" + id.asString() + "/messages";
         var first = Map.of("clientMessageId", UUID.randomUUID(), "text", "Welcome to the team!");
-        var posted = call(client, mehmet, HttpMethod.POST, messages, first, false, 201);
+        JsonNode posted;
+        try (var socket =
+                new fixture.realtime.RealtimeClient(port, fixture.realtime.RealtimeClient.ticket(port, ines))) {
+            socket.ready();
+            posted = call(client, mehmet, HttpMethod.POST, messages, first, false, 201);
+            var push = socket.next("message.created").at("/data/message");
+            assertThat(push.get("id")).isEqualTo(posted.get("id"));
+            assertThat(push.get("seq")).isEqualTo(posted.get("seq"));
+        }
         assertThat(posted.get("seq").asLong()).isEqualTo(1);
         assertThat(posted.get("text").asString()).isEqualTo("Welcome to the team!");
         assertThat(call(client, mehmet, HttpMethod.POST, messages, first, false, 200))

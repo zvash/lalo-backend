@@ -21,7 +21,7 @@ record LaloApi(SmokeTarget target, Http http) {
                     res.headers().firstValue("content-type").orElse("").startsWith("application/problem+json")
                             && "UNAUTHENTICATED".equals(node.path("code").asString("")),
                     "Start the backend first");
-        if (expected == 201)
+        if (expected == 201 && path.equals("orgs"))
             check(
                     res.headers()
                             .firstValue("location")
@@ -29,6 +29,14 @@ record LaloApi(SmokeTarget target, Http http) {
                             .equals("/v1/orgs/" + node.get("id").asString()),
                     "Organization location");
         return node;
+    }
+
+    JsonNode write(String method, String path, String bearer, Object body, int status) {
+        var request = request(target.api + "/v1/" + path)
+                .header("Authorization", "Bearer " + bearer)
+                .header("Content-Type", "application/json")
+                .method(method, HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)));
+        return json(http.send(request), status);
     }
 
     JsonNode get(String path, String token) {

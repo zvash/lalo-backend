@@ -41,7 +41,12 @@ class OpenApiConfiguration implements OpenApiCustomizer {
     // Set default and public route security before modules add bearer-specific responses.
     @Override
     public void customise(OpenAPI api) {
-        api.setInfo(new Info().title("Lalo API").version("1"));
+        api.setInfo(
+                new Info()
+                        .title("Lalo API")
+                        .version("1")
+                        .description(
+                                "See the [Realtime WebSocket protocol](./realtime/asyncapi.yaml) for ticket use, events and reconnects."));
         api.setServers(List.of(new Server().url("/")));
         api.setSecurity(List.of(new SecurityRequirement().addList(BEARER)));
         var preview = api.getPaths().get("/v1/invitations/{token}");

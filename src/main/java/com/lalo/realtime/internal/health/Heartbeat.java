@@ -12,6 +12,11 @@ class Heartbeat {
         this.sessions = sessions;
     }
 
+    @Scheduled(fixedDelayString = "${lalo.realtime.ping-interval}")
+    void ping() {
+        sessions.ping();
+    }
+
     @Scheduled(fixedRateString = "${lalo.realtime.slot-refresh-interval}")
     void renew() {
         sessions.renewSlots();

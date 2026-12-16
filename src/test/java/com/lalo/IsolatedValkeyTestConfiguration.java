@@ -10,7 +10,12 @@ public class IsolatedValkeyTestConfiguration {
 
     @Bean
     @ServiceConnection(name = "redis")
-    GenericContainer<?> valkey() {
-        return new GenericContainer<>(TestImages.VALKEY).withExposedPorts(6379);
+    GenericContainer<?> valkey() throws java.io.IOException {
+        // Docker can reassign an ephemeral published port on stop/start. Keep this instance reachable.
+        try (var free = new java.net.ServerSocket(0)) {
+            var container = new GenericContainer<>(TestImages.VALKEY).withExposedPorts(6379);
+            container.setPortBindings(java.util.List.of("127.0.0.1:" + free.getLocalPort() + ":6379"));
+            return container;
+        }
     }
 }

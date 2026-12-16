@@ -7,8 +7,8 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
+import org.springframework.web.socket.*;
 import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -16,13 +16,34 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 final class RealtimeSession {
     private static final int LIMIT = 512 * 1024;
 
-    private record Write(TextMessage message, @Nullable ChannelFrame event, int bytes) {}
+    private record Write(
+            WebSocketMessage<?> message,
+            @Nullable ChannelFrame event,
+            int bytes,
+            java.util.function.BooleanSupplier valid,
+            @Nullable CloseStatus terminal) {}
 
     private final LinkedBlockingQueue<Write> queue = new LinkedBlockingQueue<>();
     private final SessionRegistry registry;
     private final Thread writer = Thread.ofVirtual().unstarted(this::drain);
     private int backlog;
     private boolean stopping;
+    private int missed;
+
+    synchronized void pong() {
+        missed = 0;
+    }
+
+    synchronized void ping(int limit) {
+        if (stopping || closed.get()) return;
+        if (missed >= limit) {
+            stopping = true;
+            Thread.startVirtualThread(() -> registry.close(this, CloseCodes.PONG));
+            return;
+        }
+        missed++;
+        send(new PingMessage(), null);
+    }
 
     final String id = UUID.randomUUID().toString();
     final UserId user;
@@ -55,16 +76,32 @@ final class RealtimeSession {
         writer.start();
     }
 
-    synchronized void send(TextMessage message, @Nullable ChannelFrame event) {
-        if (closed.get() || stopping) return;
-        int bytes = message.asBytes().length;
+    synchronized void send(WebSocketMessage<?> message, @Nullable ChannelFrame event) {
+        enqueue(message, event, () -> true, null);
+    }
+
+    synchronized void finish(WebSocketMessage<?> message, CloseStatus code) {
+        if (stopping || closed.get()) return;
+        queue.clear();
+        backlog = 0;
+        enqueue(message, null, () -> true, code);
+        stopping = true;
+    }
+
+    synchronized void enqueue(
+            WebSocketMessage<?> message,
+            @Nullable ChannelFrame event,
+            java.util.function.BooleanSupplier valid,
+            @Nullable CloseStatus terminal) {
+        if (closed.get() || stopping || !valid.getAsBoolean()) return;
+        int bytes = message.getPayloadLength();
         if (bytes > LIMIT - backlog) {
             stopping = true;
             Thread.startVirtualThread(() -> registry.close(this, CloseCodes.SLOW));
             return;
         }
         backlog += bytes;
-        queue.add(new Write(message, event, bytes));
+        queue.add(new Write(message, event, bytes, valid, terminal));
     }
 
     private void drain() {
@@ -74,6 +111,12 @@ final class RealtimeSession {
                 if (!live()) {
                     registry.close(this, CloseCodes.RETRY);
                     return;
+                }
+                if (!write.valid.getAsBoolean()) {
+                    synchronized (this) {
+                        backlog -= write.bytes();
+                    }
+                    continue;
                 }
                 var timeout = new CompletableFuture<Void>();
                 timeout.orTimeout(5, TimeUnit.SECONDS).exceptionally(failure -> {
@@ -87,6 +130,10 @@ final class RealtimeSession {
                 }
                 synchronized (this) {
                     backlog -= write.bytes();
+                }
+                if (write.terminal != null) {
+                    registry.close(this, write.terminal);
+                    return;
                 }
                 if (write.event() != null) registry.delivered(write.event());
             }

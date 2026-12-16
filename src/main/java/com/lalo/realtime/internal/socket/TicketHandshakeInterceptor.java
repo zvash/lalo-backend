@@ -28,6 +28,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 @Component
 final class TicketHandshakeInterceptor implements HandshakeInterceptor {
     static final String USER = "realtime.user";
+    private final SessionRegistry registry;
     private final TicketStore store;
     private final AccountStatus accounts;
     private final MemberDirectory directory;
@@ -36,6 +37,7 @@ final class TicketHandshakeInterceptor implements HandshakeInterceptor {
     private final List<String> origins;
 
     TicketHandshakeInterceptor(
+            SessionRegistry registry,
             TicketStore store,
             AccountStatus accounts,
             MemberDirectory directory,
@@ -43,6 +45,7 @@ final class TicketHandshakeInterceptor implements HandshakeInterceptor {
             RealtimeHandshakeHandler lifecycle,
             RealtimeProperties settings,
             Environment env) {
+        this.registry = registry;
         this.store = store;
         this.accounts = accounts;
         this.directory = directory;
@@ -88,11 +91,13 @@ final class TicketHandshakeInterceptor implements HandshakeInterceptor {
             var supplied = Collections.list(http.getHeaders(HttpHeaders.ORIGIN));
             if (!supplied.isEmpty() && (supplied.size() != 1 || !origins.contains(supplied.getFirst()))) {
                 failure = new ApiException(FORBIDDEN);
-            } else if (lifecycle.isRunning()) {
+            } else if (lifecycle.isRunning() && registry.accepting()) {
                 var values = http.getParameterValues("ticket");
                 var result = store.redeem(
                         values != null && values.length == 1 && "GET".equals(http.getMethod()) ? values[0] : null);
+                long checked = System.nanoTime();
                 if (result instanceof TicketStore.Found(var user) && accounts.isActive(user)) {
+                    attributes.put("accountChecked", checked);
                     attributes.put(USER, user);
                     attributes.put("realtime.organizations", directory.activeOrganizations(user));
                     return true;

@@ -34,6 +34,12 @@ final class RealtimeWebSocketHandler extends AbstractWebSocketHandler {
         reject(socket, message.getPayloadLength());
     }
 
+    @Override
+    protected void handlePongMessage(WebSocketSession socket, org.springframework.web.socket.PongMessage pong) {
+        if (socket.getAttributes().get(RealtimeSession.class.getName()) instanceof RealtimeSession session)
+            session.pong();
+    }
+
     private void reject(WebSocketSession socket, int bytes) {
         finish(
                 socket,

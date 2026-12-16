@@ -5,7 +5,7 @@ MVNW := ./mvnw
 # make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
 TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 
-.PHONY: help up run down reset ps logs token seed smoke test isolation verify it openapi test-ps test-clean format docs
+.PHONY: help up run down reset ps logs token watch load seed smoke test isolation verify it openapi test-ps test-clean format docs
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -68,5 +68,12 @@ isolation: ## Run tenant and conversation isolation checks
 	$(MVNW) verify -Dgroups=isolation -DfailIfNoTests=true
 	@bash dev/isolation/check-reports.sh target/isolation-start
 
-smoke: ## Check F1, F2 and ID-05 against a running stack (TRD 14.10)
+load: ## Run the seeded local k6 check. Reserve staging for P6.
+	@load/run.sh "$$PROFILE"
+
+watch: ## Watch loopback events with make watch USER=ines
+	@test "$(origin USER)" = "command line" || { echo "Usage: make watch USER=ines" >&2; exit 1; }
+	@bash dev/watch.sh
+
+smoke: ## Check F1, F2, F3 and ID-05 against a running stack (TRD 14.10)
 	@$(MVNW) -Psmoke test-compile failsafe:integration-test failsafe:verify

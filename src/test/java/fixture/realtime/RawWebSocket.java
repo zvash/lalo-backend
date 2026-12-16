@@ -14,6 +14,30 @@ import tools.jackson.databind.json.JsonMapper;
 public final class RawWebSocket {
     private RawWebSocket() {}
 
+    public static int ignorePings(int port, String ticket) throws IOException {
+        try (var socket = new Socket("127.0.0.1", port)) {
+            socket.setSoTimeout(5000);
+            var request = "GET /v1/realtime?ticket=" + ticket + " HTTP/1.1\r\nHost: 127.0.0.1:" + port
+                    + "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n";
+            socket.getOutputStream().write(request.getBytes(US_ASCII));
+            var input = new java.io.DataInputStream(socket.getInputStream());
+            int tail = 0;
+            while (tail != 0x0d0a0d0a) tail = (tail << 8) | input.readUnsignedByte();
+            int pings = 0;
+            while (true) {
+                int opcode = input.readUnsignedByte() & 15;
+                int length = input.readUnsignedByte();
+                if (length == 126) length = input.readUnsignedShort();
+                if (opcode == 8) {
+                    assertThat(pings).isEqualTo(2);
+                    return input.readUnsignedShort();
+                }
+                if (opcode == 9) pings++;
+                input.skipNBytes(length);
+            }
+        }
+    }
+
     public static int upgrade(int port, String query, String headers) throws IOException {
         try (var socket = new Socket("127.0.0.1", port)) {
             socket.setSoTimeout(6000);

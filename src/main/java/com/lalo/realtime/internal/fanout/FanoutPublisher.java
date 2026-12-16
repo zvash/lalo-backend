@@ -30,9 +30,18 @@ public final class FanoutPublisher {
     private final ObjectMapper json;
     private final MeterRegistry meters;
     private final String ttl;
+    private final io.micrometer.core.instrument.Timer publishTime;
     private volatile long retryAt = System.nanoTime();
 
-    FanoutPublisher(StringRedisTemplate redis, ObjectMapper json, MeterRegistry meters, RealtimeProperties properties) {
+    FanoutPublisher(
+            StringRedisTemplate redis,
+            ObjectMapper json,
+            MeterRegistry meters,
+            RealtimeProperties properties,
+            org.springframework.core.env.Environment env) {
+        publishTime = env.matchesProfiles("local") && env.getProperty("lalo.load.timings", Boolean.class, false)
+                ? meters.timer("lalo.load.message.publish")
+                : null;
         this.redis = redis;
         this.json = json;
         this.meters = meters;
@@ -50,6 +59,16 @@ public final class FanoutPublisher {
 
         public static Gate none() {
             return new Gate(List.of(), 0, false);
+        }
+    }
+
+    public void control(UserId user, MembershipFrame control) {
+        if (System.nanoTime() - retryAt < 0) throw unavailable();
+        try {
+            redis.convertAndSend(UserChannels.name(user), "membership:1\n" + json.writeValueAsString(control));
+        } catch (RuntimeException failure) {
+            retryAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+            throw unavailable();
         }
     }
 
@@ -72,6 +91,8 @@ public final class FanoutPublisher {
             retryAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
             throw unavailable();
         }
+        if (publishTime != null && type.message() && result > 0)
+            publishTime.record(java.time.Duration.between(event.occurredAt(), java.time.Instant.now()));
         if (result == -1)
             meters.counter("lalo.realtime.dropped", "reason", "stale").increment();
         else

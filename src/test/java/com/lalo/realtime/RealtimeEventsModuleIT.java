@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.lalo.*;
 import com.lalo.chat.events.*;
+import com.lalo.organizations.events.*;
 import com.lalo.realtime.internal.fanout.*;
 import com.lalo.shared.*;
 import fixture.realtime.Protocol;
@@ -43,8 +44,9 @@ class RealtimeEventsModuleIT {
         var now = Instant.now();
         var first = new LinkedBlockingQueue<ChannelFrame>();
         var second = new LinkedBlockingQueue<ChannelFrame>();
-        var removeA = channels.subscribe(a, first::add);
-        var removeB = channels.subscribe(b, second::add);
+        var controls = new LinkedBlockingQueue<MembershipFrame>();
+        var removeA = channels.subscribe(a, first::add, controls::add);
+        var removeB = channels.subscribe(b, second::add, controls::add);
         try {
             var events = List.of(
                     new ConversationCreated(dm, org, ConversationKind.DIRECT, null, a, people, null, now),
@@ -80,6 +82,15 @@ class RealtimeEventsModuleIT {
                     assertThat(frame.type().wire()).isEqualTo(types.get(i));
                     Protocol.validate(json.readTree(frame.payload().asBytes()));
                 }
+            }
+            for (Object change : List.of(
+                    new MemberJoined(org, a, MemberRole.MEMBER), new MemberRemoved(org, a, RemovalReason.LEFT))) {
+                scenario.publish(change)
+                        .andWaitForStateChange(() -> !controls.isEmpty())
+                        .andVerify(done -> assertThat(done).isTrue());
+                var control = controls.remove();
+                assertThat(control.orgId()).isEqualTo(org.value());
+                assertThat(control.reason()).isEqualTo(change instanceof MemberJoined ? null : "left");
             }
             assertThat(first.poll(1, TimeUnit.SECONDS)).isNull();
             assertThat(second).isEmpty();
