@@ -56,6 +56,10 @@ public class ApiException extends RuntimeException {
         return new ApiException(CommonErrorCode.RATE_LIMITED, null, Map.of(), Objects.requireNonNull(retryAfter));
     }
 
+    public static ApiException unavailable(ErrorCode code, Duration retryAfter) {
+        return new ApiException(code, null, Map.of(), Objects.requireNonNull(retryAfter));
+    }
+
     public ErrorCode errorCode() {
         return errorCode;
     }

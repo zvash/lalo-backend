@@ -85,12 +85,15 @@ class TenantIsolationNegativeIT {
     }
 
     @Test
-    void broken(@Autowired PostgreSQLContainer db, @Autowired ControlledMailSender mail) {
+    void broken(
+            @Autowired PostgreSQLContainer db,
+            @Autowired ControlledMailSender mail,
+            @Autowired org.springframework.data.redis.core.StringRedisTemplate redis) {
         var world = new TenantWorld(http, new StateDigest(db, mail));
-        var engine = new TenantIsolationEngine(world, doc);
+        var engine = new TenantIsolationEngine(world, doc, redis);
         engine.profileEdit(CASES);
         var failures = new TreeMap<String, List<String>>();
-        for (var probe : new TenantIsolationEngine(world, doc).probes(new IsolationCatalog(complete()))) {
+        for (var probe : new TenantIsolationEngine(world, doc, redis).probes(new IsolationCatalog(complete()))) {
             var issues = probe.check().get();
             if (!issues.isEmpty())
                 failures.put(

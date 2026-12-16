@@ -96,6 +96,8 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  realtime:
+    ticket-ttl: 30s
   mail:
     from: ${LALO_MAIL_FROM:}
     message-id-domain: ${LALO_MAIL_MESSAGE_ID_DOMAIN:}

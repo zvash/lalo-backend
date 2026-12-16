@@ -744,6 +744,20 @@
         "required" : [ "lastReadSeq" ],
         "type" : "object"
       },
+      "RealtimeTicket" : {
+        "properties" : {
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "ticket" : {
+            "pattern" : "^[A-Za-z0-9_-]{43}$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "expiresAt", "ticket" ],
+        "type" : "object"
+      },
       "SendMessageRequest" : {
         "properties" : {
           "clientMessageId" : {
@@ -2712,6 +2726,84 @@
         },
         "tags" : [ "member-controller" ],
         "x-lalo-permission" : "ROLE_CHANGE"
+      }
+    },
+    "/v1/realtime/tickets" : {
+      "post" : {
+        "operationId" : "issue",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RealtimeTicket"
+                }
+              }
+            },
+            "description" : "Success."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Real-time updates are not available right now. Try again later.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "ticket-controller" ]
       }
     }
   },

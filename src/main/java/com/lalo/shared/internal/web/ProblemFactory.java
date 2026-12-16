@@ -41,7 +41,9 @@ final class ProblemFactory {
                 .resolve(code.code().toLowerCase(Locale.ROOT).replace('_', '-')));
         problem.setTitle(code.title());
         problem.setDetail(failure.detail());
-        if (hasSafePath(request)) {
+        boolean ticketRequest = request.getMethod().equals("POST")
+                && request.getRequestURI().equals(request.getContextPath() + "/v1/realtime/tickets");
+        if (!ticketRequest && hasSafePath(request)) {
             problem.setInstance(URI.create(request.getRequestURI()));
         }
         problem.setProperty("code", code.code());
@@ -53,6 +55,9 @@ final class ProblemFactory {
         response.resetBuffer();
         response.setStatus(code.httpStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        if (ticketRequest) {
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        }
         if (code.httpStatus() == 401 && !response.containsHeader(HttpHeaders.WWW_AUTHENTICATE)) {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         }
