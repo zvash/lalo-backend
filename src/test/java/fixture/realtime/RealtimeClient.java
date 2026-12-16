@@ -85,12 +85,16 @@ public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
     }
 
     public JsonNode ready() {
+        return ready(25000);
+    }
+
+    public JsonNode ready(int interval) {
         var event = first.orTimeout(6, TimeUnit.SECONDS).join();
         Protocol.validate(event);
         assertThat(event.path("type").asString()).isEqualTo("session.ready");
         assertThat(UUID.fromString(event.path("eventId").asString()).version()).isEqualTo(7);
         assertThat(event.path("orgId").isNull()).isTrue();
-        assertThat(event.path("data").path("heartbeatIntervalMs").asInt()).isEqualTo(25000);
+        assertThat(event.path("data").path("heartbeatIntervalMs").asInt()).isEqualTo(interval);
         return event.path("data").path("organizationIds");
     }
 

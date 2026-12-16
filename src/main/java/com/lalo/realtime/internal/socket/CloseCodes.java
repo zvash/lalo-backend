@@ -8,7 +8,8 @@ final class CloseCodes {
     static final CloseStatus FULL = new CloseStatus(4003, "TOO_MANY_SESSIONS");
     static final CloseStatus ERROR = new CloseStatus(1011, "SERVER_ERROR");
 
-    static final CloseStatus SLOW = new CloseStatus(4005, "SLOW_CLIENT");
+    static final CloseStatus PONG = new CloseStatus(4004, "PONG_TIMEOUT");
+    static final CloseStatus SLOW = new CloseStatus(4005, "SLOW_CONSUMER");
 
     private CloseCodes() {}
 
@@ -21,6 +22,8 @@ final class CloseCodes {
             case 1013 -> "try_again_later";
             case 4001 -> "session_revoked";
             case 4003 -> "too_many_sessions";
+            case 1012 -> "shutdown";
+            case 4004 -> "pong_timeout";
             case 4005 -> "slow_client";
             default -> "transport_loss";
         };

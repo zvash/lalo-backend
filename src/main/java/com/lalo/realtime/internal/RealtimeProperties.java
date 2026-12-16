@@ -13,10 +13,16 @@ public record RealtimeProperties(
         List<String> allowedOrigins,
         DataSize maxInboundMessage,
         Duration slotRefreshInterval,
+        Duration pingInterval,
+        int missedPongs,
         Duration gateTtl) {
     public RealtimeProperties {
         allowedOrigins = List.copyOf(allowedOrigins);
-        if (gateTtl.toMillis() < 1
+        if (missedPongs < 1
+                || missedPongs > 2
+                || pingInterval.toMillis() < 1
+                || pingInterval.toSeconds() > 25
+                || gateTtl.toMillis() < 1
                 || maxSessionsPerUser < 1
                 || maxSessionsPerUser > 10
                 || sessionSlotTtl.toMillis() < 1

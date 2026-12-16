@@ -1,10 +1,14 @@
 package com.lalo.realtime.internal.fanout;
 
 import com.lalo.shared.UserId;
+import io.lettuce.core.*;
+import io.lettuce.core.pubsub.StatefulRedisPubSubConnection;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +17,8 @@ import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.SubscriptionListener;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.stereotype.Component;
@@ -22,14 +28,97 @@ import tools.jackson.databind.ObjectMapper;
 public final class ChannelSubscriber {
     private final RedisMessageListenerContainer container;
 
+    private final StringRedisTemplate redis;
+    private final ChannelTopic topic = new ChannelTopic("rt:i:{" + UUID.randomUUID() + "}");
+    private volatile Runnable gap = () -> {};
+    private volatile boolean broken;
+    private volatile boolean listening;
+    private volatile boolean stopped;
+    private final AtomicInteger missed = new AtomicInteger();
+    private volatile CompletableFuture<Void> reply = new CompletableFuture<>();
+    private volatile String nonce = "";
+    private final MessageListener echo = (message, pattern) -> {
+        if (nonce.equals(new String(message.getBody(), java.nio.charset.StandardCharsets.UTF_8))) {
+            missed.set(0);
+            reply.complete(null);
+        }
+    };
+
+    public void onGap(Runnable callback) {
+        gap = callback;
+    }
+
+    private void lost() {
+        if (stopped || broken) return;
+        broken = true;
+        gap.run();
+    }
+
+    public boolean available() {
+        return !stopped && !broken;
+    }
+
+    public synchronized boolean healthy() {
+        if (stopped) return false;
+        if (!broken && listening) return true;
+        try {
+            if (!listening) {
+                container.addMessageListener(echo, topic);
+                listening = true;
+            }
+            publishProbe();
+            reply.orTimeout(2, TimeUnit.SECONDS).join();
+            broken = false;
+            return true;
+        } catch (RuntimeException failure) {
+            lost();
+            return false;
+        }
+    }
+
+    private void publishProbe() {
+        reply = new CompletableFuture<>();
+        nonce = UUID.randomUUID().toString();
+        redis.convertAndSend(topic.getTopic(), nonce);
+    }
+
+    public synchronized void probe() {
+        if (!listening || stopped || broken) return;
+        if (missed.get() >= 2) {
+            lost();
+            return;
+        }
+        try {
+            missed.incrementAndGet();
+            publishProbe();
+        } catch (RuntimeException failure) {
+            lost();
+        }
+    }
+
+    public void stop() {
+        stopped = true;
+        container.stop();
+    }
+
     private final ObjectMapper json;
     private final Counter malformed;
 
     ChannelSubscriber(
             @Qualifier("realtimeChannels") RedisMessageListenerContainer container,
+            StringRedisTemplate redis,
+            LettuceConnectionFactory factory,
             ObjectMapper json,
             MeterRegistry meters) {
         this.json = json;
+        this.redis = redis;
+        factory.getNativeClient().addListener(new RedisConnectionStateListener() {
+            @Override
+            public void onRedisDisconnected(RedisChannelHandler<?, ?> connection) {
+                if (connection instanceof StatefulRedisPubSubConnection<?, ?> && listening) lost();
+            }
+        });
+
         malformed = meters.counter("lalo.realtime.dropped", "reason", "malformed");
         this.container = container;
     }
@@ -37,6 +126,7 @@ public final class ChannelSubscriber {
     @Bean
     static RedisMessageListenerContainer realtimeChannels(RedisConnectionFactory factory) {
         var container = new RedisMessageListenerContainer();
+        container.setPhase(Integer.MAX_VALUE - 768);
         container.setConnectionFactory(factory);
         container.setTaskExecutor(new SyncTaskExecutor());
         container.setSubscriptionExecutor(Thread::startVirtualThread);

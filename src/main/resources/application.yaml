@@ -1,4 +1,6 @@
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   mail:
     protocol: smtp
     default-encoding: UTF-8
@@ -60,6 +62,7 @@ spring:
         enabled: false
 
 server:
+  shutdown: graceful
   forward-headers-strategy: none
 
 springdoc:
@@ -102,6 +105,8 @@ lalo:
     session-slot-ttl: 60s
     allowed-origins: []
     max-inbound-message: 4KB
+    ping-interval: 25s
+    missed-pongs: 2
     slot-refresh-interval: 25s
     gate-ttl: 24h
   mail:

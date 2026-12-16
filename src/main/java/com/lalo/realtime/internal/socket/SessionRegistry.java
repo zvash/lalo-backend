@@ -75,6 +75,37 @@ public final class SessionRegistry {
     private final Counter unavailable;
     private final AtomicInteger count;
     private final long lease;
+    private final RealtimeProperties settings;
+    private volatile boolean accepting = true;
+
+    public boolean accepting() {
+        return accepting && channels.healthy();
+    }
+
+    public void ping() {
+        connected.forEach(s -> s.ping(settings.missedPongs()));
+        channels.probe();
+    }
+
+    private void interrupted() {
+        connected.forEach(s -> Thread.startVirtualThread(() -> close(s, CloseCodes.RETRY)));
+    }
+
+    public void shutdown() {
+        accepting = false;
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        for (var s : connected) {
+            var data = Map.of("reconnectAfterMs", ThreadLocalRandom.current().nextInt(5001));
+            s.finish(
+                    new TextMessage(json.writeValueAsBytes(
+                            new Envelope<>("server.shutdown", ids.generateId(), null, clock.instant(), data))),
+                    CloseStatus.SERVICE_RESTARTED);
+        }
+        while (!connected.isEmpty() && System.nanoTime() - end < 0)
+            java.util.concurrent.locks.LockSupport.parkNanos(1000000);
+        connected.forEach(s -> Thread.startVirtualThread(() -> close(s, CloseStatus.SERVICE_RESTARTED)));
+        channels.stop();
+    }
 
     SessionRegistry(
             AccountStatus accounts,
@@ -86,7 +117,9 @@ public final class SessionRegistry {
             ObjectMapper json,
             MeterRegistry meters,
             RealtimeProperties settings) {
+        this.settings = settings;
         this.accounts = accounts;
+        channels.onGap(this::interrupted);
         this.slots = slots;
         this.channels = channels;
         this.directory = directory;
@@ -134,7 +167,8 @@ public final class SessionRegistry {
                     long start = System.nanoTime();
                     var current = directory.activeOrganizations(user);
                     var payload = new Envelope.Ready(
-                            25000, current.stream().map(OrgId::value).sorted().toList());
+                            settings.pingInterval().toMillis(),
+                            current.stream().map(OrgId::value).sorted().toList());
                     var frame = new TextMessage(json.writeValueAsBytes(
                             new Envelope<>("session.ready", ids.generateId(), null, clock.instant(), payload)));
                     if (!session.live()) break;
@@ -147,6 +181,8 @@ public final class SessionRegistry {
                     local.sessions.add(session);
                     connected.add(session);
                     session.start();
+                    if (!accepting || !channels.available())
+                        Thread.startVirtualThread(() -> close(session, CloseCodes.RETRY));
                     return;
                 } finally {
                     removeIfEmpty(user, local);
@@ -320,7 +356,8 @@ public final class SessionRegistry {
         count.decrementAndGet();
         meters.counter("lalo.realtime.closed", "reason", CloseCodes.reason(status))
                 .increment();
-        if (status == CloseCodes.SLOW) Thread.startVirtualThread(() -> session.disconnect(status));
+        if (status == CloseCodes.SLOW || status == CloseCodes.RETRY)
+            Thread.startVirtualThread(() -> session.disconnect(status));
         slots.release(session);
         var local = users.get(session.user);
         if (local != null) {
@@ -329,7 +366,7 @@ public final class SessionRegistry {
             }
         }
         connected.remove(session);
-        if (status != CloseCodes.SLOW) session.disconnect(status);
+        if (status != CloseCodes.SLOW && status != CloseCodes.RETRY) session.disconnect(status);
     }
 
     public void renewSlots() {

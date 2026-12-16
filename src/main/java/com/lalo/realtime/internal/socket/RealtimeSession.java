@@ -7,8 +7,8 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jspecify.annotations.Nullable;
+import org.springframework.web.socket.*;
 import org.springframework.web.socket.CloseStatus;
-import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -17,7 +17,7 @@ final class RealtimeSession {
     private static final int LIMIT = 512 * 1024;
 
     private record Write(
-            TextMessage message,
+            WebSocketMessage<?> message,
             @Nullable ChannelFrame event,
             int bytes,
             java.util.function.BooleanSupplier valid,
@@ -28,6 +28,22 @@ final class RealtimeSession {
     private final Thread writer = Thread.ofVirtual().unstarted(this::drain);
     private int backlog;
     private boolean stopping;
+    private int missed;
+
+    synchronized void pong() {
+        missed = 0;
+    }
+
+    synchronized void ping(int limit) {
+        if (stopping || closed.get()) return;
+        if (missed >= limit) {
+            stopping = true;
+            Thread.startVirtualThread(() -> registry.close(this, CloseCodes.PONG));
+            return;
+        }
+        missed++;
+        send(new PingMessage(), null);
+    }
 
     final String id = UUID.randomUUID().toString();
     final UserId user;
@@ -60,11 +76,11 @@ final class RealtimeSession {
         writer.start();
     }
 
-    synchronized void send(TextMessage message, @Nullable ChannelFrame event) {
+    synchronized void send(WebSocketMessage<?> message, @Nullable ChannelFrame event) {
         enqueue(message, event, () -> true, null);
     }
 
-    synchronized void finish(TextMessage message, CloseStatus code) {
+    synchronized void finish(WebSocketMessage<?> message, CloseStatus code) {
         if (stopping || closed.get()) return;
         queue.clear();
         backlog = 0;
@@ -73,12 +89,12 @@ final class RealtimeSession {
     }
 
     synchronized void enqueue(
-            TextMessage message,
+            WebSocketMessage<?> message,
             @Nullable ChannelFrame event,
             java.util.function.BooleanSupplier valid,
             @Nullable CloseStatus terminal) {
         if (closed.get() || stopping || !valid.getAsBoolean()) return;
-        int bytes = message.asBytes().length;
+        int bytes = message.getPayloadLength();
         if (bytes > LIMIT - backlog) {
             stopping = true;
             Thread.startVirtualThread(() -> registry.close(this, CloseCodes.SLOW));
