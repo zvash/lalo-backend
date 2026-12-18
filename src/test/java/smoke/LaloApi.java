@@ -36,7 +36,12 @@ record LaloApi(SmokeTarget target, Http http) {
                 .header("Authorization", "Bearer " + bearer)
                 .header("Content-Type", "application/json")
                 .method(method, HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)));
-        return json(http.send(request), status);
+        var reply = http.send(request);
+        if (status == 204) {
+            check(reply.statusCode() == 204 && reply.body().isEmpty(), "Expected no content");
+            return JSON.nullNode();
+        }
+        return json(reply, status);
     }
 
     JsonNode get(String path, String token) {
