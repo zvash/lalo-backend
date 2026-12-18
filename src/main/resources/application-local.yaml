@@ -10,6 +10,9 @@ lalo:
       client-secret: local-backend-events
   api:
     problem-type-base: https://docs.lalo.example/errors/
+  realtime:
+    allowed-origins:
+      - http://127.0.0.1:3000
 
 springdoc:
   api-docs:
