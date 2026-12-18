@@ -150,11 +150,15 @@ public class ConversationRepository {
     public record Change(long seq, java.time.Instant at, int memberCount, String status) {}
 
     public Change allocateChange(OrgId org, ConversationId id, int delta) {
+        return allocateChange(org, id, delta, null);
+    }
+
+    public Change allocateChange(OrgId org, ConversationId id, int delta, @Nullable String name) {
         scope.require(org);
         return jdbc.sql("""
 with t as (select clock_timestamp() as now)
 update chat.conversation c
-   set last_seq        = c.last_seq + 1,
+   set name=coalesce(:name,c.name),last_seq        = c.last_seq + 1,
        last_message_at = greatest(t.now, coalesce(c.last_message_at, c.created_at)),
        updated_at      = greatest(t.now, coalesce(c.last_message_at, c.created_at)),
        member_count    = c.member_count + :delta,
@@ -168,6 +172,7 @@ returning c.last_seq as seq, c.last_message_at as at, c.member_count, c.status
                 .param("org", org.value())
                 .param("id", id.value())
                 .param("delta", delta)
+                .param("name", name, java.sql.Types.VARCHAR)
                 .query(Change.class)
                 .single();
     }

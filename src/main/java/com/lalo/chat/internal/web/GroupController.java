@@ -159,4 +159,22 @@ class GroupController {
         groups.leave(new OrgId(orgId), me.userId(), ConversationIds.parse(id));
         return ResponseEntity.noContent().build();
     }
+
+    @RequiresPermission(Permission.CHAT_USE)
+    @ApiResponse(
+            responseCode = "409",
+            description = "NOT_A_GROUP",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @PatchMapping(path = "/v1/orgs/{orgId}/conversations/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ConversationResponse rename(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Valid @RequestBody RenameGroupRequest request) {
+        return ConversationResponse.of(
+                groups.rename(new OrgId(orgId), me.userId(), ConversationIds.parse(id), request.name()));
+    }
 }

@@ -825,6 +825,18 @@
         "required" : [ "expiresAt", "ticket" ],
         "type" : "object"
       },
+      "RenameGroupRequest" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 80,
+            "minLength" : 1,
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
       "SendMessageRequest" : {
         "properties" : {
           "clientMessageId" : {
@@ -1105,7 +1117,7 @@
     },
     "/v1/me" : {
       "get" : {
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "responses" : {
           "200" : {
             "content" : {
@@ -1827,7 +1839,7 @@
     "/v1/orgs/{orgId}/conversations/{id}" : {
       "get" : {
         "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "get_2",
+        "operationId" : "get_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
@@ -1878,6 +1890,71 @@
           }
         },
         "tags" : [ "conversation-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      },
+      "patch" : {
+        "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "rename",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenameGroupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER, FORBIDDEN or NOT_GROUP_CREATOR. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND or CONVERSATION_NOT_FOUND."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "NOT_A_GROUP This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "group-controller" ],
         "x-lalo-permission" : "CHAT_USE"
       }
     },

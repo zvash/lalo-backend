@@ -103,4 +103,17 @@ public class ChatEventRecorder {
                 .filter(e -> e.conversationId().value().equals(id))
                 .toList();
     }
+
+    private final ConcurrentLinkedQueue<GroupUpdated> renames = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void renamed(GroupUpdated e) {
+        recordAfterCommit(renames, e);
+    }
+
+    public List<GroupUpdated> renames(UUID id) {
+        return renames.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
 }

@@ -9,6 +9,9 @@ import java.util.*;
 /** TRD 12.4: one entry per public operation. Add the entry in the pull request that adds the operation. */
 final class TenantIsolationCatalog {
     static final IsolationCatalog CASES = IsolationCatalog.of(
+            tenant("PATCH /v1/orgs/{orgId}/conversations/{id}")
+                    .resource("id", A_CONVERSATION)
+                    .body(Map.of("name", "Rename")),
             tenant("DELETE /v1/orgs/{orgId}/conversations/{id}/members/{userId}")
                     .resource("id", A_CONVERSATION)
                     .resource("userId", A_GROUP_MEMBER),

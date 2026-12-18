@@ -30,6 +30,11 @@ class ChatOpenApiConfiguration {
                         .get("422")
                         .setDescription("NOT_ACTIVE_MEMBERS with indexed userIds errors or IDEMPOTENCY_KEY_REUSED.");
             }
+            if (path.endsWith("/conversations/{id}") && item.getPatch() != null)
+                item.getPatch()
+                        .getResponses()
+                        .get("403")
+                        .setDescription("NOT_A_MEMBER, FORBIDDEN or NOT_GROUP_CREATOR.");
             if (path.contains("/conversations/{id}"))
                 item.readOperations().forEach(operation -> {
                     var response = operation.getResponses().get("404");

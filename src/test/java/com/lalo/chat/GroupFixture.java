@@ -99,4 +99,15 @@ abstract class GroupFixture extends SendFixture {
         assertThat(reply.getStatusCode().value()).as(reply.getBody()).isEqualTo(204);
         assertThat(reply.getBody()).isNull();
     }
+
+    ResponseEntity<String> rename(ChatRequests actor, UUID id, String name) {
+        return actor.client
+                .patch()
+                .uri(path(org) + id)
+                .headers(h -> h.setBearerAuth(actor.token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("name", name, "ignored", true))
+                .retrieve()
+                .toEntity(String.class);
+    }
 }

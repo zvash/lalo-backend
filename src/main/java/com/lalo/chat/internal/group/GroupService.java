@@ -177,4 +177,17 @@ public class GroupService {
                 admission.eligible(org, members.activeIds(org, id)),
                 changes));
     }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ConversationView rename(OrgId org, UserId caller, ConversationId id, String name) {
+        authorize(org, id, caller, GroupAction.RENAME);
+        var view = conversations.view(org, id, caller).orElseThrow();
+        if (name.equals(view.name())) return view;
+        var change = conversations.allocateChange(org, id, 0, name);
+        var message = system(org, id, change, new SystemEvent(GROUP_RENAMED, caller, List.of(), name));
+        members.markOwnMessageRead(org, id, caller, change.seq());
+        events.publishEvent(
+                new GroupUpdated(id, org, name, caller, admission.eligible(org, members.activeIds(org, id)), message));
+        return conversations.view(org, id, caller).orElseThrow();
+    }
 }
