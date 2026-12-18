@@ -119,6 +119,12 @@ class GroupExitRaceIT extends GroupFixture {
                     assertThat(events.posted(changed[0]).getLast().participantIds())
                             .doesNotContain(b.user);
                 }
+                if (op == Operation.CREATE || op == Operation.ADD) {
+                    hold.resume();
+                    assertThat(events.departures(changed[0])).hasSize(1);
+                    if (op == Operation.CREATE)
+                        assertThat(events.departures(id)).hasSize(1);
+                }
             } else {
                 var waiting = tx.execute(status -> {
                     exit(caller, remove);

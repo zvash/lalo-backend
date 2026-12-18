@@ -18,7 +18,15 @@ import org.springframework.stereotype.Repository;
 public class OrganizationRepository {
     private final JdbcClient jdbc;
 
-    OrganizationRepository(JdbcClient jdbc) {
+    private final io.micrometer.core.instrument.Timer writeWait;
+
+    OrganizationRepository(
+            JdbcClient jdbc,
+            io.micrometer.core.instrument.MeterRegistry meters,
+            org.springframework.core.env.Environment env) {
+        writeWait = env.matchesProfiles("local") && env.getProperty("lalo.load.timings", Boolean.class, false)
+                ? meters.timer("lalo.load.lock.wait", "lock", "organization-write")
+                : null;
         this.jdbc = jdbc;
     }
 
@@ -60,6 +68,10 @@ public class OrganizationRepository {
 
     /** Serializes changes to one organization and its memberships (Q5). Call first in the transaction (F4). */
     public Optional<LockedOrganization> lock(OrgId org) {
+        return writeWait == null ? lockRow(org) : writeWait.record(() -> lockRow(org));
+    }
+
+    private Optional<LockedOrganization> lockRow(OrgId org) {
         return jdbc.sql("""
             select id, slug from org.organization
             where id = ? and status = 'ACTIVE'

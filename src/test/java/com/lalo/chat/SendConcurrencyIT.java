@@ -222,5 +222,7 @@ class SendConcurrencyIT extends HighQuotaSendFixture {
         body(send(id, key), 201);
         assertThat(events.posted(id)).singleElement().satisfies(e -> assertThat(e.participantIds())
                 .containsExactly(a.user));
+        hold.resume();
+        assertThat(events.departures(id)).hasSize(1);
     }
 }

@@ -10,11 +10,13 @@ import java.util.*;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class MessageService {
     public record Sent(boolean created, MessageView message) {}
 
+    private final io.micrometer.core.instrument.MeterRegistry meters;
     private final OrgScope scope;
     private final ConversationLock lock;
     private final ChatWriteAccess writeAccess;
@@ -26,6 +28,7 @@ public class MessageService {
     private final ApplicationEventPublisher events;
 
     MessageService(
+            io.micrometer.core.instrument.MeterRegistry meters,
             OrgScope scope,
             ConversationLock lock,
             ChatWriteAccess writeAccess,
@@ -35,6 +38,7 @@ public class MessageService {
             MemberDirectory directory,
             UuidV7 ids,
             ApplicationEventPublisher events) {
+        this.meters = meters;
         this.scope = scope;
         this.lock = lock;
         this.writeAccess = writeAccess;
@@ -49,6 +53,15 @@ public class MessageService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Sent send(OrgId org, UserId sender, ConversationId id, UUID clientMessageId, String text) {
         scope.enter(org);
+        long start = System.nanoTime();
+        TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        meters.timer("lalo.message.send")
+                                .record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
+                    }
+                });
         var locked = Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
         writeAccess.lockAndCheck(org, sender);
         var participants =
