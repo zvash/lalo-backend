@@ -183,13 +183,22 @@
     "from": "noreply@lalo.test"
   },
   "eventsEnabled": true,
-  "enabledEventTypes": ["LOGIN", "LOGIN_ERROR", "UPDATE_CREDENTIAL"],
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "UPDATE_CREDENTIAL"
+  ],
   "eventsExpiration": 604800,
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
   "clientScopeMappings": {
     "realm-management": [
-      {"client": "lalo-backend-events", "roles": ["view-events"]}
+      {
+        "client": "lalo-backend-events",
+        "roles": [
+          "view-events"
+        ]
+      }
     ]
   },
   "clients": [
@@ -205,7 +214,11 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "fullScopeAllowed": false,
-      "defaultClientScopes": ["basic", "roles", "kc-admin-api"],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "kc-admin-api"
+      ],
       "optionalClientScopes": []
     },
     {
@@ -278,8 +291,12 @@
       "redirectUris": [
         "http://127.0.0.1:3000/callback"
       ],
+      "webOrigins": [
+        "http://127.0.0.1:3000"
+      ],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:3000/signed-out"
       }
     },
     {
@@ -328,7 +345,11 @@
       "username": "service-account-lalo-backend-events",
       "enabled": true,
       "serviceAccountClientId": "lalo-backend-events",
-      "clientRoles": {"realm-management": ["view-events"]}
+      "clientRoles": {
+        "realm-management": [
+          "view-events"
+        ]
+      }
     },
     {
       "id": "00000000-0000-4000-8000-100000000001",
