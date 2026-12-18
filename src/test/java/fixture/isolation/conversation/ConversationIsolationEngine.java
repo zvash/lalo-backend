@@ -30,6 +30,7 @@ public final class ConversationIsolationEngine {
             String org = w.org().toString();
             var ids = new HashMap<String, String>();
             ids.put(key, id);
+            if (op.has("userId")) ids.put("userId", w.memberId());
             if (op.has("messageId")) ids.put("messageId", w.message(kind).toString());
             var absent = new HashMap<>(ids);
             absent.put(key, UUID.randomUUID().toString());

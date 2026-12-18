@@ -10,6 +10,10 @@ public interface ConversationWorld {
 
     UUID org();
 
+    default String memberId() {
+        throw new UnsupportedOperationException();
+    }
+
     UUID conversation(Kind kind);
 
     Actor participant(Kind kind);

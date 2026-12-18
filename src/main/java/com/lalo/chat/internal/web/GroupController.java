@@ -117,4 +117,46 @@ class GroupController {
                 request.userIds().size());
         return AddMembersResponse.of(groups.add(new OrgId(orgId), me.userId(), conversation, ids));
     }
+
+    @RequiresPermission(Permission.CHAT_USE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ApiResponse(
+            responseCode = "409",
+            description = "NOT_A_GROUP or CANNOT_REMOVE_SELF",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @DeleteMapping("/v1/orgs/{orgId}/conversations/{id}/members/{userId}")
+    ResponseEntity<Void> remove(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId) {
+        groups.remove(
+                new OrgId(orgId),
+                me.userId(),
+                ConversationIds.parse(id),
+                new UserId(ConversationIds.parse(userId, "userId")));
+        return ResponseEntity.noContent().build();
+    }
+
+    @RequiresPermission(Permission.CHAT_USE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @NotIdempotent(reason = "A repeat after leaving gives 404 because participation has ended.")
+    @ApiResponse(
+            responseCode = "409",
+            description = "NOT_A_GROUP",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @PostMapping("/v1/orgs/{orgId}/conversations/{id}/leave")
+    ResponseEntity<Void> leave(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id) {
+        groups.leave(new OrgId(orgId), me.userId(), ConversationIds.parse(id));
+        return ResponseEntity.noContent().build();
+    }
 }

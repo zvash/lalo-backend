@@ -62,10 +62,10 @@ public final class ChatConversationWorld implements ConversationWorld {
                 .expect(201)
                 .get("id")
                 .asString());
-        world.state.end(group, world.id(SARA), world.id(SARA), false);
-        world.state.end(group, world.id(OLIVIA), world.id(GUS), false);
-        world.state.end(closed, world.id(INES), world.id(INES), false);
-        world.state.end(closed, world.id(OLIVIA), world.id(OLIVIA), true);
+        leave(group, SARA);
+        remove(group, GUS);
+        leave(closed, INES);
+        leave(closed, OLIVIA);
         world.state.drain();
     }
 
@@ -138,7 +138,7 @@ public final class ChatConversationWorld implements ConversationWorld {
                                         Map.of("userIds", List.of(world.id(MEHMET))),
                                         addKey),
                         () -> {
-                            world.state.end(addGroup, world.id(OLIVIA), world.id(INES), false);
+                            remove(addGroup, INES);
                             world.state.drain();
                         },
                         "CONVERSATION_NOT_FOUND"),
@@ -152,7 +152,7 @@ public final class ChatConversationWorld implements ConversationWorld {
                             return reply;
                         },
                         () -> {
-                            world.state.end(created[0], world.id(OLIVIA), world.id(OLIVIA), false);
+                            leave(created[0], OLIVIA);
                             world.state.drain();
                         },
                         "CONVERSATION_NOT_FOUND"),
@@ -178,5 +178,19 @@ public final class ChatConversationWorld implements ConversationWorld {
 
     public UUID message(Kind kind) {
         return kind == Kind.DIRECT ? messageId : groupMessage;
+    }
+
+    public String memberId() {
+        return world.id(INES);
+    }
+
+    private void leave(UUID id, Actor actor) {
+        http().send(actor, "POST", "/v1/orgs/" + org + "/conversations/" + id + "/leave", null, null)
+                .expect(204);
+    }
+
+    private void remove(UUID id, Actor target) {
+        http().send(OLIVIA, "DELETE", "/v1/orgs/" + org + "/conversations/" + id + "/members/" + world.id(target), null)
+                .expect(204);
     }
 }

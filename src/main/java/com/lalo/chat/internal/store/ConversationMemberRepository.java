@@ -187,4 +187,47 @@ on conflict (conversation_id, user_id) do update
                 .update();
         if (count != users.size()) throw new IllegalStateException("Incomplete group admission");
     }
+
+    public void end(
+            OrgId org,
+            ConversationId id,
+            UserId target,
+            UserId actor,
+            com.lalo.chat.events.GroupRemovalReason reason,
+            java.time.Instant at) {
+        scope.require(org);
+        int changed = jdbc.sql("""
+ update chat.conversation_member set status='ENDED',ended_at=?,ended_by=?,end_reason=?
+ where org_id=? and conversation_id=? and user_id=? and status='ACTIVE'
+ """)
+                .params(
+                        java.sql.Timestamp.from(at),
+                        actor.value(),
+                        reason.name(),
+                        org.value(),
+                        id.value(),
+                        target.value())
+                .update();
+        if (changed != 1) throw new IllegalStateException("Missing departing member");
+    }
+
+    public List<UserId> candidates(OrgId org, ConversationId id) {
+        scope.require(org);
+        return jdbc.sql("""
+ select user_id from chat.conversation_member where org_id=? and conversation_id=? and status='ACTIVE'
+ order by joined_seq,user_id
+ """)
+                .params(org.value(), id.value())
+                .query((rs, n) -> new UserId(rs.getObject(1, UUID.class)))
+                .list();
+    }
+
+    public void promote(OrgId org, ConversationId id, UserId next) {
+        scope.require(org);
+        if (jdbc.sql("""
+ update chat.conversation_member set role='CREATOR'
+ where org_id=? and conversation_id=? and user_id=? and status='ACTIVE' and role='MEMBER'
+ """).params(org.value(), id.value(), next.value()).update() != 1)
+            throw new IllegalStateException("Missing successor");
+    }
 }

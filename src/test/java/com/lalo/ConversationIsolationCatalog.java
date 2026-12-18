@@ -6,6 +6,8 @@ import java.util.*;
 
 final class ConversationIsolationCatalog {
     static final List<ConversationCase> CASES = List.of(
+            new ById("DELETE /v1/orgs/{orgId}/conversations/{id}/members/{userId}", EnumSet.allOf(Kind.class), null),
+            new ById("POST /v1/orgs/{orgId}/conversations/{id}/leave", EnumSet.allOf(Kind.class), null),
             new ById(
                     "POST /v1/orgs/{orgId}/conversations/{id}/members",
                     EnumSet.allOf(Kind.class),

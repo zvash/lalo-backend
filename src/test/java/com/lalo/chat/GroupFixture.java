@@ -76,4 +76,27 @@ abstract class GroupFixture extends SendFixture {
                         Arrays.stream(others).map(x -> x.user.value()).toList()),
                 200);
     }
+
+    ResponseEntity<String> remove(ChatRequests actor, UUID id, Object target) {
+        return actor.client
+                .delete()
+                .uri(path(org) + id + "/members/" + target)
+                .headers(h -> h.setBearerAuth(actor.token))
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    ResponseEntity<String> leave(ChatRequests actor, UUID id) {
+        return actor.client
+                .post()
+                .uri(path(org) + id + "/leave")
+                .headers(h -> h.setBearerAuth(actor.token))
+                .retrieve()
+                .toEntity(String.class);
+    }
+
+    void done(ResponseEntity<String> reply) {
+        assertThat(reply.getStatusCode().value()).as(reply.getBody()).isEqualTo(204);
+        assertThat(reply.getBody()).isNull();
+    }
 }

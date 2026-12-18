@@ -77,4 +77,30 @@ public class ChatEventRecorder {
                 .filter(e -> e.conversationId().value().equals(id))
                 .toList();
     }
+
+    private final ConcurrentLinkedQueue<GroupMembersRemoved> departures = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void removed(GroupMembersRemoved e) {
+        recordAfterCommit(departures, e);
+    }
+
+    public List<GroupMembersRemoved> departures(UUID id) {
+        return departures.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
+
+    private final ConcurrentLinkedQueue<GroupMembersAdded> additions = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void added(GroupMembersAdded e) {
+        recordAfterCommit(additions, e);
+    }
+
+    public List<GroupMembersAdded> additions(UUID id) {
+        return additions.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
 }

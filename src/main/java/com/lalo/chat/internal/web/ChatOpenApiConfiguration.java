@@ -33,7 +33,14 @@ class ChatOpenApiConfiguration {
             if (path.contains("/conversations/{id}"))
                 item.readOperations().forEach(operation -> {
                     var response = operation.getResponses().get("404");
-                    if (path.endsWith("/{messageId}")) {
+                    if (path.endsWith("/members/{userId}")) {
+                        response.setDescription(
+                                "ORGANIZATION_NOT_FOUND, CONVERSATION_NOT_FOUND or NOT_A_GROUP_MEMBER.");
+                        operation
+                                .getResponses()
+                                .get("403")
+                                .setDescription("NOT_A_MEMBER, FORBIDDEN or NOT_GROUP_CREATOR.");
+                    } else if (path.endsWith("/{messageId}")) {
                         response.setDescription("ORGANIZATION_NOT_FOUND, CONVERSATION_NOT_FOUND or MESSAGE_NOT_FOUND.");
                         operation
                                 .getResponses()

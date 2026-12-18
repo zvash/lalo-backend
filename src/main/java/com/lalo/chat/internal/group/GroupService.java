@@ -126,4 +126,55 @@ public class GroupService {
         events.publishEvent(new GroupMembersAdded(id, org, caller, ordered, admission.eligible(org, active), message));
         return new Added(fresh, already, next.memberCount(), next.seq());
     }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void remove(OrgId org, UserId caller, ConversationId id, UserId target) {
+        authorize(org, id, caller, GroupAction.REMOVE);
+        if (caller.equals(target)) throw new ApiException(CommonErrorCode.CANNOT_REMOVE_SELF);
+        if (members.role(org, id, target).isEmpty()) throw new ApiException(NOT_A_GROUP_MEMBER);
+        depart(org, caller, id, target, GroupRemovalReason.REMOVED_BY_CREATOR, false);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void leave(OrgId org, UserId caller, ConversationId id) {
+        var access = authorize(org, id, caller, GroupAction.LEAVE);
+        depart(org, caller, id, caller, GroupRemovalReason.LEFT, access.role() == GroupRole.CREATOR);
+    }
+
+    private void depart(
+            OrgId org,
+            UserId caller,
+            ConversationId id,
+            UserId target,
+            GroupRemovalReason reason,
+            boolean creatorLeaves) {
+        var first = conversations.allocateChange(org, id, -1);
+        members.end(org, id, target, caller, reason, first.at());
+        boolean removal = reason == GroupRemovalReason.REMOVED_BY_CREATOR;
+        var changes = new ArrayList<SystemMessage>();
+        changes.add(system(
+                org,
+                id,
+                first,
+                new SystemEvent(removal ? MEMBER_REMOVED : MEMBER_LEFT, caller, List.of(target), null)));
+        if (removal) members.markOwnMessageRead(org, id, caller, first.seq());
+        UserId successor = null;
+        if (creatorLeaves && first.memberCount() > 0) {
+            var candidates = members.candidates(org, id);
+            // Until organization cleanup, all remaining rows may be pending exit.
+            successor = admission.eligible(org, candidates).stream().findFirst().orElseGet(candidates::getFirst);
+            members.promote(org, id, successor);
+            var second = conversations.allocateChange(org, id, 0);
+            changes.add(system(org, id, second, new SystemEvent(CREATOR_CHANGED, null, List.of(successor), null)));
+        }
+        events.publishEvent(new GroupMembersRemoved(
+                id,
+                org,
+                caller,
+                List.of(target),
+                reason,
+                successor,
+                admission.eligible(org, members.activeIds(org, id)),
+                changes));
+    }
 }
