@@ -68,8 +68,8 @@ isolation: ## Run tenant and conversation isolation checks
 	$(MVNW) verify -Dgroups=isolation -DfailIfNoTests=true
 	@bash dev/isolation/check-reports.sh target/isolation-start
 
-load: ## Run the seeded local k6 check. Reserve staging for P6.
-	@load/run.sh "$$PROFILE"
+load: ## Run k6 with SCRIPT=dm (default) or SCRIPT=group. Reserve staging for P6.
+	@load/run.sh "$$PROFILE" "$${SCRIPT:-dm}"
 
 watch: ## Watch loopback events with make watch USER=ines
 	@test "$(origin USER)" = "command line" || { echo "Usage: make watch USER=ines" >&2; exit 1; }

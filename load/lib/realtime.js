@@ -12,7 +12,7 @@ const copies = new Counter('lalo_unique_copies');
 const delivery = new Trend('lalo_delivery_ms', true);
 const connecting = new Trend('lalo_connect_ms', true);
 
-export function connect(data, user, start, end, total) {
+export function connect(data, user, start, end, total, groupReceipt) {
   attempts.add(1);
   errors.add(0);
   wrong.add(0);
@@ -37,7 +37,11 @@ export function connect(data, user, start, end, total) {
       admitted = true;
       ready.add(1);
     }
-    if (frame.type !== 'message.created') return;
+    if (groupReceipt) {
+      groupReceipt(frame, admitted, seen, {wrong, copies, delivery});
+      return;
+    }
+    if (frame.type !== 'message.created' || frame.data.message.kind === 'SYSTEM') return;
     const fields = frame.data.message.text.split(' ');
     if (fields[0] !== 'k6' || fields[1] !== data.run) return;
     const index = Number(fields[2]);

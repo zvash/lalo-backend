@@ -1,0 +1,5 @@
+{
+  "groups": [10,20,30,40,50,60,70,80,90,100], "repeat": 4, "devices": 2,
+  "ramp": 300, "settle": 5, "hold": 600, "drain": 10, "rate": 10,
+  "senderVus": 60, "changeEvery": 5, "receipt": 0.999, "httpFailure": 0.001
+}

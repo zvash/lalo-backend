@@ -1,4 +1,4 @@
-# Realtime DM load
+# Realtime DM and group load
 
 Use one generator with Python 3.10+ and native k6 (tested with 2.0.0). Linux can fall back to
 grafana/k6:2.0.0 with host networking. Keep the API on loopback. Run from the repository root.
@@ -35,3 +35,27 @@ It serializes refresh per account, retires ambiguous grants and exposes only acc
 workers over authenticated loopback. Discard the file after the run. Use a dedicated machine.
 Run make load PROFILE=staging only in P6. The runner disables redirects, discards diagnostic
 output and excludes URLs from metric tags. Never enable HTTP debug output or save raw tickets.
+
+## Group profiles
+
+After seeding, run `make load PROFILE=local SCRIPT=group`. The default script remains `dm`.
+Sara creates one group with the other four Acme accounts. Each person opens four sockets.
+The five senders rotate through 180 messages over 60 seconds. Sara renames the group every
+10 seconds. Each socket counts the USER message once per run and send index. It counts the
+rename system message and the conversation update separately. Teardown makes everyone leave,
+creator last. Each run adds one closed group and about 180 user messages to the database.
+Use a disposable stack. The limits are 20 creations per creator per hour and 10 tickets per
+account per minute. Allow the ticket bucket to refill before repeating a profile.
+
+Local requires more than 99% of 3,600 message copies, all 120 copies of each rename frame
+type and HTTP failures below 1%. Both profiles require delivery and rename frame p95 below
+500 ms, rename HTTP p95 below 300 ms, connect p95 below 1 second, all sockets held, and
+zero wrong recipients, throttles or dropped iterations. Compare the change in total time
+and count for `lalo.load.listener.wait` before and after the run to get mean queue delay.
+
+Use `load/run.sh inspect staging group` for offline validation. Reserve
+`make load PROFILE=staging SCRIPT=group` for P6 with the protected broker settings above.
+Use the first 2,200 accounts in consecutive groups of 10, 20, through 100 people, repeated
+four times. The last account in each group is its creator. Ramp 4,400 sockets over 300 seconds,
+hold for 600 seconds with 10 sends per second and rename one group every five seconds.
+Require more than 99.9% of 660,000 USER copies and HTTP failures below 0.1%.

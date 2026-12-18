@@ -9,7 +9,13 @@ from pathlib import Path
 
 def run():
     profile = os.environ["PROFILE"]
-    p = json.loads(Path("profiles", profile + ".json").read_text())
+    script = os.environ.get("SCRIPT", "dm")
+    if script not in ("dm", "group") or profile not in ("local", "staging"):
+        raise ValueError()
+    group = script == "group"
+    p = json.loads(Path("profiles", ("group-" if group else "") + profile + ".json").read_text())
+    if group:
+        p["connections"] = sum(p["groups"]) * p.get("repeat", 1) * p["devices"]
     env = {k: os.environ[k] for k in ("PATH", "HOME", "PROFILE", "LOAD_API", "LOAD_TARGET",
            "LOAD_ISSUER", "LOAD_ORG", "DOCKER_HOST") if k in os.environ}
     if profile == "staging":
@@ -22,15 +28,22 @@ def run():
           or not re.fullmatch(r"http://(localhost|127\.0\.0\.1):[1-9]\d{0,4}/realms/lalo",
                               env.get("LOAD_ISSUER", "http://localhost:8180/realms/lalo"))):
         raise ValueError()
-    command = sys.argv[1:] + ["run", "--quiet", "--no-usage-report", "--log-output=none", "realtime-dm.js"]
+    command = sys.argv[1:] + ["run", "--quiet", "--no-usage-report", "--log-output=none", f"realtime-{script}.js"]
     result = subprocess.run(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     metrics = json.loads(result.stdout)
     count = lambda key: metrics[key]["count"]
-    expected = p["hold"] * p["rate"] * 2 * p["devices"]
+    expected = count("lalo_expected_copies")
     ratio = count("lalo_unique_copies") / expected
     failures = count("lalo_ws_refused") / count("lalo_attempts")
     print(json.dumps(metrics, indent=2))
     print("Expected copies", expected, "lalo_delivery_received", ratio, "connection failure rate", failures)
+    if group and (metrics["lalo_rename_http_ms"]["p(95)"] >= 300
+                  or metrics["lalo_rename_frame_ms"]["p(95)"] >= 500
+                  or count("lalo_renames") != p["hold"] // p["changeEvery"]
+                  or count("lalo_rename_system") != count("lalo_expected_renames")
+                  or count("lalo_rename_updates") != count("lalo_expected_renames")
+                  or count("lalo_closed") != len(p["groups"]) * p.get("repeat", 1)):
+        raise ValueError()
     if (result.returncode or not p["receipt"] < ratio <= 1 or failures >= 0.001
             or count("lalo_attempts") != p["connections"] or count("lalo_ready") != p["connections"]
             or count("lalo_held") != p["connections"] or count("lalo_sent") != p["hold"] * p["rate"]
