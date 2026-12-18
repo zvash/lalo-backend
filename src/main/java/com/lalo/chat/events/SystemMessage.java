@@ -21,6 +21,8 @@ public record SystemMessage(
         Objects.requireNonNull(createdAt);
         if (seq < 1) throw new IllegalArgumentException("Sequence must be positive");
         userIds = List.copyOf(userIds);
+        if ((type == SystemEventType.GROUP_RENAMED) != (name != null))
+            throw new IllegalArgumentException("Only a rename stores a name");
     }
 
     @Override

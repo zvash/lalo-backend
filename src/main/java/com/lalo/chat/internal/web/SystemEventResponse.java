@@ -1,0 +1,38 @@
+package com.lalo.chat.internal.web;
+
+import com.lalo.chat.events.*;
+import com.lalo.chat.internal.group.*;
+import com.lalo.shared.*;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.*;
+import org.jspecify.annotations.Nullable;
+
+record SystemEventResponse(
+        @Schema(
+                description = "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftOrganization, "
+                        + "creatorChanged or groupRenamed. Clients must accept new values.")
+        String type,
+
+        @Schema(types = {"string", "null"}) @Nullable UUID actorId,
+        List<UUID> userIds,
+
+        @Schema(
+                types = {"string", "null"},
+                description = "The new name. Only for groupRenamed.")
+        @Nullable
+        String name) {
+    static @Nullable SystemEventResponse of(@Nullable String raw) {
+        if (raw == null) return null;
+        var s = SystemEvents.read(raw);
+        return new SystemEventResponse(
+                s.apiType(),
+                s.actorId() == null ? null : s.actorId().value(),
+                s.userIds().stream().map(UserId::value).toList(),
+                s.name());
+    }
+
+    @Override
+    public String toString() {
+        return "SystemEventResponse[type=" + type + "]";
+    }
+}

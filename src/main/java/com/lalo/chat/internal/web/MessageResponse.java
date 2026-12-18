@@ -17,7 +17,8 @@ record MessageResponse(
         int version,
         Instant createdAt,
         @Schema(types = {"string", "null"}) @Nullable Instant editedAt,
-        @Schema(types = {"string", "null"}) @Nullable Instant deletedAt) {
+        @Schema(types = {"string", "null"}) @Nullable Instant deletedAt,
+        @Nullable SystemEventResponse system) {
     static MessageResponse of(MessageView row) {
         return new MessageResponse(
                 row.id(),
@@ -29,7 +30,8 @@ record MessageResponse(
                 row.version(),
                 row.createdAt(),
                 row.editedAt(),
-                row.deletedAt());
+                row.deletedAt(),
+                SystemEventResponse.of(row.systemEvent()));
     }
 
     @Override

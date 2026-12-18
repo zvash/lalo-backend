@@ -176,7 +176,7 @@ class MessageHistoryIT extends SendFixture {
 
     private JsonNode history(ChatRequests caller, String query) {
         var page = body(caller.get(url(dm) + query), 200);
-        assertThat(page.propertyNames()).containsExactlyInAnyOrder("items", "hasMore");
+        assertThat(page.propertyNames()).containsExactlyInAnyOrder("items", "hasMore", "people");
         return page;
     }
 

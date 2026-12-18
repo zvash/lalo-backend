@@ -156,6 +156,10 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "creatorId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -182,6 +186,13 @@
           "lastSeq" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "memberCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
           },
           "otherUser" : {
             "oneOf" : [ {
@@ -523,6 +534,12 @@
               "$ref" : "#/components/schemas/MessageResponse"
             },
             "type" : "array"
+          },
+          "people" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PersonResponse"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -556,6 +573,13 @@
           "seq" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "system" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SystemEventResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "text" : {
             "description" : "Null for a deleted message.",
@@ -604,6 +628,13 @@
           "seq" : {
             "format" : "int64",
             "type" : "integer"
+          },
+          "system" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SystemEventResponse"
+            }, {
+              "type" : "null"
+            } ]
           },
           "text" : {
             "type" : [ "string", "null" ]
@@ -771,6 +802,30 @@
           }
         },
         "required" : [ "clientMessageId", "text" ],
+        "type" : "object"
+      },
+      "SystemEventResponse" : {
+        "properties" : {
+          "actorId" : {
+            "format" : "uuid",
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "description" : "The new name. Only for groupRenamed.",
+            "type" : [ "string", "null" ]
+          },
+          "type" : {
+            "description" : "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftOrganization, creatorChanged or groupRenamed. Clients must accept new values.",
+            "type" : "string"
+          },
+          "userIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
         "type" : "object"
       },
       "UpdateMeRequest" : {

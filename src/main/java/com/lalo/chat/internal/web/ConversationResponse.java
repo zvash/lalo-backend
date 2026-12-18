@@ -9,6 +9,9 @@ import org.jspecify.annotations.Nullable;
 
 record ConversationResponse(
         UUID id,
+        @Schema(types = {"string", "null"}) @Nullable String name,
+        @Schema(types = {"string", "null"}) @Nullable UUID creatorId,
+        int memberCount,
         ConversationKind kind,
         Instant createdAt,
         long lastSeq,
@@ -18,9 +21,17 @@ record ConversationResponse(
         long unreadCount,
         @Nullable PersonResponse otherUser,
         @Nullable MessagePreviewResponse lastMessage) {
+    @Override
+    public String toString() {
+        return "ConversationResponse[id=" + id + "]";
+    }
+
     static ConversationResponse of(ConversationView view) {
         return new ConversationResponse(
                 view.id(),
+                view.name(),
+                view.creatorId(),
+                view.memberCount(),
                 view.kind(),
                 view.createdAt(),
                 view.lastSeq(),

@@ -61,7 +61,7 @@ class RealtimeEventsModuleIT {
                             "secret",
                             a,
                             people,
-                            null,
+                            new SystemMessage(id, 1, SystemEventType.GROUP_CREATED, a, List.of(b), null, now),
                             now));
             var types = List.of(
                     "conversation.created",

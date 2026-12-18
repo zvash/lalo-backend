@@ -113,6 +113,9 @@ class DirectConversationIT {
                         "otherUserId",
                         "unreadCount",
                         "otherUser",
+                        "name",
+                        "memberCount",
+                        "creatorId",
                         "lastMessage");
         assertThat(created.get("kind").asString()).isEqualTo("DIRECT");
         assertThat(created.get("otherUserId").asString())

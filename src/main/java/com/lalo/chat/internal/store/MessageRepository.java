@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MessageRepository {
     private static final String COLUMNS =
-            "id, seq, kind, sender_id, client_msg_id as client_message_id, body, version, created_at, edited_at, deleted_at";
+            "id, seq, kind, sender_id, client_msg_id as client_message_id, body, version, created_at, edited_at, deleted_at, system_event::text as system_event";
     private static final SimplePropertyRowMapper<MessageView> MESSAGE_ROW =
             new SimplePropertyRowMapper<>(MessageView.class);
     private final OrgScope scope;

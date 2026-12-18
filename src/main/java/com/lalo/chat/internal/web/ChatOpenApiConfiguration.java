@@ -32,10 +32,16 @@ class ChatOpenApiConfiguration {
         return api -> {
             Schema<?> summary = api.getComponents().getSchemas().get("ConversationResponse");
             if (summary == null) return;
-            for (var name : List.of("otherUser", "lastMessage")) {
-                var ref = summary.getProperties().get(name);
-                var empty = new Schema<>().types(Set.of("null"));
-                summary.addProperty(name, new Schema<>().oneOf(List.of(ref, empty)));
+            for (var model : List.of("ConversationResponse", "MessageResponse", "MessagePreviewResponse")) {
+                summary = api.getComponents().getSchemas().get(model);
+                if (summary == null) continue;
+                for (var name : model.equals("ConversationResponse")
+                        ? List.of("otherUser", "lastMessage")
+                        : List.of("system")) {
+                    var ref = summary.getProperties().get(name);
+                    var empty = new Schema<>().types(Set.of("null"));
+                    summary.addProperty(name, new Schema<>().oneOf(List.of(ref, empty)));
+                }
             }
         };
     }

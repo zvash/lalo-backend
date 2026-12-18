@@ -107,4 +107,19 @@ public class ChatRows {
                 .params(seq, id.value(), user.value())
                 .update();
     }
+
+    public void systemMessage(OrgId org, ConversationId id, long seq, String json) {
+        jdbc.sql("""
+ with c as (update chat.conversation set last_seq=?,last_message_at=now() where org_id=? and id=? returning *)
+ insert into chat.message(conversation_id,org_id,seq,id,kind,system_event,created_at)
+ select id,org_id,last_seq,uuidv7(),'SYSTEM',cast(? as jsonb),last_message_at from c
+ """).params(seq, org.value(), id.value(), json).update();
+    }
+
+    public void endGroupRow(OrgId org, ConversationId id, UserId user, String reason) {
+        jdbc.sql(
+                        "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason=? where org_id=? and conversation_id=? and user_id=?")
+                .params(reason, org.value(), id.value(), user.value())
+                .update();
+    }
 }

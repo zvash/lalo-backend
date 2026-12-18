@@ -18,6 +18,9 @@ class ConversationResponseSchemaTests {
         assertThat(schema.at("/components/schemas/ConversationResponse/properties")
                         .propertyNames())
                 .containsExactlyInAnyOrder(
+                        "name",
+                        "creatorId",
+                        "memberCount",
                         "id",
                         "kind",
                         "createdAt",

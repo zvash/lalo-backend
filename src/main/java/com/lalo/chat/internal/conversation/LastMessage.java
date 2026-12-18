@@ -14,7 +14,8 @@ public record LastMessage(
         @Nullable String lastText,
         Instant lastCreatedAt,
         @Nullable Instant lastEditedAt,
-        @Nullable Instant lastDeletedAt) {
+        @Nullable Instant lastDeletedAt,
+        @Nullable String lastSystemEvent) {
     @Override
     public String toString() {
         return "LastMessage[id=" + lastId + "]";

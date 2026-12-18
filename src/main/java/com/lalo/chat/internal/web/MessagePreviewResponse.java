@@ -23,7 +23,8 @@ record MessagePreviewResponse(
         boolean textTruncated,
         Instant createdAt,
         @Schema(types = {"string", "null"}) @Nullable Instant editedAt,
-        @Schema(types = {"string", "null"}) @Nullable Instant deletedAt) {
+        @Schema(types = {"string", "null"}) @Nullable Instant deletedAt,
+        @Nullable SystemEventResponse system) {
     static MessagePreviewResponse of(LastMessage m) {
         var cut = m.lastText() == null ? null : PreviewText.of(m.lastText());
         return new MessagePreviewResponse(
@@ -36,7 +37,8 @@ record MessagePreviewResponse(
                 cut != null && cut.truncated(),
                 m.lastCreatedAt(),
                 m.lastEditedAt(),
-                m.lastDeletedAt());
+                m.lastDeletedAt(),
+                SystemEventResponse.of(m.lastSystemEvent()));
     }
 
     @Override

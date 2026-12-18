@@ -42,18 +42,15 @@ class ChatEventsTests {
     void copiesOrderedListsAndRedactsPrivateText() {
         var ids = new ArrayList<>(List.of(peer, sender));
         var posted = post(1, 1, ids);
-        var system = new SystemMessage(message, 1, SystemEventType.GROUP_CREATED, sender, ids, canary, now);
+        var system = new SystemMessage(message, 1, SystemEventType.GROUP_CREATED, sender, List.of(peer), null, now);
         var created = new ConversationCreated(conversation, org, ConversationKind.GROUP, canary, sender, ids, system);
         var edited = new MessageEdited(message, conversation, org, 1, 2, ids, canary, now);
         var deleted = new MessageDeleted(message, conversation, org, 1, 3, ids, now);
         assertThat(edited.toString()).doesNotContain(canary);
         ids.clear();
         for (var copy : List.of(
-                edited.participantIds(),
-                deleted.participantIds(),
-                posted.participantIds(),
-                system.userIds(),
-                created.memberIds())) {
+                edited.participantIds(), deleted.participantIds(), posted.participantIds(), created.memberIds())) {
+
             assertThat(copy).containsExactly(peer, sender);
             assertThatThrownBy(copy::clear).isInstanceOf(UnsupportedOperationException.class);
         }
@@ -93,5 +90,50 @@ class ChatEventsTests {
                         new ConversationCreated(conversation, org, null, null, sender, List.of(sender, peer), null));
         assertThatNullPointerException()
                 .isThrownBy(() -> new SystemMessage(message, 1, null, null, List.of(peer), null, now));
+    }
+
+    @Test
+    void changes() {
+        var ids = new ArrayList<>(List.of(sender, peer));
+        var added = new SystemMessage(message, 2, SystemEventType.MEMBERS_ADDED, sender, List.of(peer), null, now);
+        var event = new GroupMembersAdded(conversation, org, sender, List.of(peer), ids, added);
+        var renamed = new SystemMessage(message, 3, SystemEventType.GROUP_RENAMED, sender, List.of(), canary, now);
+        assertThat(new GroupUpdated(conversation, org, canary, sender, ids, renamed).toString())
+                .doesNotContain(canary);
+        ids.clear();
+        assertThat(event.memberIds()).containsExactly(sender, peer);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new GroupMembersAdded(conversation, org, sender, List.of(peer), ids, added));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new GroupUpdated(conversation, org, canary, sender, ids, added));
+        var left = new SystemMessage(message, 4, SystemEventType.MEMBER_LEFT, sender, List.of(sender), null, now);
+        var promoted = new SystemMessage(message, 5, SystemEventType.CREATOR_CHANGED, null, List.of(peer), null, now);
+        var removal = new GroupMembersRemoved(
+                conversation,
+                org,
+                sender,
+                List.of(sender),
+                GroupRemovalReason.LEFT,
+                peer,
+                List.of(peer),
+                List.of(left, promoted));
+        assertThat(removal.systemMessages()).containsExactly(left, promoted);
+        for (var invalid : List.of(List.of(left), List.of(added, promoted), List.of(left, left)))
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> new GroupMembersRemoved(
+                            conversation,
+                            org,
+                            sender,
+                            List.of(sender),
+                            GroupRemovalReason.LEFT,
+                            peer,
+                            List.of(peer),
+                            invalid));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new ConversationCreated(conversation, org, ConversationKind.GROUP, canary, sender, ids, null));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new ConversationCreated(conversation, org, ConversationKind.DIRECT, canary, sender, ids, null));
     }
 }

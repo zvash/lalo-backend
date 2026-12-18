@@ -28,6 +28,7 @@ class SendMessageRequestTests {
                 1,
                 Instant.now(),
                 null,
+                null,
                 null);
         for (var value : java.util.List.of(request, row, MessageResponse.of(row)))
             assertThat(value.toString()).doesNotContain(request.text());

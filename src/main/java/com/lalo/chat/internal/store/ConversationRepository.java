@@ -14,7 +14,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ConversationRepository {
     private static final String VISIBLE = """
-            select c.id, c.kind, c.created_at, c.last_seq, c.last_message_at, m.last_read_seq,
+            select c.id, c.kind, c.created_at, c.name,c.member_count,
+                   (select cr.user_id from chat.conversation_member cr where cr.org_id=c.org_id and cr.conversation_id=c.id and cr.role='CREATOR' and cr.status='ACTIVE') as creator_id,
+                   lm.system_event::text as last_system_event, c.last_seq, c.last_message_at, m.last_read_seq,
                    case when c.kind = 'DIRECT'
                         then case when c.user_low = :caller then c.user_high else c.user_low end end as other_user_id,
                    lm.id as last_id, lm.seq as last_message_seq, lm.kind as last_kind, lm.sender_id as last_sender_id,
@@ -38,6 +40,9 @@ public class ConversationRepository {
             rs.getLong("last_read_seq"),
             rs.getObject("other_user_id", UUID.class),
             rs.getObject("last_id") == null ? null : LAST.mapRow(rs, n),
+            rs.getString("name"),
+            rs.getObject("creator_id", UUID.class),
+            rs.getInt("member_count"),
             null);
     private final OrgScope scope;
     private final JdbcClient jdbc;
