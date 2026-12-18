@@ -19,9 +19,14 @@ public class ChatWriteAccess {
         this.access = access;
     }
     /** For an existing conversation, take its lock first. Check access in a fresh statement after any wait. */
+    public boolean lockOrganization(OrgId org) {
+        scope.require(org);
+        return directory.lockActiveOrganization(org);
+    }
+
     public void lockAndCheck(OrgId org, UserId caller) {
         scope.require(org);
-        boolean locked = directory.lockActiveOrganization(org);
+        boolean locked = lockOrganization(org);
         access.check(caller, org, Permission.CHAT_USE);
         if (!locked) throw new IllegalStateException("Missing organization lock");
     }

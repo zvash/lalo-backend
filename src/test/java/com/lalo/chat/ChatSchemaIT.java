@@ -160,7 +160,7 @@ class ChatSchemaIT {
             seed(jdbc);
             fixture(
                             jdbc,
-                            "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason='LEFT',ended_by=user_id where org_id=:org")
+                            "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason='LEFT_ORGANIZATION',ended_by=null where org_id=:org")
                     .update();
             fixture(
                             jdbc,

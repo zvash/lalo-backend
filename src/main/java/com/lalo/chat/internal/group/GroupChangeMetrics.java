@@ -8,7 +8,10 @@ import org.springframework.transaction.support.*;
 @Component
 record GroupChangeMetrics(MeterRegistry registry) {
     void track(String type) {
-        long start = System.nanoTime();
+        track(type, System.nanoTime());
+    }
+
+    void track(String type, long start) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

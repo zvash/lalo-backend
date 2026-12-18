@@ -19,7 +19,23 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.springframework.beans.factory.annotation.Autowired;
 
+@org.springframework.context.annotation.Import(ExitCleanupHold.class)
+@org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
+        types = com.lalo.chat.internal.group.OrganizationExits.class)
 class GroupExitRaceIT extends GroupFixture {
+    @org.springframework.beans.factory.annotation.Autowired
+    ExitCleanupHold hold;
+
+    @org.junit.jupiter.api.BeforeEach
+    void pauseExit() {
+        hold.fail();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void finishExit() {
+        hold.resume();
+    }
+
     @Autowired
     GroupService groups;
 

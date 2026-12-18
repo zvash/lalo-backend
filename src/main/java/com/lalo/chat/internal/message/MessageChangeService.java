@@ -41,14 +41,20 @@ public class MessageChangeService {
     /** Q10 a: the send order. Conversation lock, shared organization lock and CHAT_USE, participation, then the message. */
     private Target lockOwnMessage(OrgId org, UserId caller, ConversationId id, UUID messageId) {
         scope.enter(org);
-        Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
+        var locked = Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
         writeAccess.lockAndCheck(org, caller);
-        var participants = members.activeIds(org, id);
+        var participants = locked.kind() == com.lalo.chat.events.ConversationKind.GROUP
+                ? members.currentIds(org, id)
+                : members.activeIds(org, id);
         if (!participants.contains(caller)) throw new ApiException(CONVERSATION_NOT_FOUND);
         var message = Visibility.orNotFound(messages.find(org, id, messageId), MESSAGE_NOT_FOUND);
         if (message.kind() != MessageView.MessageKind.USER || !caller.value().equals(message.senderId()))
             throw new ApiException(CommonErrorCode.FORBIDDEN, "You can only change your own messages.", Map.of(), null);
-        return new Target(message, participants);
+        return new Target(
+                message,
+                locked.kind() == com.lalo.chat.events.ConversationKind.DIRECT
+                        ? recipients.of(org, participants, caller)
+                        : participants);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -63,7 +69,7 @@ public class MessageChangeService {
                 org,
                 edited.seq(),
                 edited.version(),
-                recipients.of(org, target.participants(), caller),
+                target.participants(),
                 text,
                 edited.editedAt())); // Q14 a
         return edited;
@@ -75,13 +81,7 @@ public class MessageChangeService {
         if (target.message().deletedAt() != null) return target.message(); // Q8 c
         var deleted = messages.delete(org, id, messageId, caller);
         events.publishEvent(new MessageDeleted(
-                deleted.id(),
-                id,
-                org,
-                deleted.seq(),
-                deleted.version(),
-                recipients.of(org, target.participants(), caller),
-                deleted.deletedAt()));
+                deleted.id(), id, org, deleted.seq(), deleted.version(), target.participants(), deleted.deletedAt()));
         return deleted;
     }
 }

@@ -22,7 +22,6 @@ public class MessageService {
     private final ConversationMemberRepository members;
     private final MessageRepository messages;
     private final MemberDirectory directory;
-    private final Recipients recipients;
     private final UuidV7 ids;
     private final ApplicationEventPublisher events;
 
@@ -34,7 +33,6 @@ public class MessageService {
             ConversationMemberRepository members,
             MessageRepository messages,
             MemberDirectory directory,
-            Recipients recipients,
             UuidV7 ids,
             ApplicationEventPublisher events) {
         this.scope = scope;
@@ -44,7 +42,6 @@ public class MessageService {
         this.members = members;
         this.messages = messages;
         this.directory = directory;
-        this.recipients = recipients;
         this.ids = ids;
         this.events = events;
     }
@@ -54,7 +51,8 @@ public class MessageService {
         scope.enter(org);
         var locked = Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
         writeAccess.lockAndCheck(org, sender);
-        var participants = members.activeIds(org, id);
+        var participants =
+                locked.kind() == ConversationKind.GROUP ? members.currentIds(org, id) : members.activeIds(org, id);
         if (!participants.contains(sender)) throw new ApiException(CONVERSATION_NOT_FOUND);
 
         // A peer's exit blocks new messages but leaves earlier sends visible.
@@ -67,8 +65,6 @@ public class MessageService {
             var other = participants.getFirst().equals(sender) ? participants.getLast() : participants.getFirst();
             if (!directory.isActiveMember(org, other))
                 throw new ApiException(PARTICIPANT_NOT_ACTIVE, "You can still read your messages.", Map.of(), null);
-        } else {
-            participants = recipients.of(org, participants, sender);
         }
         var next = conversations.allocate(org, id);
         var row = messages.insertUser(org, id, ids.generateId(), next, sender, clientMessageId, text);

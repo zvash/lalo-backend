@@ -92,8 +92,7 @@ public class GroupService {
         var others = all.stream().filter(u -> !u.equals(creator)).toList();
         var system = messages.insertSystem(
                 org, id, ids.generateId(), 1, at, new SystemEvent(GROUP_CREATED, creator, others, null));
-        events.publishEvent(new ConversationCreated(
-                id, org, ConversationKind.GROUP, name, creator, admission.eligible(org, all), system, at));
+        events.publishEvent(new ConversationCreated(id, org, ConversationKind.GROUP, name, creator, all, system, at));
         return conversations.view(org, id, creator).orElseThrow();
     }
 
@@ -104,6 +103,7 @@ public class GroupService {
         metrics.track(action.name().toLowerCase(Locale.ROOT));
         var locked = Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
         writeAccess.lockAndCheck(org, caller);
+        if (!members.isParticipant(org, caller, id)) throw new ApiException(CONVERSATION_NOT_FOUND);
         var role = members.role(org, id, caller).map(GroupRole::valueOf).orElse(null);
         var decision = GroupPolicy.decide(action, role);
         if (decision == GroupPolicy.Decision.HIDDEN) throw new ApiException(CONVERSATION_NOT_FOUND);
@@ -126,18 +126,26 @@ public class GroupService {
     public Added add(OrgId org, UserId caller, ConversationId id, List<UserId> requested) {
         var access = authorize(org, id, caller, GroupAction.ADD);
         admission.check(org, "userIds", requested);
+        var current = members.currentIds(org, id);
+        int count = access.count();
         var present = new HashSet<UserId>();
         var removed = new HashSet<UserId>();
         for (var row : members.rowsFor(org, id, requested)) {
-            if (row.status().equals("ACTIVE")) present.add(new UserId(row.userId()));
-            else if ("REMOVED_BY_CREATOR".equals(row.endReason())) removed.add(new UserId(row.userId()));
+            if (row.status().equals("ACTIVE")) {
+                var user = new UserId(row.userId());
+                if (current.contains(user)) present.add(user);
+                else {
+                    exit(org, id, user, members.activeRow(org, id, user).orElseThrow(), System.nanoTime());
+                    count--;
+                }
+            } else if ("REMOVED_BY_CREATOR".equals(row.endReason())) removed.add(new UserId(row.userId()));
         }
         if (GroupPolicy.decide(GroupAction.ADD_BACK_REMOVED, access.role()) != GroupPolicy.Decision.ALLOWED)
             Admission.reject("userIds", requested, removed, REMOVED_BY_CREATOR);
         var fresh = requested.stream().filter(u -> !present.contains(u)).toList();
         var already = requested.stream().filter(present::contains).toList();
         if (fresh.isEmpty()) return new Added(fresh, already, access.count(), null);
-        if (fresh.size() > limits.maxMembers() - access.count()) throw full();
+        if (fresh.size() > limits.maxMembers() - count) throw full();
         var next = conversations.allocateChange(org, id, fresh.size());
         members.admit(org, id, caller, fresh, next);
         var active = members.activeIds(org, id);
@@ -149,7 +157,7 @@ public class GroupService {
                 org,
                 caller,
                 ordered,
-                admission.eligible(org, active),
+                members.currentIds(org, id),
                 message,
                 next.name(),
                 members.creator(org, id),
@@ -171,9 +179,27 @@ public class GroupService {
         depart(org, caller, id, caller, GroupRemovalReason.LEFT, access.role() == GroupRole.CREATOR);
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+    public boolean leaveOrganization(OrgId org, ConversationId id, UserId user) {
+        scope.enter(org);
+        long start = System.nanoTime();
+        var locked = lock.lock(org, id);
+        if (locked.isEmpty() || locked.get().kind() != ConversationKind.GROUP) return false;
+        writeAccess.lockOrganization(org);
+        var row = members.activeRow(org, id, user);
+        if (row.isEmpty() || !members.currentMembers(org, List.of(row.get())).isEmpty()) return false;
+        exit(org, id, user, row.get(), start);
+        return true;
+    }
+
+    private void exit(OrgId org, ConversationId id, UserId user, ConversationMemberRepository.Member row, long start) {
+        depart(org, null, id, user, GroupRemovalReason.LEFT_ORGANIZATION, "CREATOR".equals(row.role()));
+        metrics.track("org-exit", start);
+    }
+
     private void depart(
             OrgId org,
-            UserId caller,
+            @org.jspecify.annotations.Nullable UserId caller,
             ConversationId id,
             UserId target,
             GroupRemovalReason reason,
@@ -186,13 +212,19 @@ public class GroupService {
                 org,
                 id,
                 first,
-                new SystemEvent(removal ? MEMBER_REMOVED : MEMBER_LEFT, caller, List.of(target), null)));
+                new SystemEvent(
+                        caller == null ? MEMBER_LEFT_ORGANIZATION : removal ? MEMBER_REMOVED : MEMBER_LEFT,
+                        caller,
+                        List.of(target),
+                        null)));
         if (removal) members.markOwnMessageRead(org, id, caller, first.seq());
+        var recipients = members.currentIds(org, id);
         UserId successor = null;
         if (creatorLeaves && first.memberCount() > 0) {
             var candidates = members.candidates(org, id);
             // Until organization cleanup, all remaining rows may be pending exit.
-            successor = admission.eligible(org, candidates).stream().findFirst().orElseGet(candidates::getFirst);
+            successor =
+                    candidates.stream().filter(recipients::contains).findFirst().orElseGet(candidates::getFirst);
             members.promote(org, id, successor);
             var second = conversations.allocateChange(org, id, 0);
             changes.add(system(org, id, second, new SystemEvent(CREATOR_CHANGED, null, List.of(successor), null)));
@@ -204,7 +236,7 @@ public class GroupService {
                 List.of(target),
                 reason,
                 successor,
-                admission.eligible(org, members.activeIds(org, id)),
+                recipients,
                 changes,
                 first.name(),
                 first.memberCount() == 0 ? null : members.creator(org, id),
@@ -224,7 +256,7 @@ public class GroupService {
                 org,
                 change.name(),
                 members.creator(org, id),
-                admission.eligible(org, members.activeIds(org, id)),
+                members.currentIds(org, id),
                 message,
                 change.memberCount()));
         return conversations.view(org, id, caller).orElseThrow();
