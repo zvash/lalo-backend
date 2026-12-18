@@ -222,6 +222,17 @@ on conflict (conversation_id, user_id) do update
                 .list();
     }
 
+    public UserId creator(OrgId org, ConversationId id) {
+        scope.require(org);
+        return jdbc.sql("""
+                select user_id from chat.conversation_member
+                where org_id = ? and conversation_id = ? and status = 'ACTIVE' and role = 'CREATOR'
+                """)
+                .params(org.value(), id.value())
+                .query((rs, n) -> new UserId(rs.getObject(1, UUID.class)))
+                .single();
+    }
+
     public void promote(OrgId org, ConversationId id, UserId next) {
         scope.require(org);
         if (jdbc.sql("""

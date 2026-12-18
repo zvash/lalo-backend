@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "type",
+    "eventId",
+    "orgId",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "type": {
+      "const": "conversation.updated"
+    },
+    "eventId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "orgId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "conversationId",
+        "name",
+        "creatorId",
+        "memberCount",
+        "seq"
+      ],
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "creatorId": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "const": null
+            }
+          ]
+        },
+        "memberCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9223372036854775807
+        }
+      },
+      "if": {
+        "properties": {
+          "memberCount": {
+            "const": 0
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "creatorId": {
+            "const": null
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "creatorId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    }
+  }
+}

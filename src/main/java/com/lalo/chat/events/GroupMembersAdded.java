@@ -12,10 +12,17 @@ public record GroupMembersAdded(
         UserId actorId,
         List<UserId> addedUserIds,
         List<UserId> memberIds,
-        SystemMessage systemMessage) {
+        SystemMessage systemMessage,
+        String name,
+        UserId creatorId,
+        int memberCount) {
     public GroupMembersAdded {
         Objects.requireNonNull(conversationId);
         Objects.requireNonNull(orgId);
+        Objects.requireNonNull(name);
+        Objects.requireNonNull(creatorId);
+        if (memberCount < memberIds.size() || memberCount == 0)
+            throw new IllegalArgumentException("Invalid group member count");
         memberIds = List.copyOf(memberIds);
         Objects.requireNonNull(actorId);
         addedUserIds = List.copyOf(addedUserIds);

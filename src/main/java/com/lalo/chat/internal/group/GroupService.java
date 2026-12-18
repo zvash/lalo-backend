@@ -144,7 +144,16 @@ public class GroupService {
         var ordered = active.stream().filter(fresh::contains).toList();
         var message = system(org, id, next, new SystemEvent(MEMBERS_ADDED, caller, ordered, null));
         members.markOwnMessageRead(org, id, caller, next.seq());
-        events.publishEvent(new GroupMembersAdded(id, org, caller, ordered, admission.eligible(org, active), message));
+        events.publishEvent(new GroupMembersAdded(
+                id,
+                org,
+                caller,
+                ordered,
+                admission.eligible(org, active),
+                message,
+                next.name(),
+                members.creator(org, id),
+                next.memberCount()));
         return new Added(fresh, already, next.memberCount(), next.seq());
     }
 
@@ -196,7 +205,10 @@ public class GroupService {
                 reason,
                 successor,
                 admission.eligible(org, members.activeIds(org, id)),
-                changes));
+                changes,
+                first.name(),
+                first.memberCount() == 0 ? null : members.creator(org, id),
+                first.memberCount()));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -207,8 +219,14 @@ public class GroupService {
         var change = conversations.allocateChange(org, id, 0, name);
         var message = system(org, id, change, new SystemEvent(GROUP_RENAMED, caller, List.of(), name));
         members.markOwnMessageRead(org, id, caller, change.seq());
-        events.publishEvent(
-                new GroupUpdated(id, org, name, caller, admission.eligible(org, members.activeIds(org, id)), message));
+        events.publishEvent(new GroupUpdated(
+                id,
+                org,
+                change.name(),
+                members.creator(org, id),
+                admission.eligible(org, members.activeIds(org, id)),
+                message,
+                change.memberCount()));
         return conversations.view(org, id, caller).orElseThrow();
     }
 }

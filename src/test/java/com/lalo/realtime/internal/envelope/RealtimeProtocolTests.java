@@ -1,6 +1,7 @@
 package com.lalo.realtime.internal.envelope;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.lalo.chat.events.*;
 import com.lalo.shared.*;
@@ -9,6 +10,7 @@ import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class RealtimeProtocolTests {
     private final JsonMapper json = new JsonMapper();
@@ -49,6 +51,52 @@ class RealtimeProtocolTests {
                 .isEqualTo(samples.getLast().eventId());
         Protocol.validate(json.valueToTree(
                 new Envelope<>("session.ready", UUID.randomUUID(), null, now, new Envelope.Ready(25000, List.of()))));
+    }
+
+    @Test
+    void groupFrames() {
+        var group = new ConversationId(UUID.randomUUID());
+        var peers = List.of(people.getLast());
+        var created = new SystemMessage(UUID.randomUUID(), 1, SystemEventType.GROUP_CREATED, user, peers, null, now);
+        var creation = new ConversationCreated(group, org, ConversationKind.GROUP, "Team", user, people, created, now);
+        var added = new SystemMessage(UUID.randomUUID(), 2, SystemEventType.MEMBERS_ADDED, user, peers, null, now);
+        var addition = new GroupMembersAdded(group, org, user, peers, people, added, "Team", user, 2);
+        var exit = new SystemMessage(
+                UUID.randomUUID(), 3, SystemEventType.MEMBER_LEFT_ORGANIZATION, null, peers, null, now);
+        var removal = new GroupMembersRemoved(
+                group,
+                org,
+                null,
+                peers,
+                GroupRemovalReason.LEFT_ORGANIZATION,
+                null,
+                List.of(user),
+                List.of(exit),
+                "Team",
+                user,
+                1);
+        var rename =
+                new SystemMessage(UUID.randomUUID(), 4, SystemEventType.GROUP_RENAMED, user, List.of(), "New", now);
+        var update = new GroupUpdated(group, org, "New", user, List.of(user), rename, 1);
+        for (var event : List.of(
+                frames.created(creation),
+                frames.joined(addition),
+                frames.updated(addition),
+                frames.left(removal),
+                frames.updated(removal),
+                frames.updated(update))) {
+            Protocol.validate(json.valueToTree(event));
+        }
+        for (var message : List.of(created, added, exit, rename)) {
+            Protocol.validate(json.valueToTree(frames.systemPosted(org, group, message)));
+        }
+
+        var missingName = json.valueToTree(frames.created(creation));
+        ((ObjectNode) missingName.get("data")).remove("name");
+        assertThatThrownBy(() -> Protocol.validate(missingName)).isInstanceOf(AssertionError.class);
+        var withText = json.valueToTree(frames.systemPosted(org, group, created));
+        ((ObjectNode) withText.at("/data/message")).put("text", "unexpected");
+        assertThatThrownBy(() -> Protocol.validate(withText)).isInstanceOf(AssertionError.class);
     }
 
     private record Legacy(

@@ -10,6 +10,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class SystemEventsTests {
+
+    @Test
+    void apiNamesAreDistinctAndCamelCase() {
+        assertThat(SystemEventType.values())
+                .extracting(SystemEventType::apiName)
+                .doesNotHaveDuplicates()
+                .allSatisfy(name -> assertThat(name).matches("[a-z]+(?:[A-Z][a-z]+)+"));
+    }
+
     @Test
     void roundTrip() {
         var id = new UserId(UUID.randomUUID());

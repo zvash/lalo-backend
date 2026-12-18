@@ -36,58 +36,185 @@
           "format": "uuid"
         },
         "message": {
-          "type": "object",
-          "required": [
-            "id",
-            "seq",
-            "version",
-            "kind",
-            "senderId",
-            "text",
-            "createdAt",
-            "editedAt",
-            "deletedAt"
-          ],
-          "properties": {
-            "id": {
-              "type": "string",
-              "format": "uuid"
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "id",
+                "seq",
+                "version",
+                "kind",
+                "senderId",
+                "text",
+                "createdAt",
+                "editedAt",
+                "deletedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9223372036854775807
+                },
+                "version": {
+                  "const": 1
+                },
+                "kind": {
+                  "const": "USER"
+                },
+                "senderId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "editedAt": {
+                  "const": null
+                },
+                "deletedAt": {
+                  "const": null
+                }
+              },
+              "not": {
+                "required": [
+                  "clientMessageId"
+                ]
+              }
             },
-            "seq": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9223372036854775807
-            },
-            "version": {
-              "const": 1
-            },
-            "kind": {
-              "const": "USER"
-            },
-            "senderId": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "text": {
-              "type": "string",
-              "minLength": 1
-            },
-            "createdAt": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "editedAt": {
-              "const": null
-            },
-            "deletedAt": {
-              "const": null
+            {
+              "type": "object",
+              "required": [
+                "id",
+                "seq",
+                "version",
+                "kind",
+                "senderId",
+                "text",
+                "system",
+                "createdAt",
+                "editedAt",
+                "deletedAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9223372036854775807
+                },
+                "version": {
+                  "const": 1
+                },
+                "kind": {
+                  "const": "SYSTEM"
+                },
+                "senderId": {
+                  "const": null
+                },
+                "text": {
+                  "const": null
+                },
+                "system": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "actorId",
+                    "userIds",
+                    "name"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "groupCreated",
+                        "membersAdded",
+                        "memberRemoved",
+                        "memberLeft",
+                        "memberLeftOrganization",
+                        "creatorChanged",
+                        "groupRenamed"
+                      ]
+                    },
+                    "actorId": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "const": null
+                        }
+                      ]
+                    },
+                    "userIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "uniqueItems": true
+                    },
+                    "name": {
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "const": null
+                        }
+                      ]
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "groupRenamed"
+                      }
+                    }
+                  },
+                  "then": {
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "name": {
+                        "const": null
+                      }
+                    }
+                  }
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "editedAt": {
+                  "const": null
+                },
+                "deletedAt": {
+                  "const": null
+                }
+              },
+              "additionalProperties": false
             }
-          },
-          "not": {
-            "required": [
-              "clientMessageId"
-            ]
-          }
+          ]
         }
       }
     }

@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
 
 import com.lalo.identity.spi.*;
+import com.lalo.organizations.events.MemberRole;
+import com.lalo.organizations.internal.store.MembershipRepository;
 import com.lalo.organizations.internal.store.OrganizationRepository;
 import com.lalo.shared.*;
 import fixture.identity.*;
@@ -61,8 +63,37 @@ class MemberDirectoryIT {
         for (int i = 0; i < 1000; i++) ids.add(new UserId(UUID.randomUUID()));
         ids.add(ids.getFirst());
         assertThat(directory.activeOrganizations(ids)).hasSize(1000);
+        assertThat(directory.activeMembersSince(org, List.of())).isEmpty();
+        assertThat(directory.activeMembersSince(org, ids)).isEmpty();
         ids.add(user);
+        assertThatIllegalArgumentException().isThrownBy(() -> directory.activeMembersSince(org, ids));
         assertThatIllegalArgumentException().isThrownBy(() -> directory.activeOrganizations(ids));
+    }
+
+    @Test
+    void membershipStartChangesOnRejoin(@Autowired MembershipRepository memberships) {
+        var removed = new UserId(UUID.randomUUID());
+        var ids = List.of(user, user, removed, new UserId(UUID.randomUUID()));
+        rows.put(org, removed, MEMBER, REMOVED);
+        rows.put(org, user, MEMBER, ACTIVE);
+        var start = rows.jdbc()
+                .sql("select joined_at from org.membership where org_id=? and user_id=?")
+                .params(org.value(), user.value())
+                .query(java.sql.Timestamp.class)
+                .single()
+                .toInstant();
+        assertThat(directory.activeMembersSince(org, ids)).isEqualTo(Map.of(user, start));
+        assertThat(directory.activeMembersSince(new OrgId(UUID.randomUUID()), ids))
+                .isEmpty();
+        rows.put(org, user, MEMBER, LEFT);
+        assertThat(directory.activeMembersSince(org, ids)).isEmpty();
+        tx.executeWithoutResult(status -> {
+            organizations.lock(org).orElseThrow();
+            memberships.upsertActive(org, user, MemberRole.MEMBER);
+        });
+        assertThat(directory.activeMembersSince(org, ids).get(user)).isAfter(start);
+        rows.organizationStatus(org, "SUSPENDED");
+        assertThat(directory.activeMembersSince(org, ids)).isEmpty();
     }
 
     @Test
@@ -92,11 +123,11 @@ class MemberDirectoryIT {
         var stream = directory.streamMembers(org);
         rows.put(org, user, OWNER, ACTIVE);
         rows.jdbc().sql("""
-with ids as (select uuidv7() id from generate_series(1,1200)), profiles as (
-insert into org.user_profile(user_id,email,full_name,display_name,time_zone,locale)
-select id,id::text||'@fixture.test','Full','Display','UTC','en' from ids returning user_id)
-insert into org.membership(org_id,user_id,role) select ?,user_id,'MEMBER' from profiles
-""").param(org.value()).update();
+            with ids as (select uuidv7() id from generate_series(1,1200)), profiles as (
+            insert into org.user_profile(user_id,email,full_name,display_name,time_zone,locale)
+            select id,id::text||'@fixture.test','Full','Display','UTC','en' from ids returning user_id)
+            insert into org.membership(org_id,user_id,role) select ?,user_id,'MEMBER' from profiles
+            """).param(org.value()).update();
         var ids = stream.map(DirectoryMember::userId).toList();
         assertThat(ids).hasSize(1201).doesNotHaveDuplicates().isSortedAccordingTo(Comparator.comparing(id -> id.value()
                 .toString()));

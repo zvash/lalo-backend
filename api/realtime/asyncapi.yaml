@@ -30,8 +30,9 @@ info:
     Poll REST every 30 seconds during an outage. A normal close uses 1000 or 1001.
     Client data causes 1003 or 1009 above 4096 bytes. No compression. Answer pings
     every 25 seconds. Two missed pongs close the socket. Limit ten devices per user.
-    Group USER messages start in milestone 14. Group lifecycle and system events
-    are future types for milestone 15.
+    Fetch group details after creation or joining. Apply group updates in sequence
+    order and ignore late frames after leaving. SYSTEM messages use the same
+    fields as REST history, with null senderId and text.
 defaultContentType: application/json
 channels:
   realtime:
@@ -49,6 +50,24 @@ channels:
           schemaFormat: application/schema+json;version=draft-2020-12
           schema:
             $ref: './schemas/conversation.created.json'
+      conversation.joined:
+        name: conversation.joined
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/conversation.joined.json'
+      conversation.left:
+        name: conversation.left
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/conversation.left.json'
+      conversation.updated:
+        name: conversation.updated
+        payload:
+          schemaFormat: application/schema+json;version=draft-2020-12
+          schema:
+            $ref: './schemas/conversation.updated.json'
       conversation.read:
         name: conversation.read
         payload:

@@ -12,10 +12,13 @@ public record GroupUpdated(
         String name,
         UserId creatorId,
         List<UserId> memberIds,
-        SystemMessage systemMessage) {
+        SystemMessage systemMessage,
+        int memberCount) {
     public GroupUpdated {
         Objects.requireNonNull(conversationId);
         Objects.requireNonNull(orgId);
+        if (memberCount < memberIds.size() || memberCount == 0)
+            throw new IllegalArgumentException("Invalid group member count");
         memberIds = List.copyOf(memberIds);
         Objects.requireNonNull(creatorId);
         Objects.requireNonNull(name);

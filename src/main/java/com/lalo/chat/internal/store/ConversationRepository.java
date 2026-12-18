@@ -147,7 +147,7 @@ public class ConversationRepository {
                 .toInstant();
     }
 
-    public record Change(long seq, java.time.Instant at, int memberCount, String status) {}
+    public record Change(long seq, java.time.Instant at, int memberCount, String status, String name) {}
 
     public Change allocateChange(OrgId org, ConversationId id, int delta) {
         return allocateChange(org, id, delta, null);
@@ -167,7 +167,7 @@ update chat.conversation c
                               then greatest(t.now, coalesce(c.last_message_at, c.created_at)) end
   from t
  where c.org_id = :org and c.id = :id and c.kind = 'GROUP' and c.status = 'ACTIVE'
-returning c.last_seq as seq, c.last_message_at as at, c.member_count, c.status
+returning c.last_seq as seq, c.last_message_at as at, c.member_count, c.status, c.name
 """)
                 .param("org", org.value())
                 .param("id", id.value())
