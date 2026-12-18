@@ -89,4 +89,28 @@ class GroupCreateIT extends GroupFixture {
         for (var id : ids) assertThat(denied.toString()).doesNotContain(id.toString());
         assertThat(events.count(org)).isOne();
     }
+
+    @Test
+    void indexedErrors() {
+        for (var reason : List.of("NOT_NULL", "SELF", "DUPLICATE", "INVALID_FORMAT")) {
+            var invalid =
+                    switch (reason) {
+                        case "NOT_NULL" -> null;
+                        case "SELF" -> a.user.value();
+                        case "DUPLICATE" -> b.user.value();
+                        default -> "bad";
+                    };
+            var error = problem(
+                            create(
+                                    a,
+                                    "Team",
+                                    Arrays.asList(b.user.value(), admin.user.value(), invalid),
+                                    UUID.randomUUID()),
+                            400,
+                            "VALIDATION_FAILED")
+                    .at("/errors/0");
+            assertThat(error.get("field").asString()).isEqualTo("memberIds[2]");
+            assertThat(error.get("reason").asString()).isEqualTo(reason);
+        }
+    }
 }

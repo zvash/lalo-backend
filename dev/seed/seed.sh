@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRD 14.8 steps 1–3. Only the local development realm accepts this grant.
+# TRD 14.8 steps 1–4. Only the local development realm accepts this grant.
 set -euo pipefail
 API=${API:-http://localhost:8080}
 KEYCLOAK=${KEYCLOAK:-http://localhost:8180}
@@ -59,9 +59,10 @@ api_request() {
 }
 
 pages() {
-  local auth=$1 route=$2 cursor='' page
+  local auth=$1 route=$2 cursor='' page separator='?'
+  [[ $route != *\?* ]] || separator='&'
   while :; do
-    page=$(api_request "$auth" "$route?limit=100${cursor:+&cursor=$cursor}") || return 1
+    page=$(api_request "$auth" "${route}${separator}limit=100${cursor:+&cursor=$cursor}") || return 1
     jq -c '.items[]' <<<"$page" || return 1
     cursor=$(jq -r '.nextCursor // empty' <<<"$page") || return 1
     [[ -n $cursor ]] || break
@@ -184,6 +185,56 @@ ensure_dm() {
   echo "$name ($set DM): messages ready"
 }
 
+# The name is not unique. Check all pages before creating or posting to a group.
+ensure_group() {
+  local sara mehmet ines sara_id mehmet_id ines_id groups count group roster route complete payload
+  local message auth client_id line=0
+  sara=$(token sara@acme.test)
+  mehmet=$(token mehmet@acme.test)
+  ines=$(token ines@acme.test)
+  sara_id=$(api_request "$sara" me | jq -er .userId)
+  mehmet_id=$(api_request "$mehmet" me | jq -er .userId)
+  ines_id=$(api_request "$ines" me | jq -er .userId)
+  route="orgs/$org/conversations"
+  groups=$(pages "$sara" "$route?kind=GROUP" |
+    jq -sc --arg id "$sara_id" '[.[] | select(.creatorId==$id and .name=="Release team")]')
+  count=$(jq length <<<"$groups")
+  if (( count > 1 )); then
+    fail "Several groups are named Release team."
+  elif (( count == 0 )); then
+    payload=$(jq -cn --arg m "$mehmet_id" --arg i "$ines_id" '{name:"Release team",memberIds:[$m,$i]}')
+    group=$(api_request "$sara" "$route/groups" -H "Idempotency-Key: $(uuid)" \
+      -H 'Content-Type: application/json' -d "$payload" | jq -er .id)
+  else
+    group=$(jq -er '.[0].id' <<<"$groups")
+  fi
+  roster=$(pages "$sara" "$route/$group/members")
+  if ! jq -se --arg s "$sara_id" --arg m "$mehmet_id" --arg i "$ines_id" \
+      'all(.[]; .status=="ACTIVE") and (map(.userId)|sort)==([$s,$m,$i]|sort)
+       and any(.[]; .userId==$s and .role=="CREATOR")' <<<"$roster" >/dev/null; then
+    echo "Release team: the members changed. Skipping group messages." >&2
+    return
+  fi
+  route="$route/$group/messages"
+  complete=$(seed_finished "$sara" "$route" "$sara_id" "$(seed_message_id release 79)")
+  if [[ $complete == true ]]; then
+    echo "Release team: nothing to do"
+    return
+  fi
+  while IFS= read -r message; do
+    line=$((line + 1))
+    case $((line % 3)) in
+      1) auth=$sara ;;
+      2) auth=$mehmet ;;
+      0) auth=$ines ;;
+    esac
+    client_id=$(seed_message_id release "$line")
+    payload=$(jq -cn --arg id "$client_id" --arg text "$message" '{clientMessageId:$id,text:$text}')
+    send_seed_message "$auth" "$route" -H 'Content-Type: application/json' -d "$payload"
+  done <"$seed_dir/release.txt"
+  echo "Release team: messages ready"
+}
+
 ensure_org() {
   local account=$1 slug=$2 name=$3 owner org existing changed=false members invitations person
   owner=$(token "$account")
@@ -208,6 +259,7 @@ ensure_org() {
     ensure_dm mehmet@acme.test ines@acme.test welcome
     ensure_dm olivia@acme.test ahmed@acme.test planning
     ensure_dm sara@acme.test ines@acme.test review
+    ensure_group
   fi
 }
 

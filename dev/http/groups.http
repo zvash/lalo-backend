@@ -1,0 +1,97 @@
+# Use the local environment and keep tokens in private overrides.
+# Run make token USER=<name> for sara, mehmet, ines and ahmed.
+# Use the Acme Design orgId. Use a fresh UUID for each Idempotency-Key.
+# This walk-through creates a separate group and changes only that group.
+
+### F4.1 Look up mehmetId, inesId and ahmedId in the active member list.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/members?status=ACTIVE
+Authorization: Bearer {{saraToken}}
+
+### F4.2 Sara creates the group. Copy the new id to groupId.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/groups
+Authorization: Bearer {{saraToken}}
+Idempotency-Key: {{idempotencyKey}}
+Content-Type: application/json
+
+{"name":"Release team","memberIds":["{{mehmetId}}","{{inesId}}"]}
+
+### F4.2 Check groupCreated at sequence 1 and three names.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages?afterSeq=0
+Authorization: Bearer {{saraToken}}
+
+### F4.3 Mehmet has one unread message in the new group.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations?kind=GROUP
+Authorization: Bearer {{mehmetToken}}
+
+### F4.3 Ines also has one unread message.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations?kind=GROUP
+Authorization: Bearer {{inesToken}}
+
+### F4.4 Sara sends the first text message.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages
+Authorization: Bearer {{saraToken}}
+Content-Type: application/json
+
+{"clientMessageId":"{{clientMessageId}}","text":"Kick-off at 10:00"}
+
+### F4.4 Mehmet reads the message.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages
+Authorization: Bearer {{mehmetToken}}
+
+### F4.4 Ines reads the message.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages
+Authorization: Bearer {{inesToken}}
+
+### F4.5–6 Mehmet adds Ahmed. Set a fresh idempotencyKey.
+# GRP-06. Warn the caller that Ahmed can read the entire history, including earlier messages.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/members
+Authorization: Bearer {{mehmetToken}}
+Idempotency-Key: {{idempotencyKey}}
+Content-Type: application/json
+
+{"userIds":["{{ahmedId}}"]}
+
+### F4.7 Ahmed sees the kick-off message and membersAdded.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages?afterSeq=0
+Authorization: Bearer {{ahmedToken}}
+
+### F4.7 Check unreadCount is 1.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}
+Authorization: Bearer {{ahmedToken}}
+
+### F5.1 Sara removes Ines. Expect 204.
+DELETE {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/members/{{inesId}}
+Authorization: Bearer {{saraToken}}
+
+### F5.2 Ines gets 404.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}
+Authorization: Bearer {{inesToken}}
+
+### F5.2 The new group is absent from the list.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations?kind=GROUP
+Authorization: Bearer {{inesToken}}
+
+### F5.3 Use a fresh idempotencyKey. Expect 403 REMOVED_BY_CREATOR.
+# GRP-06. Anyone added back can read the entire history.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/members
+Authorization: Bearer {{mehmetToken}}
+Idempotency-Key: {{idempotencyKey}}
+Content-Type: application/json
+
+{"userIds":["{{inesId}}"]}
+
+### F5.4 Sara leaves. Expect 204.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/leave
+Authorization: Bearer {{saraToken}}
+
+### F5.5 Check memberRemoved, memberLeft and creatorChanged.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages?afterSeq=0
+Authorization: Bearer {{mehmetToken}}
+
+### F5.5 Mehmet is the new creator.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}
+Authorization: Bearer {{mehmetToken}}
+
+### F5.5 Sara gets 404.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}
+Authorization: Bearer {{saraToken}}

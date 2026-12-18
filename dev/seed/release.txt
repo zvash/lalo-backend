@@ -1,0 +1,79 @@
+Kick-off at 10:00
+I will bring the checklist.
+Can we start with the calendar?
+Yes, let's agree on the date first.
+Thursday works for support.
+Thursday morning is good for me.
+Let's aim for Thursday at 09:00.
+I will book the room.
+Can we invite the support lead?
+Yes, please invite her.
+The invite is out.
+I have the notes from last week.
+What is left on the list?
+We need to check the mobile layout.
+I can do that this morning.
+Please check long group names too.
+I will try a few different lengths.
+The desktop build is ready.
+Where can I find the test plan?
+In the shared folder under Thursday.
+Found it, thanks.
+I will start with the sign-in flow.
+I can check invitations.
+Please test an expired link.
+The old link shows the right message.
+Does the new link work?
+Yes, I joined the group.
+I sent a test message.
+I can see it on my phone.
+The time looks right here.
+I will check a second device.
+Both devices show the message.
+What happens after a restart?
+I still see the full history.
+Good. Let's check the member list.
+The names are in the right place.
+One long name wraps to two lines.
+Can you send a screenshot?
+I put it in the test notes.
+Thanks, I can see the issue.
+I will adjust the spacing.
+Let me know when to try again.
+The change is ready for review.
+That looks much better.
+I checked the smaller screen too.
+Can we mark the layout as done?
+Yes, all screen sizes passed.
+I updated the checklist.
+Time for a short break?
+Let's meet again at 14:00.
+See you then.
+I am back in the room.
+I have the draft release notes.
+Can we shorten the first paragraph?
+I will cut the last sentence.
+That makes it clearer.
+We should explain who can add people.
+Any group member can add someone.
+New members can read earlier messages.
+I added that to the notes.
+Please include the group size limit.
+The default is 100 people.
+I added a short example.
+Support has reviewed the example.
+Did they have any questions?
+They asked how to leave a group.
+I will add the steps.
+The help page is ready.
+I checked the links.
+Everything opens on my phone.
+Let's review the release plan.
+The backup is scheduled for 08:00.
+I will check it before we start.
+Support will be online from 08:30.
+I will post updates here.
+Who will check the first sign-in?
+I will do that at 09:05.
+I will check messages right after.
+Thanks everyone. See you Thursday.

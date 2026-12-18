@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.lalo.PostgresTestConfiguration;
 import com.lalo.chat.events.ConversationCreated;
 import com.lalo.chat.events.GroupMembersAdded;
+import com.lalo.chat.events.GroupMembersRemoved;
+import com.lalo.chat.events.GroupUpdated;
 import com.lalo.chat.internal.group.GroupService;
 import com.lalo.identity.spi.MembershipStatus;
 import com.lalo.identity.spi.OrganizationRole;
@@ -74,6 +76,32 @@ class GroupEventsModuleIT {
             assertThat(e.addedUserIds()).containsExactly(c);
             assertThat(e.actorId()).isEqualTo(b);
             assertThat(e.memberIds()).containsExactlyInAnyOrder(a, b, c);
+        });
+    }
+
+    @Test
+    void renameAndSuccession(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired GroupService service) {
+        var org = new OrgId(UUID.randomUUID());
+        var a = new UserId(UUID.randomUUID());
+        var b = new UserId(UUID.randomUUID());
+        for (var user : List.of(a, b)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(service.create(org, a, "Test", List.of(b)).id());
+        scenario.stimulate(() -> service.rename(org, a, id, "New"))
+                .andWaitForEventOfType(GroupUpdated.class)
+                .toArrive();
+        service.rename(org, a, id, "New");
+        assertThat(events.ofType(GroupUpdated.class)).singleElement().satisfies(e -> assertThat(e.name())
+                .isEqualTo("New"));
+        scenario.stimulate(() -> service.leave(org, a, id))
+                .andWaitForEventOfType(GroupMembersRemoved.class)
+                .toArrive();
+        assertThat(events.ofType(GroupMembersRemoved.class)).singleElement().satisfies(e -> {
+            assertThat(e.newCreatorId()).isEqualTo(b);
+            assertThat(e.systemMessages()).hasSize(2);
         });
     }
 }

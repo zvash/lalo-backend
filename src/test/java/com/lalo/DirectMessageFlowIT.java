@@ -1,17 +1,14 @@
 package com.lalo;
 
-import static fixture.organizations.OrgRequests.expect;
+import static com.lalo.ChatFlow.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import fixture.keycloak.DevKeycloak;
 import fixture.mail.MailTestConfiguration;
 import fixture.mail.Mailbox;
 import fixture.web.ProbeConfiguration;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,11 +17,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
 @SpringBootTest(
@@ -67,8 +62,8 @@ class DirectMessageFlowIT {
                 Map.of("emails", List.of("mehmet@acme.test", "ines@acme.test"), "role", "MEMBER"),
                 true,
                 200);
-        accept(client, mailbox, invitations.at("/items/0"), "mehmet@acme.test", mehmet);
-        accept(client, mailbox, invitations.at("/items/1"), "ines@acme.test", ines);
+        accept(client, mailbox, invitations.at("/items/0"), "mehmet@acme.test", mehmet, "MEMBER");
+        accept(client, mailbox, invitations.at("/items/1"), "ines@acme.test", ines, "MEMBER");
 
         var inesProfile = call(client, ines, HttpMethod.GET, "/v1/me", null, false, 200);
         var inesId = inesProfile.get("userId").asString();
@@ -154,43 +149,5 @@ class DirectMessageFlowIT {
         assertThat(reply.get("seq").asLong()).isEqualTo(2);
         var history = call(client, mehmet, HttpMethod.GET, messages, null, false, 200);
         assertThat(history.get("items").valueStream().toList()).containsExactly(reply, posted);
-    }
-
-    private static String token(String address) throws Exception {
-        return DevKeycloak.passwordGrant(address, "Local-dev-pass-1", 200)
-                .get("access_token")
-                .asString();
-    }
-
-    private static void accept(RestClient client, Mailbox mailbox, JsonNode invitation, String address, String guest) {
-        assertThat(invitation.get("result").asString()).isEqualTo("INVITED");
-        var prefix = "invitation." + invitation.get("invitationId").asString() + ".1.";
-        var message = await().atMost(Duration.ofSeconds(30))
-                .until(
-                        () -> mailbox.messages(address).stream()
-                                .filter(mail ->
-                                        mail.path("MessageID").asString().startsWith(prefix))
-                                .findFirst(),
-                        Optional::isPresent)
-                .orElseThrow();
-        var route = "/v1/invitations/" + Mailbox.tokenIn(message) + "/accept";
-        assertThat(call(client, guest, HttpMethod.POST, route, null, false, 200)
-                        .get("role")
-                        .asString())
-                .isEqualTo("MEMBER");
-    }
-
-    private static JsonNode call(
-            RestClient client,
-            String token,
-            HttpMethod method,
-            String route,
-            Object body,
-            boolean idempotent,
-            int status) {
-        var request = client.method(method).uri(route).headers(headers -> headers.setBearerAuth(token));
-        if (idempotent) request.header("Idempotency-Key", UUID.randomUUID().toString());
-        if (body != null) request.contentType(MediaType.APPLICATION_JSON).body(body);
-        return expect(request.retrieve().toEntity(String.class), status);
     }
 }
