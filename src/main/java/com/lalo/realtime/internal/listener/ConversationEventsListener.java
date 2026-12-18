@@ -13,16 +13,21 @@ import org.springframework.stereotype.Component;
 class ConversationEventsListener {
     private final Envelopes envelopes;
     private final FanoutPublisher fanout;
+    private final GroupFrames groups;
 
-    ConversationEventsListener(Envelopes envelopes, FanoutPublisher fanout) {
+    ConversationEventsListener(Envelopes envelopes, FanoutPublisher fanout, GroupFrames groups) {
         this.envelopes = envelopes;
         this.fanout = fanout;
+        this.groups = groups;
     }
 
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "realtime.conversation-created")
     void created(ConversationCreated event) {
-        if (event.kind() != ConversationKind.DIRECT) return;
+        if (event.kind() == ConversationKind.GROUP) {
+            fanout.publish(groups.created(event), Gate.none());
+            return;
+        }
         fanout.publish(envelopes.created(event), event.memberIds(), Gate.none());
     }
 

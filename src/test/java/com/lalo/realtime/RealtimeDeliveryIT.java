@@ -125,7 +125,10 @@ class RealtimeDeliveryIT {
                     .toEntity(String.class);
             var id = UUID.fromString(expect(response, 201).get("id").asString());
             var all = List.of(one, two, peer, departing);
-            for (var client : all) client.quiet();
+            for (var client : all) {
+                client.next("conversation.created");
+                client.next("message.created");
+            }
             var first = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "First")), 201);
             for (var client : all)
                 assertThat(client.next("message.created").at("/data/message/id"))
@@ -137,6 +140,11 @@ class RealtimeDeliveryIT {
                     .retrieve()
                     .toBodilessEntity();
             assertThat(removed.getStatusCode().value()).isEqualTo(204);
+            departing.next("conversation.left");
+            for (var client : List.of(one, two, peer)) {
+                client.next("message.created");
+                client.next("conversation.updated");
+            }
             var next = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "Next")), 201);
             for (var client : List.of(one, two, peer))
                 assertThat(client.next("message.created").at("/data/message/id"))
