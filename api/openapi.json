@@ -103,6 +103,21 @@
       }
     },
     "schemas" : {
+      "AddMembersRequest" : {
+        "properties" : {
+          "userIds" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "maxItems" : 50,
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "userIds" ],
+        "type" : "object"
+      },
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
@@ -1933,6 +1948,119 @@
               }
             },
             "description" : "NOT_A_GROUP This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "group-controller" ],
+        "x-lalo-permission" : "CHAT_USE"
+      },
+      "post" : {
+        "description" : "Adds 1 to 50 active members of this organization to the group. Every group member can add people.\nAdded people can read the full history of the group, including messages from before they joined.\nApps must warn the person before they send this request (GRP-06). People who are already in the\ngroup are listed in alreadyMembers and are not added again. Only the group creator can add back a\nperson whom the group creator removed. Each requested ID uses one unit of the group-add limit,\nincluding people who are already in the group. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "add",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use one UUID for each request. Send the same UUID when you retry.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddMembersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER, FORBIDDEN or REMOVED_BY_CREATOR with indexed userIds errors. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND",
+            "description" : "ORGANIZATION_NOT_FOUND or CONVERSATION_NOT_FOUND."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "NOT_A_GROUP, GROUP_FULL or IDEMPOTENCY_KEY_IN_USE. This can also mean PROFILE_EMAIL_CONFLICT.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : false,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "NOT_ACTIVE_MEMBERS with indexed userIds errors or IDEMPOTENCY_KEY_REUSED."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED",
+            "headers" : {
+              "Retry-After" : {
+                "schema" : {
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "$ref" : "#/components/responses/INTERNAL_ERROR"

@@ -184,6 +184,7 @@ public final class TenantIsolationEngine {
             for (var actor : List.of(GUS, AHMED))
                 add(op, (actor == GUS ? "P4 GUS " : "P5 AHMED ") + key, () -> {
                     var ids = new HashMap<>(b);
+                    if (key.equals("/userIds/0")) ids.put("id", w.groupB);
                     ids.put(key, a.get(key));
                     var r = w.http.request(op, actor, w.b, ids, t.body());
                     ids.put(key, UUID.randomUUID().toString());

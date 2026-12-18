@@ -146,4 +146,29 @@ public class ConversationRepository {
                 .single()
                 .toInstant();
     }
+
+    public record Change(long seq, java.time.Instant at, int memberCount, String status) {}
+
+    public Change allocateChange(OrgId org, ConversationId id, int delta) {
+        scope.require(org);
+        return jdbc.sql("""
+with t as (select clock_timestamp() as now)
+update chat.conversation c
+   set last_seq        = c.last_seq + 1,
+       last_message_at = greatest(t.now, coalesce(c.last_message_at, c.created_at)),
+       updated_at      = greatest(t.now, coalesce(c.last_message_at, c.created_at)),
+       member_count    = c.member_count + :delta,
+       status          = case when c.member_count + :delta = 0 then 'CLOSED' else c.status end,
+       closed_at       = case when c.member_count + :delta = 0
+                              then greatest(t.now, coalesce(c.last_message_at, c.created_at)) end
+  from t
+ where c.org_id = :org and c.id = :id and c.kind = 'GROUP' and c.status = 'ACTIVE'
+returning c.last_seq as seq, c.last_message_at as at, c.member_count, c.status
+""")
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("delta", delta)
+                .query(Change.class)
+                .single();
+    }
 }

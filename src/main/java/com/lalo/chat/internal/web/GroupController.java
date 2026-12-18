@@ -22,7 +22,10 @@ class GroupController {
     private final GroupService groups;
     private final GroupMembers listing;
 
-    GroupController(GroupService groups, GroupMembers listing) {
+    private final RateLimiter limiter;
+
+    GroupController(GroupService groups, GroupMembers listing, RateLimiter limiter) {
+        this.limiter = limiter;
         this.groups = groups;
         this.listing = listing;
     }
@@ -79,5 +82,39 @@ class GroupController {
         var page = listing.page(new OrgId(orgId), me.userId(), ConversationIds.parse(id), query);
         return new CursorPage<>(
                 page.items().stream().map(GroupMemberResponse::of).toList(), page.nextCursor());
+    }
+
+    @ApiResponse(
+            responseCode = "429",
+            description = "RATE_LIMITED",
+            headers = @Header(name = "Retry-After", schema = @Schema(type = "integer")),
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @Operation(description = """
+        Adds 1 to 50 active members of this organization to the group. Every group member can add people.
+        Added people can read the full history of the group, including messages from before they joined.
+        Apps must warn the person before they send this request (GRP-06). People who are already in the
+        group are listed in alreadyMembers and are not added again. Only the group creator can add back a
+        person whom the group creator removed. Each requested ID uses one unit of the group-add limit,
+        including people who are already in the group.""")
+    @RequiresPermission(Permission.CHAT_USE)
+    @Idempotent(replayAccess = GroupReplayAccess.class)
+    @PostMapping(path = "/v1/orgs/{orgId}/conversations/{id}/members", consumes = MediaType.APPLICATION_JSON_VALUE)
+    AddMembersResponse add(
+            CurrentUser me,
+            java.security.Principal principal,
+            @PathVariable UUID orgId,
+            @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
+            @Valid @RequestBody AddMembersRequest request) {
+        var conversation = ConversationIds.parse(id);
+        // TRD 9.1 order 300, 9.6: after replay handling and list validation, one token per requested ID.
+        var ids = validateIds("userIds", request.userIds(), null);
+        limiter.consume(
+                "group-add",
+                RateLimiter.userSubject(principal),
+                request.userIds().size());
+        return AddMembersResponse.of(groups.add(new OrgId(orgId), me.userId(), conversation, ids));
     }
 }

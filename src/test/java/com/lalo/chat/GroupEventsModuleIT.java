@@ -47,4 +47,27 @@ class GroupEventsModuleIT {
             assertThat(e.systemMessage().userIds()).containsExactly(b);
         });
     }
+
+    @Test
+    void addOnce(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired GroupService service) {
+        var org = new OrgId(UUID.randomUUID());
+        var a = new UserId(UUID.randomUUID());
+        var b = new UserId(UUID.randomUUID());
+        var c = new UserId(UUID.randomUUID());
+        for (var user : List.of(a, b, c)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = new ConversationId(service.create(org, a, "Test", List.of(b)).id());
+        scenario.stimulate(() -> service.add(org, b, id, List.of(c)))
+                .andWaitForEventOfType(GroupMembersAdded.class)
+                .toArrive();
+        service.add(org, b, id, List.of(c));
+        assertThat(events.ofType(GroupMembersAdded.class)).singleElement().satisfies(e -> {
+            assertThat(e.addedUserIds()).containsExactly(c);
+            assertThat(e.actorId()).isEqualTo(b);
+            assertThat(e.memberIds()).containsExactlyInAnyOrder(a, b, c);
+        });
+    }
 }

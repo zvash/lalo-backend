@@ -19,7 +19,7 @@ public class ConversationLock {
     public Optional<LockedConversation> lock(OrgId org, ConversationId id) {
         scope.require(org);
         return jdbc.sql("""
-            select id, kind, last_seq from chat.conversation
+            select id, kind, last_seq, member_count from chat.conversation
             where id = :id and org_id = :org and status = 'ACTIVE'
             for update
             """)

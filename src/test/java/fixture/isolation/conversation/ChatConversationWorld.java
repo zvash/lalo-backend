@@ -125,7 +125,23 @@ public final class ChatConversationWorld implements ConversationWorld {
         var url = "/v1/orgs/" + id + "/conversations/groups";
         var payload = Map.of("name", "Replay group", "memberIds", List.of(world.id(INES)));
         var created = new UUID[1];
+        var addKey = UUID.randomUUID().toString();
+        var addGroup = UUID.fromString(
+                http().send(OLIVIA, "POST", url, payload).expect(201).get("id").asString());
         return List.of(
+                new ReplayScenario(
+                        "Add after group removal",
+                        () -> http().send(
+                                        INES,
+                                        "POST",
+                                        "/v1/orgs/" + id + "/conversations/" + addGroup + "/members",
+                                        Map.of("userIds", List.of(world.id(MEHMET))),
+                                        addKey),
+                        () -> {
+                            world.state.end(addGroup, world.id(OLIVIA), world.id(INES), false);
+                            world.state.drain();
+                        },
+                        "CONVERSATION_NOT_FOUND"),
                 new ReplayScenario(
                         "Group create after leaving",
                         () -> {

@@ -137,4 +137,54 @@ returning m.last_read_seq
         if (after != null) query.param("after", after);
         return query.query(Member.class).list();
     }
+
+    public java.util.Optional<String> role(OrgId org, ConversationId id, UserId caller) {
+        scope.require(org);
+        return jdbc.sql(
+                        "select role from chat.conversation_member where org_id=? and conversation_id=? and user_id=? and status='ACTIVE'")
+                .params(org.value(), id.value(), caller.value())
+                .query(String.class)
+                .optional();
+    }
+
+    public record State(
+            UUID userId,
+            String status,
+            @org.jspecify.annotations.Nullable String endReason) {}
+
+    public List<State> rowsFor(OrgId org, ConversationId id, List<UserId> requested) {
+        scope.require(org);
+        return jdbc.sql("""
+ select user_id,status,end_reason from chat.conversation_member
+ where org_id=:org and conversation_id=:id and user_id in (:users)
+ """)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("users", requested.stream().map(UserId::value).toList())
+                .query(State.class)
+                .list();
+    }
+
+    public void admit(
+            OrgId org, ConversationId id, UserId caller, List<UserId> users, ConversationRepository.Change next) {
+        scope.require(org);
+        int count = jdbc.sql("""
+insert into chat.conversation_member as m (conversation_id, org_id, user_id, role, status, last_read_seq,
+                                           joined_at, joined_seq, added_by)
+select :id, :org, u, 'MEMBER', 'ACTIVE', :seq - 1, :at, :seq, :caller from unnest(cast(:users as uuid[])) as u
+on conflict (conversation_id, user_id) do update
+   set role = 'MEMBER', status = 'ACTIVE', last_read_seq = excluded.last_read_seq, joined_at = excluded.joined_at,
+       joined_seq = excluded.joined_seq, added_by = excluded.added_by,
+       ended_at = null, ended_by = null, end_reason = null
+ where m.status = 'ENDED' and m.org_id = excluded.org_id
+""")
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("caller", caller.value())
+                .param("seq", next.seq())
+                .param("at", java.sql.Timestamp.from(next.at()))
+                .param("users", users.stream().map(UserId::value).toArray(UUID[]::new))
+                .update();
+        if (count != users.size()) throw new IllegalStateException("Incomplete group admission");
+    }
 }

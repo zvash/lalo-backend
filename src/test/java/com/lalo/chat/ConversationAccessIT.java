@@ -74,7 +74,7 @@ class ConversationAccessIT {
         tx.executeWithoutResult(t -> {
             scope.enter(org);
             assertThat(lock.lock(org, active))
-                    .contains(new LockedConversation(active.value(), ConversationKind.GROUP, 0));
+                    .contains(new LockedConversation(active.value(), ConversationKind.GROUP, 0, 1));
             for (var id : List.of(closed, foreign, missing))
                 assertThat(lock.lock(org, id)).isEmpty();
         });

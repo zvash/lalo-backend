@@ -62,4 +62,18 @@ abstract class GroupFixture extends SendFixture {
     JsonNode history(ChatRequests user, UUID id) {
         return body(user.get(path(org) + id + "/messages?afterSeq=0"), 200).get("items");
     }
+
+    ResponseEntity<String> add(ChatRequests user, UUID id, UUID retry, List<?> ids) {
+        return post(user, id + "/members", retry, Map.of("userIds", ids));
+    }
+
+    JsonNode addPeople(ChatRequests user, UUID id, ChatRequests... others) {
+        return body(
+                add(
+                        user,
+                        id,
+                        UUID.randomUUID(),
+                        Arrays.stream(others).map(x -> x.user.value()).toList()),
+                200);
+    }
 }

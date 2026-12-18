@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.*;
 @org.springframework.boot.context.properties.EnableConfigurationProperties(GroupLimits.class)
 @Service
 public class GroupService {
+    private final ConversationLock lock;
     private final OrgScope scope;
     private final ChatWriteAccess writeAccess;
     private final ConversationRepository conversations;
@@ -27,6 +28,7 @@ public class GroupService {
     private final ApplicationEventPublisher events;
 
     GroupService(
+            ConversationLock lock,
             OrgScope scope,
             ChatWriteAccess writeAccess,
             ConversationRepository conversations,
@@ -37,6 +39,7 @@ public class GroupService {
             GroupChangeMetrics metrics,
             UuidV7 ids,
             ApplicationEventPublisher events) {
+        this.lock = lock;
         this.scope = scope;
         this.writeAccess = writeAccess;
         this.conversations = conversations;
@@ -71,5 +74,56 @@ public class GroupService {
         events.publishEvent(new ConversationCreated(
                 id, org, ConversationKind.GROUP, name, creator, admission.eligible(org, all), system, at));
         return conversations.view(org, id, creator).orElseThrow();
+    }
+
+    private record Access(GroupRole role, int count) {}
+
+    private Access authorize(OrgId org, ConversationId id, UserId caller, GroupAction action) {
+        scope.enter(org);
+        metrics.track(action.name().toLowerCase(Locale.ROOT));
+        var locked = Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
+        writeAccess.lockAndCheck(org, caller);
+        var role = members.role(org, id, caller).map(GroupRole::valueOf).orElse(null);
+        var decision = GroupPolicy.decide(action, role);
+        if (decision == GroupPolicy.Decision.HIDDEN) throw new ApiException(CONVERSATION_NOT_FOUND);
+        if (locked.kind() != ConversationKind.GROUP) throw new ApiException(NOT_A_GROUP);
+        if (decision != GroupPolicy.Decision.ALLOWED) throw new ApiException(NOT_GROUP_CREATOR);
+        return new Access(role, locked.memberCount());
+    }
+
+    private SystemMessage system(OrgId org, ConversationId id, ConversationRepository.Change next, SystemEvent event) {
+        return messages.insertSystem(org, id, ids.generateId(), next.seq(), next.at(), event);
+    }
+
+    public record Added(
+            List<UserId> added,
+            List<UserId> alreadyMembers,
+            int memberCount,
+            @org.jspecify.annotations.Nullable Long seq) {}
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Added add(OrgId org, UserId caller, ConversationId id, List<UserId> requested) {
+        var access = authorize(org, id, caller, GroupAction.ADD);
+        admission.check(org, "userIds", requested);
+        var present = new HashSet<UserId>();
+        var removed = new HashSet<UserId>();
+        for (var row : members.rowsFor(org, id, requested)) {
+            if (row.status().equals("ACTIVE")) present.add(new UserId(row.userId()));
+            else if ("REMOVED_BY_CREATOR".equals(row.endReason())) removed.add(new UserId(row.userId()));
+        }
+        if (GroupPolicy.decide(GroupAction.ADD_BACK_REMOVED, access.role()) != GroupPolicy.Decision.ALLOWED)
+            Admission.reject("userIds", requested, removed, REMOVED_BY_CREATOR);
+        var fresh = requested.stream().filter(u -> !present.contains(u)).toList();
+        var already = requested.stream().filter(present::contains).toList();
+        if (fresh.isEmpty()) return new Added(fresh, already, access.count(), null);
+        if (fresh.size() > limits.maxMembers() - access.count()) throw full();
+        var next = conversations.allocateChange(org, id, fresh.size());
+        members.admit(org, id, caller, fresh, next);
+        var active = members.activeIds(org, id);
+        var ordered = active.stream().filter(fresh::contains).toList();
+        var message = system(org, id, next, new SystemEvent(MEMBERS_ADDED, caller, ordered, null));
+        members.markOwnMessageRead(org, id, caller, next.seq());
+        events.publishEvent(new GroupMembersAdded(id, org, caller, ordered, admission.eligible(org, active), message));
+        return new Added(fresh, already, next.memberCount(), next.seq());
     }
 }

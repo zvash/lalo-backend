@@ -6,6 +6,10 @@ import java.util.*;
 
 final class ConversationIsolationCatalog {
     static final List<ConversationCase> CASES = List.of(
+            new ById(
+                    "POST /v1/orgs/{orgId}/conversations/{id}/members",
+                    EnumSet.allOf(Kind.class),
+                    Map.of("userIds", List.of("0193a2c4-3333-7000-8000-0123456789ab"))),
             new NoConversation(
                     "POST /v1/orgs/{orgId}/conversations/groups",
                     "GRP-01 creates a new group without a conversation ID."),
