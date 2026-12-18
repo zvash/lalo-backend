@@ -47,7 +47,7 @@ public class ChatEventRecorder {
 
     @EventListener
     public void created(ConversationCreated event) {
-        events.add(event);
+        recordAfterCommit(events, event);
     }
 
     public long count(OrgId org) {
@@ -113,6 +113,12 @@ public class ChatEventRecorder {
 
     public List<GroupUpdated> renames(UUID id) {
         return renames.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
+
+    public List<ConversationCreated> creations(UUID id) {
+        return events.stream()
                 .filter(e -> e.conversationId().value().equals(id))
                 .toList();
     }

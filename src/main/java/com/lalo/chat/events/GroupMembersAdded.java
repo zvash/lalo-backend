@@ -1,7 +1,10 @@
 package com.lalo.chat.events;
 
-import com.lalo.shared.*;
-import java.util.*;
+import com.lalo.shared.ConversationId;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import java.util.List;
+import java.util.Objects;
 
 public record GroupMembersAdded(
         ConversationId conversationId,

@@ -1,10 +1,10 @@
 package com.lalo.chat.internal.web;
 
-import com.lalo.chat.events.*;
-import com.lalo.chat.internal.group.*;
-import com.lalo.shared.*;
+import com.lalo.chat.internal.group.SystemEvents;
+import com.lalo.shared.UserId;
 import io.swagger.v3.oas.annotations.media.Schema;
-import java.util.*;
+import java.util.List;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 record SystemEventResponse(

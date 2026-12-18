@@ -1,8 +1,9 @@
 package com.lalo.chat.internal.group;
 
-import com.lalo.chat.events.*;
-import com.lalo.shared.*;
-import java.util.*;
+import com.lalo.chat.events.SystemEventType;
+import com.lalo.shared.UserId;
+import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /** TRD 7.2: IDs, not display names. name only for GROUP_RENAMED (Q5 e). */

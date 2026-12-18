@@ -15,8 +15,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.MediaType;
 
 @AccessWebTest
+@org.junit.jupiter.api.TestMethodOrder(org.junit.jupiter.api.MethodOrderer.OrderAnnotation.class)
 class RealtimeDeliveryIT {
     @LocalServerPort
     int port;
@@ -28,6 +30,7 @@ class RealtimeDeliveryIT {
     }
 
     @Test
+    @org.junit.jupiter.api.Order(1)
     void dmLifecycleAndPrivateRead(
             @Autowired MembershipRows rows, @Autowired MeterRegistry meters, @Autowired StringRedisTemplate redis)
             throws Exception {
@@ -95,6 +98,50 @@ class RealtimeDeliveryIT {
             first.quiet();
             second.quiet();
             outsider.quiet();
+        }
+    }
+
+    @Test
+    @org.junit.jupiter.api.Order(2)
+    void groupUserMessages(@Autowired MembershipRows rows) throws Exception {
+        var a = new ChatRequests(port);
+        var b = new ChatRequests(port);
+        var c = new ChatRequests(port);
+        var org = a.org;
+        for (var member : List.of(a, b, c))
+            rows.put(org, member.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        try (var one = open(a);
+                var two = open(a);
+                var peer = open(b);
+                var departing = open(c)) {
+            var response = a.client
+                    .post()
+                    .uri(ChatRequests.path(org) + "groups")
+                    .headers(h -> h.setBearerAuth(a.token))
+                    .header("Idempotency-Key", UUID.randomUUID().toString())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("name", "Test", "memberIds", List.of(b.user.value(), c.user.value())))
+                    .retrieve()
+                    .toEntity(String.class);
+            var id = UUID.fromString(expect(response, 201).get("id").asString());
+            var all = List.of(one, two, peer, departing);
+            for (var client : all) client.quiet();
+            var first = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "First")), 201);
+            for (var client : all)
+                assertThat(client.next("message.created").at("/data/message/id"))
+                        .isEqualTo(first.get("id"));
+            var removed = a.client
+                    .delete()
+                    .uri(ChatRequests.path(org) + id + "/members/" + c.user.value())
+                    .headers(h -> h.setBearerAuth(a.token))
+                    .retrieve()
+                    .toBodilessEntity();
+            assertThat(removed.getStatusCode().value()).isEqualTo(204);
+            var next = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "Next")), 201);
+            for (var client : List.of(one, two, peer))
+                assertThat(client.next("message.created").at("/data/message/id"))
+                        .isEqualTo(next.get("id"));
+            for (var client : all) client.quiet();
         }
     }
 }

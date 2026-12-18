@@ -4,12 +4,11 @@ import static com.lalo.identity.spi.MembershipStatus.*;
 import static com.lalo.identity.spi.OrganizationRole.*;
 import static org.assertj.core.api.Assertions.*;
 
-import com.lalo.chat.events.*;
-import com.lalo.shared.*;
-import java.util.*;
-import org.junit.jupiter.api.*;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.*;
 import org.springframework.test.context.TestPropertySource;
 
 @TestPropertySource(properties = "lalo.chat.groups.max-members=4")

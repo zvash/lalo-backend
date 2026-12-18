@@ -3,12 +3,16 @@ package com.lalo.chat;
 import static fixture.chat.ChatRequests.path;
 import static org.assertj.core.api.Assertions.*;
 
-import com.lalo.chat.events.*;
-import com.lalo.chat.internal.group.*;
-import com.lalo.shared.*;
+import com.lalo.chat.events.SystemEventType;
+import com.lalo.chat.internal.group.SystemEvent;
+import com.lalo.chat.internal.group.SystemEvents;
+import com.lalo.shared.ConversationId;
+import com.lalo.shared.UserId;
 import fixture.chat.ChatRows;
-import java.util.*;
-import org.junit.jupiter.api.*;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
 
 class GroupReadModelIT extends SendFixture {
     @Test

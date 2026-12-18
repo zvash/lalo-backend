@@ -1,7 +1,10 @@
 package com.lalo.chat.events;
 
-import com.lalo.shared.*;
-import java.util.*;
+import com.lalo.shared.ConversationId;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /** TRD 6.5. memberIds: the members after the change, read under the locks, ascending PostgreSQL order. */

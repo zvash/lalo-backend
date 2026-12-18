@@ -4,11 +4,8 @@ import static com.lalo.identity.spi.MembershipStatus.*;
 import static com.lalo.identity.spi.OrganizationRole.*;
 import static org.assertj.core.api.Assertions.*;
 
-import com.lalo.chat.events.*;
-import com.lalo.shared.*;
-import java.util.*;
-import org.junit.jupiter.api.*;
-import org.springframework.http.*;
+import java.util.List;
+import org.junit.jupiter.api.Test;
 
 class GroupRenameIT extends GroupFixture {
     @Test

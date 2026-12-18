@@ -2,10 +2,8 @@ package com.lalo.chat.internal.group;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.lalo.chat.events.*;
-import com.lalo.shared.*;
-import java.util.*;
-import org.junit.jupiter.api.*;
+import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 

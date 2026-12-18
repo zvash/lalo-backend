@@ -1,11 +1,14 @@
 package com.lalo.chat.internal.message;
 
-import com.lalo.chat.events.*;
 import com.lalo.chat.internal.conversation.Person;
 import com.lalo.chat.internal.group.SystemEvents;
 import com.lalo.organizations.MemberDirectory;
-import com.lalo.shared.*;
-import java.util.*;
+import com.lalo.shared.OrgId;
+import com.lalo.shared.UserId;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component

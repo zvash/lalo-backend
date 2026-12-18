@@ -1,8 +1,9 @@
 package com.lalo.chat.internal.group;
 
-import com.lalo.chat.events.*;
-import com.lalo.shared.*;
-import java.util.*;
+import com.lalo.chat.events.SystemEventType;
+import com.lalo.shared.UserId;
+import java.util.ArrayList;
+import java.util.UUID;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class SystemEvents {

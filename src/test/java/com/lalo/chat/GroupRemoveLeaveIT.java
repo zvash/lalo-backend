@@ -5,12 +5,15 @@ import static com.lalo.identity.spi.OrganizationRole.*;
 import static fixture.chat.ChatRequests.path;
 import static org.assertj.core.api.Assertions.*;
 
-import com.lalo.chat.events.*;
-import com.lalo.shared.*;
-import java.util.*;
-import org.junit.jupiter.api.*;
+import com.lalo.chat.events.GroupRemovalReason;
+import com.lalo.chat.events.SystemMessage;
+import com.lalo.shared.ConversationId;
+import com.lalo.shared.UserId;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.*;
 
 class GroupRemoveLeaveIT extends GroupFixture {
     @Autowired

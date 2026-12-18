@@ -96,7 +96,7 @@ class MessageHistoryIT extends SendFixture {
 
     @Test
     void visibleEmptyDm() {
-        assertThat(history(b, "")).isEqualTo(JSON.readTree("{\"items\":[],\"hasMore\":false}"));
+        assertThat(history(b, "")).isEqualTo(JSON.readTree("{\"items\":[],\"hasMore\":false,\"people\":[]}"));
     }
 
     @Test

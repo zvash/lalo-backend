@@ -5,11 +5,11 @@ import static com.lalo.identity.spi.OrganizationRole.*;
 import static fixture.chat.ChatRequests.path;
 import static org.assertj.core.api.Assertions.*;
 
-import com.lalo.chat.events.*;
-import com.lalo.shared.*;
 import fixture.chat.ChatRequests;
-import java.util.*;
-import org.junit.jupiter.api.*;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
