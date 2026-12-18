@@ -55,6 +55,8 @@ class RealtimeDeliveryIT {
                         .isEqualTo(org.value().toString());
             }
             expect(a.direct(org, b.user), 200);
+            var fanout = meters.summary("lalo.realtime.fanout.receivers", "type", "message.created");
+            double previousTotal = fanout.totalAmount();
             var sent = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "hello 🚀")), 201);
             for (var client : participants) {
                 var message = client.next("message.created").at("/data/message");
@@ -85,9 +87,7 @@ class RealtimeDeliveryIT {
             assertThat(meters.timer("lalo.realtime.delivery", "type", "message.created")
                             .count())
                     .isGreaterThanOrEqualTo(3);
-            assertThat(meters.summary("lalo.realtime.fanout.receivers", "type", "message.created")
-                            .max())
-                    .isEqualTo(2);
+            assertThat(fanout.totalAmount() - previousTotal).isEqualTo(2);
             var hidden = meters.counter("lalo.realtime.dropped", "reason", "organization");
             double previous = hidden.count();
             var header = """

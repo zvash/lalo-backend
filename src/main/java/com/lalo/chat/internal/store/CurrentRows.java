@@ -6,7 +6,13 @@ import java.util.*;
 import org.springframework.stereotype.Component;
 
 @Component
-record CurrentRows(MemberDirectory directory) {
+final class CurrentRows {
+    private final MemberDirectory directory;
+
+    CurrentRows(MemberDirectory directory) {
+        this.directory = directory;
+    }
+
     java.sql.Timestamp since(OrgId org, UserId user) {
         var start = directory.activeMembersSince(org, List.of(user)).get(user);
         return start == null ? null : java.sql.Timestamp.from(start);

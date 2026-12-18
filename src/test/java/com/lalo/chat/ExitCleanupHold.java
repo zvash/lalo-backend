@@ -7,17 +7,17 @@ import com.lalo.chat.internal.group.OrganizationExits;
 import org.springframework.modulith.events.*;
 import org.springframework.modulith.events.core.EventPublicationRepository;
 
-record ExitCleanupHold(
+public record ExitCleanupHold(
         OrganizationExits exits, FailedEventPublications failed, EventPublicationRepository publications) {
-    ExitCleanupHold {
+    public ExitCleanupHold {
         exits = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(exits);
     }
 
-    void fail() {
+    public void fail() {
         doThrow(new IllegalStateException("Cleanup held")).when(exits).run(any());
     }
 
-    void resume() {
+    public void resume() {
         reset(exits);
         await().pollDelay(java.time.Duration.ZERO).until(() -> {
             if (publications.countByStatus(EventPublication.Status.FAILED) > 0)

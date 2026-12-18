@@ -18,7 +18,21 @@ public final class StateDigest {
         this.mail = mail;
     }
 
+    private boolean holding;
+
+    public void holdExit(boolean active) {
+        holding = active;
+    }
+
     public void drain() {
+        if (holding) {
+            await().atMost(Duration.ofSeconds(15))
+                    .until(() -> db.sql("""
+    select count(*)=1 and bool_and(listener_id='chat.organization-exit' and status='FAILED')
+    from modulith.event_publication where completion_date is null
+    """).query(Boolean.class).single());
+            return;
+        }
         await().atMost(Duration.ofSeconds(15))
                 .until(() -> db.sql("select count(*) from modulith.event_publication where completion_date is null")
                                 .query(Long.class)

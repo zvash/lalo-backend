@@ -22,6 +22,7 @@ public final class ChatConversationWorld implements ConversationWorld {
         org = UUID.fromString(id);
         world.join(OLIVIA, id, INES, "MEMBER");
         world.join(OLIVIA, id, AHMED, "ADMIN");
+        world.join(OLIVIA, id, MEHMET, "MEMBER");
         direct = UUID.fromString(world.direct(OLIVIA, id, INES));
         var posted = http().send(
                         OLIVIA,
@@ -86,7 +87,45 @@ public final class ChatConversationWorld implements ConversationWorld {
         return INES;
     }
 
+    private Outsider rejoined;
+
+    public ReplayScenario rejoin(Outsider role) {
+        var base = "/v1/orgs/" + org;
+        var path = base + "/conversations/" + group + "/members";
+        http().send(OLIVIA, "POST", path, Map.of("userIds", List.of(world.id(MEHMET))))
+                .expect(200);
+        var key = UUID.randomUUID().toString();
+        return new ReplayScenario(
+                role.name(),
+                () -> http().send(MEHMET, "POST", path, Map.of("userIds", List.of(world.id(INES))), key),
+                () -> {
+                    http().send(OLIVIA, "DELETE", base + "/members/" + world.id(MEHMET), null)
+                            .expect(204);
+                    world.state.holdExit(role == Outsider.REJOINED_BEFORE_CLEANUP);
+                    world.state.drain();
+                    world.join(OLIVIA, org.toString(), MEHMET, "MEMBER");
+                    world.state.drain();
+                    rejoined = role;
+                },
+                "CONVERSATION_NOT_FOUND");
+    }
+
+    public void finishRejoin() {
+        rejoined = null;
+        world.state.holdExit(false);
+    }
+
     public Map<Outsider, Actor> outsiders(Kind kind) {
+        if (kind == Kind.GROUP && rejoined != null)
+            return Map.of(
+                    Outsider.NEVER_JOINED,
+                    AHMED,
+                    Outsider.LEFT_GROUP,
+                    SARA,
+                    Outsider.REMOVED_FROM_GROUP,
+                    GUS,
+                    rejoined,
+                    MEHMET);
         if (kind == Kind.GROUP)
             return Map.of(Outsider.NEVER_JOINED, AHMED, Outsider.LEFT_GROUP, SARA, Outsider.REMOVED_FROM_GROUP, GUS);
         return Map.of(Outsider.NEVER_JOINED, AHMED);
@@ -118,7 +157,7 @@ public final class ChatConversationWorld implements ConversationWorld {
 
     public List<ReplayScenario> replayScenarios() {
         var id = org.toString();
-        world.join(OLIVIA, id, MEHMET, "MEMBER");
+
         var dm = world.direct(MEHMET, id, OLIVIA);
         var body = Map.of("clientMessageId", UUID.randomUUID(), "text", replayText);
         var key = UUID.randomUUID().toString();

@@ -29,7 +29,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/",
             "lalo.events.resubmission.cron=-"
         })
-@Import({IsolatedPostgresTestConfiguration.class, IsolatedValkeyTestConfiguration.class, MailTestConfiguration.class})
+@Import({
+    IsolatedPostgresTestConfiguration.class,
+    IsolatedValkeyTestConfiguration.class,
+    MailTestConfiguration.class,
+    com.lalo.chat.ExitCleanupHold.class
+})
 @TestExecutionListeners(
         listeners = IsolationSuitesIT.CloseAfterBoth.class,
         mergeMode = TestExecutionListeners.MergeMode.MERGE_WITH_DEFAULTS)
@@ -37,6 +42,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Execution(ExecutionMode.SAME_THREAD)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestClassOrder(ClassOrderer.OrderAnnotation.class)
+@org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
+        types = com.lalo.chat.internal.group.OrganizationExits.class)
 class IsolationSuitesIT {
     // Nested classes inherit @DirtiesContext and would close the shared database after the first suite.
     public static class CloseAfterBoth implements TestExecutionListener {
@@ -50,7 +57,31 @@ class IsolationSuitesIT {
     @Nested
     @Order(2)
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
     class ConversationIsolation {
+        @Test
+        @Order(1)
+        void rejoinedOutsiders(@Autowired com.lalo.chat.ExitCleanupHold hold) {
+            var engine = new ConversationIsolationEngine(chat, doc);
+            for (var role : java.util.List.of(
+                    ConversationCase.Outsider.LEFT_ORGANIZATION, ConversationCase.Outsider.REJOINED_BEFORE_CLEANUP)) {
+                try {
+                    if (role == ConversationCase.Outsider.REJOINED_BEFORE_CLEANUP) hold.fail();
+                    engine.replay(chat.rejoin(role));
+                    require(chat.outsiders(ConversationCase.Kind.GROUP).containsKey(role), "rejoined outsider");
+                    engine.unchanged(() -> {
+                        for (var entry : ConversationIsolationCatalog.CASES) {
+                            if (entry instanceof ConversationCase.ById c
+                                    && c.kinds().contains(ConversationCase.Kind.GROUP)) passed(engine.byId(c));
+                            if (entry instanceof ConversationCase.Listing c) engine.listing(c);
+                        }
+                    });
+                } finally {
+                    chat.finishRejoin();
+                    hold.resume();
+                }
+            }
+        }
         // The extra group participants join another organization after the own-data probes.
         @BeforeAll
         void setupChat() {
