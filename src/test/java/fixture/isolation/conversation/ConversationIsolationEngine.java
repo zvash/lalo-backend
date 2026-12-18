@@ -35,7 +35,13 @@ public final class ConversationIsolationEngine {
             absent.put(key, UUID.randomUUID().toString());
             if (kind != Kind.CLOSED_GROUP && op.method().equals("GET")) {
                 var visible = w.http().request(op, w.participant(kind), org, ids, c.body());
-                require(visible.status() == 200, "authorized conversation");
+                if (kind == Kind.DIRECT && op.path().endsWith("/conversations/{id}/members"))
+                    require(
+                            visible.status() == 409
+                                    && "NOT_A_GROUP"
+                                            .equals(visible.body().path("code").asString("")),
+                            "DM member list");
+                else require(visible.status() == 200, "authorized conversation");
             }
             var actors = new LinkedHashMap<String, Actor>();
             w.outsiders(kind).forEach((role, a) -> actors.put("C1 " + role, a));

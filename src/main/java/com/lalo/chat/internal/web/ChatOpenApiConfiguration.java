@@ -13,6 +13,13 @@ class ChatOpenApiConfiguration {
     @Bean
     OpenApiCustomizer conversationErrors() {
         return api -> api.getPaths().forEach((path, item) -> {
+            if (path.endsWith("/conversations/groups")) {
+                var responses = item.getPost().getResponses();
+                responses.get("409").setDescription("GROUP_FULL or IDEMPOTENCY_KEY_IN_USE.");
+                responses
+                        .get("422")
+                        .setDescription("NOT_ACTIVE_MEMBERS with indexed memberIds errors or IDEMPOTENCY_KEY_REUSED.");
+            }
             if (path.contains("/conversations/{id}"))
                 item.readOperations().forEach(operation -> {
                     var response = operation.getResponses().get("404");

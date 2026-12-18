@@ -87,7 +87,11 @@ public class IsolationClient {
             if (entry.getKey().startsWith("/")) {
                 var copy = (tools.jackson.databind.node.ObjectNode)
                         ApiDocument.JSON.valueToTree(body).deepCopy();
-                copy.put(entry.getKey().substring(1), Objects.requireNonNull(entry.getValue()));
+                var pointer = entry.getKey();
+                if (pointer.endsWith("/0"))
+                    copy.withArray(pointer.substring(1, pointer.length() - 2))
+                            .set(0, ApiDocument.JSON.valueToTree(Objects.requireNonNull(entry.getValue())));
+                else copy.put(pointer.substring(1), Objects.requireNonNull(entry.getValue()));
                 body = copy;
             }
         }

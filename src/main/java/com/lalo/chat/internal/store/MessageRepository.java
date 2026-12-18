@@ -151,4 +151,28 @@ returning
                 .query(MESSAGE_ROW)
                 .single();
     }
+
+    public com.lalo.chat.events.SystemMessage insertSystem(
+            OrgId org,
+            ConversationId id,
+            UUID messageId,
+            long seq,
+            java.time.Instant at,
+            com.lalo.chat.internal.group.SystemEvent event) {
+        scope.require(org);
+        jdbc.sql("""
+ insert into chat.message(conversation_id,seq,id,org_id,kind,system_event,version,created_at)
+ values(?,?,?,?,'SYSTEM',cast(? as jsonb),1,?)
+ """)
+                .params(
+                        id.value(),
+                        seq,
+                        messageId,
+                        org.value(),
+                        com.lalo.chat.internal.group.SystemEvents.write(event),
+                        java.sql.Timestamp.from(at))
+                .update();
+        return new com.lalo.chat.events.SystemMessage(
+                messageId, seq, event.type(), event.actorId(), event.userIds(), event.name(), at);
+    }
 }

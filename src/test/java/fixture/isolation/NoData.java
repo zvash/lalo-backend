@@ -53,6 +53,19 @@ public final class NoData {
         if (r.status() != status || !code.equals(b.path("code").asString(""))) issues.add("N1 HTTP " + r.status());
         if (!MediaType.APPLICATION_PROBLEM_JSON.isCompatibleWith(h.getContentType())) issues.add("N2 content type");
         var fields = new HashSet<>(List.of("type", "title", "detail", "status", "code", "traceId", "instance"));
+        if (status == 422
+                && code.equals("NOT_ACTIVE_MEMBERS")
+                && (r.path().endsWith("/groups") || r.path().endsWith("/members"))) {
+            fields.add("errors");
+            var expected = List.of(Map.of(
+                    "field",
+                    r.path().endsWith("/groups") ? "memberIds[0]" : "userIds[0]",
+                    "reason",
+                    code,
+                    "message",
+                    "Some people are not active members of this organization."));
+            if (!b.path("errors").equals(ApiDocument.JSON.valueToTree(expected))) issues.add("N3 indexed errors");
+        }
         if (status == 400) fields.add("errors");
         if (!fields.containsAll(b.propertyNames())
                 || !b.path("status").isIntegralNumber()

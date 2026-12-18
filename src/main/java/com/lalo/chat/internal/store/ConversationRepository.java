@@ -133,4 +133,17 @@ public class ConversationRepository {
         }
         return q.query(SUMMARY).list();
     }
+
+    public java.time.Instant insertGroup(OrgId org, ConversationId id, UserId creator, String name, int count) {
+        scope.require(org);
+        return jdbc.sql("""
+  with t as (select clock_timestamp() as at)
+  insert into chat.conversation(id,org_id,kind,name,created_by,member_count,last_seq,last_message_at,created_at,updated_at)
+  select ?,?,'GROUP',?,?,?,1,t.at,t.at,t.at from t returning created_at
+  """)
+                .params(id.value(), org.value(), name, creator.value(), count)
+                .query(java.sql.Timestamp.class)
+                .single()
+                .toInstant();
+    }
 }

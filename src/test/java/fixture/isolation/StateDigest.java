@@ -70,4 +70,19 @@ union all select 'profile',case when user_id::text=? then (to_jsonb(p)-'display_
         labels.removeIf(k -> Objects.equals(before.get(k), after.get(k)));
         if (!labels.isEmpty()) throw new AssertionError("Changed " + labels);
     }
+
+    public void end(UUID group, String actor, String user, boolean close) {
+        db.sql(
+                        "update chat.conversation_member set status='ENDED',ended_by=?,ended_at=now(),end_reason=? where conversation_id=? and user_id=?")
+                .params(
+                        UUID.fromString(actor),
+                        actor.equals(user) ? "LEFT" : "REMOVED_BY_CREATOR",
+                        group,
+                        UUID.fromString(user))
+                .update();
+        db.sql(
+                        "update chat.conversation set member_count=member_count-1,status=case when ? then 'CLOSED' else status end,closed_at=case when ? then now() end where id=?")
+                .params(close, close, group)
+                .update();
+    }
 }

@@ -1,0 +1,50 @@
+package com.lalo.chat;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.lalo.PostgresTestConfiguration;
+import com.lalo.chat.events.*;
+import com.lalo.chat.internal.group.GroupService;
+import com.lalo.identity.spi.*;
+import com.lalo.shared.*;
+import fixture.organizations.MembershipRows;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import org.springframework.modulith.test.*;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+@org.springframework.test.context.TestPropertySource(properties = "lalo.events.resubmission.cron=-")
+@ApplicationModuleTest(mode = ApplicationModuleTest.BootstrapMode.DIRECT_DEPENDENCIES)
+@Import({PostgresTestConfiguration.class, MembershipRows.class})
+class GroupEventsModuleIT {
+    @MockitoBean
+    JwtDecoder decoder;
+
+    @Test
+    void changes(
+            Scenario scenario,
+            PublishedEvents events,
+            @Autowired MembershipRows rows,
+            @Autowired GroupService service) {
+        var org = new OrgId(UUID.randomUUID());
+        var a = new UserId(UUID.randomUUID());
+        var b = new UserId(UUID.randomUUID());
+        for (var user : List.of(a, b)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        assertThatThrownBy(() -> service.create(org, a, "Test", List.of(new UserId(UUID.randomUUID()))))
+                .isInstanceOf(ApiException.class);
+        scenario.stimulate(() -> service.create(org, a, "Test", List.of(b)))
+                .andWaitForEventOfType(ConversationCreated.class)
+                .matching(e -> e.orgId().equals(org))
+                .toArrive();
+        assertThat(events.ofType(ConversationCreated.class)).singleElement().satisfies(e -> {
+            assertThat(e.memberIds()).containsExactlyInAnyOrder(a, b);
+            assertThat(e.creatorId()).isEqualTo(a);
+            assertThat(e.systemMessage().createdAt()).isEqualTo(e.createdAt());
+            assertThat(e.systemMessage().userIds()).containsExactly(b);
+        });
+    }
+}

@@ -19,8 +19,8 @@ public sealed interface IsolationCase {
         }
 
         public Tenant bodyResource(String pointer, Resource resource) {
-            if (!pointer.matches("/[a-zA-Z0-9_]+"))
-                throw new IllegalArgumentException("Expected a top-level body pointer");
+            if (!pointer.matches("/[a-zA-Z0-9_]+(/0)?"))
+                throw new IllegalArgumentException("Expected a field or first array element");
             return resource(pointer, resource);
         }
 

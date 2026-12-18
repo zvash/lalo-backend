@@ -8,7 +8,7 @@ import java.util.*;
 
 public final class ChatConversationWorld implements ConversationWorld {
     private final TenantWorld world;
-    private final UUID org, direct, messageId;
+    private final UUID org, direct, messageId, group, closed, groupMessage;
     private final String text = "Private-" + UUID.randomUUID();
     private final String replayText = "Replay-" + UUID.randomUUID();
 
@@ -31,6 +31,41 @@ public final class ChatConversationWorld implements ConversationWorld {
                         null)
                 .expect(201);
         messageId = UUID.fromString(posted.get("id").asString());
+        for (var user : List.of(SARA, GUS)) world.join(OLIVIA, id, user, "MEMBER");
+        var base = "/v1/orgs/" + id + "/conversations/";
+        group = UUID.fromString(http().send(
+                        OLIVIA,
+                        "POST",
+                        base + "groups",
+                        Map.of(
+                                "name",
+                                "Private group",
+                                "memberIds",
+                                List.of(world.id(INES), world.id(GUS), world.id(SARA))))
+                .expect(201)
+                .get("id")
+                .asString());
+        groupMessage = UUID.fromString(http().send(
+                        OLIVIA,
+                        "POST",
+                        base + group + "/messages",
+                        Map.of("clientMessageId", UUID.randomUUID(), "text", text),
+                        null)
+                .expect(201)
+                .get("id")
+                .asString());
+        closed = UUID.fromString(http().send(
+                        OLIVIA,
+                        "POST",
+                        base + "groups",
+                        Map.of("name", "Closed group", "memberIds", List.of(world.id(INES))))
+                .expect(201)
+                .get("id")
+                .asString());
+        world.state.end(group, world.id(SARA), world.id(SARA), false);
+        world.state.end(group, world.id(OLIVIA), world.id(GUS), false);
+        world.state.end(closed, world.id(INES), world.id(INES), false);
+        world.state.end(closed, world.id(OLIVIA), world.id(OLIVIA), true);
         world.state.drain();
     }
 
@@ -43,7 +78,7 @@ public final class ChatConversationWorld implements ConversationWorld {
     }
 
     public UUID conversation(Kind kind) {
-        if (kind != Kind.DIRECT) throw new IllegalArgumentException();
+        if (kind != Kind.DIRECT) return kind == Kind.GROUP ? group : closed;
         return direct;
     }
 
@@ -52,19 +87,25 @@ public final class ChatConversationWorld implements ConversationWorld {
     }
 
     public Map<Outsider, Actor> outsiders(Kind kind) {
+        if (kind == Kind.GROUP)
+            return Map.of(Outsider.NEVER_JOINED, AHMED, Outsider.LEFT_GROUP, SARA, Outsider.REMOVED_FROM_GROUP, GUS);
         return Map.of(Outsider.NEVER_JOINED, AHMED);
     }
 
     public Map<String, String> hiddenValues(Kind kind) {
         return Map.of(
-                messageId.toString(),
+                message(kind).toString(),
+                "message",
+                "Private group",
+                "name",
+                "Closed group",
+                "name",
+                conversation(kind).toString(),
                 "message ID",
                 text,
                 "message",
                 replayText,
                 "stored message",
-                direct.toString(),
-                "conversation ID",
                 world.id(OLIVIA),
                 "creator",
                 world.id(INES),
@@ -80,22 +121,46 @@ public final class ChatConversationWorld implements ConversationWorld {
         world.join(OLIVIA, id, MEHMET, "MEMBER");
         var dm = world.direct(MEHMET, id, OLIVIA);
         var body = Map.of("clientMessageId", UUID.randomUUID(), "text", replayText);
-        return List.of(new ReplayScenario(
-                "Send retry after organization removal",
-                () -> http().send(MEHMET, "POST", "/v1/orgs/" + id + "/conversations/" + dm + "/messages", body, null),
-                () -> {
-                    http().send(OLIVIA, "DELETE", "/v1/orgs/" + id + "/members/" + world.id(MEHMET), null)
-                            .expect(204);
-                    world.state.drain();
-                },
-                "NOT_A_MEMBER"));
+        var key = UUID.randomUUID().toString();
+        var url = "/v1/orgs/" + id + "/conversations/groups";
+        var payload = Map.of("name", "Replay group", "memberIds", List.of(world.id(INES)));
+        var created = new UUID[1];
+        return List.of(
+                new ReplayScenario(
+                        "Group create after leaving",
+                        () -> {
+                            var reply = http().send(OLIVIA, "POST", url, payload, key);
+                            if (reply.status() == 201)
+                                created[0] =
+                                        UUID.fromString(reply.body().get("id").asString());
+                            return reply;
+                        },
+                        () -> {
+                            world.state.end(created[0], world.id(OLIVIA), world.id(OLIVIA), false);
+                            world.state.drain();
+                        },
+                        "CONVERSATION_NOT_FOUND"),
+                new ReplayScenario(
+                        "Send retry after organization removal",
+                        () -> http().send(
+                                        MEHMET,
+                                        "POST",
+                                        "/v1/orgs/" + id + "/conversations/" + dm + "/messages",
+                                        body,
+                                        null),
+                        () -> {
+                            http().send(OLIVIA, "DELETE", "/v1/orgs/" + id + "/members/" + world.id(MEHMET), null)
+                                    .expect(204);
+                            world.state.drain();
+                        },
+                        "NOT_A_MEMBER"));
     }
 
     public Set<Kind> kinds() {
-        return Set.of(Kind.DIRECT);
+        return EnumSet.allOf(Kind.class);
     }
 
     public UUID message(Kind kind) {
-        return messageId;
+        return kind == Kind.DIRECT ? messageId : groupMessage;
     }
 }

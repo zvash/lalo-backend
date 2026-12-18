@@ -104,4 +104,37 @@ returning m.last_read_seq
                 .query(Long.class)
                 .optional();
     }
+
+    public void insertGroup(OrgId org, ConversationId id, UserId creator, List<UserId> others, java.time.Instant at) {
+        scope.require(org);
+        var users = new java.util.ArrayList<>(others);
+        users.add(creator);
+        jdbc.sql("""
+  insert into chat.conversation_member(conversation_id,org_id,user_id,role,last_read_seq,joined_at,joined_seq,added_by)
+  select :id,:org,u,case when u=:creator then 'CREATOR' else 'MEMBER' end,
+  case when u=:creator then 1 else 0 end,:at,1,:creator
+  from unnest(cast(:users as uuid[])) u
+  """)
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("creator", creator.value())
+                .param("at", java.sql.Timestamp.from(at))
+                .param("users", users.stream().map(UserId::value).toArray(UUID[]::new))
+                .update();
+    }
+
+    public record Member(UUID userId, String role, java.time.Instant joinedAt) {}
+
+    public List<Member> memberPage(
+            OrgId org, ConversationId id, @org.jspecify.annotations.Nullable UUID after, int limit) {
+        scope.require(org);
+        var query = jdbc.sql(
+                        "select user_id,role,joined_at from chat.conversation_member where org_id=:org and conversation_id=:id and status='ACTIVE' "
+                                + (after == null ? "" : "and user_id>:after ") + "order by user_id limit :limit")
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("limit", limit);
+        if (after != null) query.param("after", after);
+        return query.query(Member.class).list();
+    }
 }

@@ -4,7 +4,7 @@ import com.lalo.chat.events.*;
 import com.lalo.shared.*;
 import java.util.*;
 
-enum GroupRole {
+public enum GroupRole {
     CREATOR,
     MEMBER
 }
