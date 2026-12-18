@@ -47,7 +47,7 @@ public class ChatEventRecorder {
 
     @EventListener
     public void created(ConversationCreated event) {
-        events.add(event);
+        recordAfterCommit(events, event);
     }
 
     public long count(OrgId org) {
@@ -74,6 +74,51 @@ public class ChatEventRecorder {
 
     public List<MessageDeleted> deletes(UUID id) {
         return deletes.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
+
+    private final ConcurrentLinkedQueue<GroupMembersRemoved> departures = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void removed(GroupMembersRemoved e) {
+        recordAfterCommit(departures, e);
+    }
+
+    public List<GroupMembersRemoved> departures(UUID id) {
+        return departures.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
+
+    private final ConcurrentLinkedQueue<GroupMembersAdded> additions = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void added(GroupMembersAdded e) {
+        recordAfterCommit(additions, e);
+    }
+
+    public List<GroupMembersAdded> additions(UUID id) {
+        return additions.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
+
+    private final ConcurrentLinkedQueue<GroupUpdated> renames = new ConcurrentLinkedQueue<>();
+
+    @EventListener
+    public void renamed(GroupUpdated e) {
+        recordAfterCommit(renames, e);
+    }
+
+    public List<GroupUpdated> renames(UUID id) {
+        return renames.stream()
+                .filter(e -> e.conversationId().value().equals(id))
+                .toList();
+    }
+
+    public List<ConversationCreated> creations(UUID id) {
+        return events.stream()
                 .filter(e -> e.conversationId().value().equals(id))
                 .toList();
     }

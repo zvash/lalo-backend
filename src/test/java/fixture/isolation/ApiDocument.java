@@ -131,6 +131,7 @@ public final class ApiDocument {
         var properties = resolve(op.schema()).path("properties");
         for (String field : properties.propertyNames()) {
             var property = resolve(properties.get(field));
+            if ("uuid".equals(property.at("/items/format").asString(""))) pointers.add("/" + field + "/0");
             if (!field.equals("clientMessageId")
                     && "uuid".equals(property.path("format").asString(""))
                     && "string".equals(property.path("type").asString(""))) pointers.add("/" + field);

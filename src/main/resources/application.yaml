@@ -99,6 +99,9 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 lalo:
+  chat:
+    groups:
+      max-members: 100 # Review ADR-006 and ADR-019 and load test before raising.
   realtime:
     ticket-ttl: 30s
     max-sessions-per-user: 10

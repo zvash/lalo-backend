@@ -36,6 +36,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Tag("isolation")
 @Execution(ExecutionMode.SAME_THREAD)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestClassOrder(ClassOrderer.OrderAnnotation.class)
 class IsolationSuitesIT {
     // Nested classes inherit @DirtiesContext and would close the shared database after the first suite.
     public static class CloseAfterBoth implements TestExecutionListener {
@@ -47,7 +48,15 @@ class IsolationSuitesIT {
     }
 
     @Nested
+    @Order(2)
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     class ConversationIsolation {
+        // The extra group participants join another organization after the own-data probes.
+        @BeforeAll
+        void setupChat() {
+            chat = new ChatConversationWorld(world);
+        }
+
         @TestFactory
         Stream<DynamicTest> replay() {
             var engine = new ConversationIsolationEngine(chat, doc);
@@ -107,10 +116,10 @@ class IsolationSuitesIT {
         var http = new IsolationClient(port, TokenSource.keycloak());
         doc = ApiDocument.parse(http.get(null, "/v3/api-docs").toString());
         world = new TenantWorld(http, new StateDigest(db, mail));
-        chat = new ChatConversationWorld(world);
     }
 
     @Nested
+    @Order(1)
     class TenantIsolation {
         @Test
         @DisplayName("NFR-10 live public operations")

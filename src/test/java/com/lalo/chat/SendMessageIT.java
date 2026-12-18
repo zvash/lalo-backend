@@ -26,6 +26,7 @@ class SendMessageIT extends SendFixture {
                         "version",
                         "createdAt",
                         "editedAt",
+                        "system",
                         "deletedAt");
         assertThat(message.get("kind").asString()).isEqualTo("USER");
         assertThat(message.get("seq").asLong()).isOne();

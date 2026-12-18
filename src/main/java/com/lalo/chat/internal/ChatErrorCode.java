@@ -3,6 +3,12 @@ package com.lalo.chat.internal;
 import com.lalo.shared.ErrorCode;
 
 public enum ChatErrorCode implements ErrorCode {
+    // ChatErrorCode (Q4)
+    NOT_A_GROUP(409, "You can do this only in a group."),
+    NOT_GROUP_CREATOR(403, "Only the group creator can do this."),
+    NOT_A_GROUP_MEMBER(404, "This person is not in the group."),
+    REMOVED_BY_CREATOR(403, "Only the group creator can add this person back."),
+    GROUP_FULL(409, "This group has too many members."),
     MESSAGE_NOT_FOUND(404, "We could not find this message."),
     MESSAGE_DELETED(409, "This message was deleted."),
     CONVERSATION_NOT_FOUND(404, "We could not find this conversation."),

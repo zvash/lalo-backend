@@ -14,7 +14,8 @@ public record MessageView(
         int version,
         Instant createdAt,
         @Nullable Instant editedAt,
-        @Nullable Instant deletedAt) {
+        @Nullable Instant deletedAt,
+        @Nullable String systemEvent) {
     public enum MessageKind {
         USER,
         SYSTEM

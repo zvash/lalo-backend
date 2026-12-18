@@ -12,7 +12,7 @@ public final class TenantWorld {
     public final IsolationClient http;
     public final StateDigest state;
     final String run = UUID.randomUUID().toString().substring(0, 12);
-    public final String a, b;
+    public final String a, b, groupB, ahmedGroup;
     final Map<Actor, JsonNode> profiles = new EnumMap<>(Actor.class);
     public final Map<String, String> markers = new HashMap<>();
     final Map<Resource, String> resourcesA = new EnumMap<>(Resource.class), resourcesB = new EnumMap<>(Resource.class);
@@ -69,6 +69,24 @@ public final class TenantWorld {
         resourcesB.put(Resource.A_USER, id(SARA));
         direct(AHMED, a, OLIVIA);
         resourcesA.put(Resource.A_CONVERSATION, direct(AHMED, a, INES));
+        resourcesA.put(Resource.A_GROUP_MEMBER, id(INES));
+        resourcesB.put(Resource.A_GROUP_MEMBER, id(SARA));
+        ahmedGroup = http.send(
+                        AHMED,
+                        "POST",
+                        "/v1/orgs/" + b + "/conversations/groups",
+                        Map.of("name", "Test", "memberIds", List.of(id(GUS))))
+                .expect(201)
+                .get("id")
+                .asString();
+        groupB = http.send(
+                        GUS,
+                        "POST",
+                        "/v1/orgs/" + b + "/conversations/groups",
+                        Map.of("name", "Test", "memberIds", List.of(id(AHMED))))
+                .expect(201)
+                .get("id")
+                .asString();
         resourcesB.put(Resource.A_CONVERSATION, direct(GUS, b, AHMED));
         var text = "Private-" + UUID.randomUUID();
         var posted = http.send(

@@ -34,6 +34,18 @@ public record ConversationCreated(
         Objects.requireNonNull(kind);
         Objects.requireNonNull(creatorId);
         memberIds = List.copyOf(memberIds);
+        if (kind == ConversationKind.GROUP) {
+            if (name == null
+                    || systemMessage == null
+                    || systemMessage.type() != SystemEventType.GROUP_CREATED
+                    || !creatorId.equals(systemMessage.actorId())
+                    || !memberIds.contains(creatorId)
+                    || !memberIds.stream()
+                            .filter(id -> !id.equals(creatorId))
+                            .toList()
+                            .equals(systemMessage.userIds()))
+                throw new IllegalArgumentException("Invalid group creation");
+        } else if (name != null || systemMessage != null) throw new IllegalArgumentException("Unexpected group data");
     }
 
     @Override

@@ -14,7 +14,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ConversationRepository {
     private static final String VISIBLE = """
-            select c.id, c.kind, c.created_at, c.last_seq, c.last_message_at, m.last_read_seq,
+            select c.id, c.kind, c.created_at, c.name,c.member_count,
+                   (select cr.user_id from chat.conversation_member cr where cr.org_id=c.org_id and cr.conversation_id=c.id and cr.role='CREATOR' and cr.status='ACTIVE') as creator_id,
+                   lm.system_event::text as last_system_event, c.last_seq, c.last_message_at, m.last_read_seq,
                    case when c.kind = 'DIRECT'
                         then case when c.user_low = :caller then c.user_high else c.user_low end end as other_user_id,
                    lm.id as last_id, lm.seq as last_message_seq, lm.kind as last_kind, lm.sender_id as last_sender_id,
@@ -38,6 +40,9 @@ public class ConversationRepository {
             rs.getLong("last_read_seq"),
             rs.getObject("other_user_id", UUID.class),
             rs.getObject("last_id") == null ? null : LAST.mapRow(rs, n),
+            rs.getString("name"),
+            rs.getObject("creator_id", UUID.class),
+            rs.getInt("member_count"),
             null);
     private final OrgScope scope;
     private final JdbcClient jdbc;
@@ -127,5 +132,48 @@ public class ConversationRepository {
             if (after.hasMessages()) q.param("at", java.sql.Timestamp.from(after.lastMessageAt()));
         }
         return q.query(SUMMARY).list();
+    }
+
+    public java.time.Instant insertGroup(OrgId org, ConversationId id, UserId creator, String name, int count) {
+        scope.require(org);
+        return jdbc.sql("""
+  with t as (select clock_timestamp() as at)
+  insert into chat.conversation(id,org_id,kind,name,created_by,member_count,last_seq,last_message_at,created_at,updated_at)
+  select ?,?,'GROUP',?,?,?,1,t.at,t.at,t.at from t returning created_at
+  """)
+                .params(id.value(), org.value(), name, creator.value(), count)
+                .query(java.sql.Timestamp.class)
+                .single()
+                .toInstant();
+    }
+
+    public record Change(long seq, java.time.Instant at, int memberCount, String status) {}
+
+    public Change allocateChange(OrgId org, ConversationId id, int delta) {
+        return allocateChange(org, id, delta, null);
+    }
+
+    public Change allocateChange(OrgId org, ConversationId id, int delta, @Nullable String name) {
+        scope.require(org);
+        return jdbc.sql("""
+with t as (select clock_timestamp() as now)
+update chat.conversation c
+   set name=coalesce(:name,c.name),last_seq        = c.last_seq + 1,
+       last_message_at = greatest(t.now, coalesce(c.last_message_at, c.created_at)),
+       updated_at      = greatest(t.now, coalesce(c.last_message_at, c.created_at)),
+       member_count    = c.member_count + :delta,
+       status          = case when c.member_count + :delta = 0 then 'CLOSED' else c.status end,
+       closed_at       = case when c.member_count + :delta = 0
+                              then greatest(t.now, coalesce(c.last_message_at, c.created_at)) end
+  from t
+ where c.org_id = :org and c.id = :id and c.kind = 'GROUP' and c.status = 'ACTIVE'
+returning c.last_seq as seq, c.last_message_at as at, c.member_count, c.status
+""")
+                .param("org", org.value())
+                .param("id", id.value())
+                .param("delta", delta)
+                .param("name", name, java.sql.Types.VARCHAR)
+                .query(Change.class)
+                .single();
     }
 }

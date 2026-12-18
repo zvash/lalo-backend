@@ -96,7 +96,7 @@ class MessageHistoryIT extends SendFixture {
 
     @Test
     void visibleEmptyDm() {
-        assertThat(history(b, "")).isEqualTo(JSON.readTree("{\"items\":[],\"hasMore\":false}"));
+        assertThat(history(b, "")).isEqualTo(JSON.readTree("{\"items\":[],\"hasMore\":false,\"people\":[]}"));
     }
 
     @Test
@@ -176,7 +176,7 @@ class MessageHistoryIT extends SendFixture {
 
     private JsonNode history(ChatRequests caller, String query) {
         var page = body(caller.get(url(dm) + query), 200);
-        assertThat(page.propertyNames()).containsExactlyInAnyOrder("items", "hasMore");
+        assertThat(page.propertyNames()).containsExactlyInAnyOrder("items", "hasMore", "people");
         return page;
     }
 

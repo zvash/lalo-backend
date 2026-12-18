@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class MessageRepository {
     private static final String COLUMNS =
-            "id, seq, kind, sender_id, client_msg_id as client_message_id, body, version, created_at, edited_at, deleted_at";
+            "id, seq, kind, sender_id, client_msg_id as client_message_id, body, version, created_at, edited_at, deleted_at, system_event::text as system_event";
     private static final SimplePropertyRowMapper<MessageView> MESSAGE_ROW =
             new SimplePropertyRowMapper<>(MessageView.class);
     private final OrgScope scope;
@@ -150,5 +150,29 @@ returning
                 .param("caller", caller.value())
                 .query(MESSAGE_ROW)
                 .single();
+    }
+
+    public com.lalo.chat.events.SystemMessage insertSystem(
+            OrgId org,
+            ConversationId id,
+            UUID messageId,
+            long seq,
+            java.time.Instant at,
+            com.lalo.chat.internal.group.SystemEvent event) {
+        scope.require(org);
+        jdbc.sql("""
+ insert into chat.message(conversation_id,seq,id,org_id,kind,system_event,version,created_at)
+ values(?,?,?,?,'SYSTEM',cast(? as jsonb),1,?)
+ """)
+                .params(
+                        id.value(),
+                        seq,
+                        messageId,
+                        org.value(),
+                        com.lalo.chat.internal.group.SystemEvents.write(event),
+                        java.sql.Timestamp.from(at))
+                .update();
+        return new com.lalo.chat.events.SystemMessage(
+                messageId, seq, event.type(), event.actorId(), event.userIds(), event.name(), at);
     }
 }
