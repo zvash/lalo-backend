@@ -17,6 +17,13 @@ GET {{baseUrl}}/v1/invitations/{{invitationToken}}
 ### F2 step 3. Sign in as Ines with make token USER=ines and use the result as inviteeToken.
 POST {{baseUrl}}/v1/invitations/{{invitationToken}}/accept
 Authorization: Bearer {{inviteeToken}}
+Content-Type: application/json
+
+{"username":"ines"}
+
+### Accept without a username or repeat the acceptance
+POST {{baseUrl}}/v1/invitations/{{invitationToken}}/accept
+Authorization: Bearer {{inviteeToken}}
 
 ### Check Ines's organizations
 GET {{baseUrl}}/v1/orgs

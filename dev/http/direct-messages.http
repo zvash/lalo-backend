@@ -1,3 +1,4 @@
+# otherUser and history people carry organization usernames and nicknames.
 ### F3 step 1. Member search arrives in milestone 17. Use the member list and copy Ines's userId to inesId.
 GET {{baseUrl}}/v1/orgs/{{orgId}}/members?status=ACTIVE
 Authorization: Bearer {{token}}

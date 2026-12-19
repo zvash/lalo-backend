@@ -9,7 +9,7 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 Idempotency-Key: {{idempotencyKey}}
 
-{"name": "Acme Design", "slug": "acme-design"}
+{"name": "Acme Design", "slug": "acme-design", "username": "olivia"}
 
 ### My organizations (USR-04)
 GET {{baseUrl}}/v1/orgs
@@ -44,3 +44,31 @@ Authorization: Bearer {{token}}
 ### Leave (409 LAST_OWNER for the only Owner)
 POST {{baseUrl}}/v1/orgs/{{orgId}}/leave
 Authorization: Bearer {{token}}
+
+### Your names in this organization
+PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nickname":"احمد"}
+
+### Change your username
+PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"username":"olivia.new"}
+
+### Clear your nickname
+PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"nickname":""}
+
+### Expect 409 if Ines holds this username
+PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"username":"ines"}

@@ -48,11 +48,14 @@ public final class SmokeChecks implements AutoCloseable {
             output.accept("PASS F1.0 401 UNAUTHENTICATED");
             var owner = signup("f1", "Owner");
             step = "F1.7";
-            var org = api.call("orgs", owner.token, Map.of("name", name, "slug", "smoke-" + run), 201);
+            var org = api.call(
+                    "orgs", owner.token, Map.of("name", name, "slug", "smoke-" + run, "username", "owner-" + run), 201);
             String id = UUID.fromString(org.get("id").asString()).toString();
             check("OWNER".equals(org.path("role").asString("")), "Owner role");
             listed(owner, id, "OWNER");
             output.accept("PASS F1.7 ORG-01 Owner");
+            check(("owner-" + run).equals(org.path("username").asString("")), "Creator username");
+            output.accept("PASS F1.7 ORG-01 ORG-17 requested username");
             invite(owner, id);
             reset(owner);
         } catch (RuntimeException e) {
@@ -140,7 +143,17 @@ public final class SmokeChecks implements AutoCloseable {
         output.accept("PASS F2.1–F2.3 ORG-03 ORG-06 invitation and preview");
         var guest = signup("f2", "Member");
         step = "F2.5";
-        var accepted = api.call(path + "/accept", guest.token, Map.of(), 200);
+        var accepted = api.call(path + "/accept", guest.token, Map.of("username", "guest-" + run), 200);
+        check(("guest-" + run).equals(accepted.path("username").asString("")), "Guest username");
+        output.accept("PASS F2.5 ORG-05 ORG-17 requested username");
+        String nickname = "احمد‏";
+        check(
+                nickname.equals(api.write(
+                                "PATCH", "orgs/" + org + "/members/me", guest.token, Map.of("nickname", nickname), 200)
+                        .path("nickname")
+                        .asString("")),
+                "Nickname");
+        output.accept("PASS ORG-18 nickname round trip");
         check(
                 "MEMBER".equals(accepted.path("role").asString(""))
                         && org.equals(accepted.path("id").asString("")),
@@ -172,7 +185,9 @@ public final class SmokeChecks implements AutoCloseable {
                 200);
         var link = mail.link(
                 account.email, before, "Join " + name + " on Lalo", Pattern.compile("#([A-Za-z0-9_-]{43})(?=\\s|$)"));
-        api.call("invitations/" + link + "/accept", account.token, Map.of(), 200);
+        var joined = api.call("invitations/" + link + "/accept", account.token, Map.of(), 200);
+        String generated = joined.path("username").asString("");
+        check(!generated.isBlank() && !generated.contains("@") && !generated.contains(run), "Generated username");
         listed(account, org, role);
         return account;
     }
@@ -254,6 +269,9 @@ public final class SmokeChecks implements AutoCloseable {
                         "Member count");
             }
             check(post.equals(api.get(url + "/messages?afterSeq=0", admin.token).at("/items/1")), "Earlier history");
+            api.get(url + "/members", member.token).get("items").forEach(this::identity);
+            api.get(url + "/messages", member.token).get("people").forEach(this::identity);
+            output.accept("PASS ORG-19 organization names only");
             output.accept("PASS F4.5–F4.7 GRP-05 GRP-06 GRP-13 joined and full history");
             step = "F5.1–F5.2";
             long end = deadline();
@@ -308,7 +326,20 @@ public final class SmokeChecks implements AutoCloseable {
             system(m, "memberLeft");
             m.next("conversation.updated", deadline());
             end = deadline();
+            String reserved = api.get(base, member.token).get("username").asString();
             api.write("DELETE", base + "/members/" + second.asString(), admin.token, Map.of(), 204);
+            check(
+                    "USERNAME_TAKEN"
+                            .equals(api.write(
+                                            "PATCH",
+                                            base + "/members/me",
+                                            admin.token,
+                                            Map.of("username", reserved),
+                                            409)
+                                    .path("code")
+                                    .asString("")),
+                    "Reserved username");
+            output.accept("PASS ORG-17 reserved");
             m.next("membership.removed", end);
             check(
                     "NOT_A_MEMBER"
@@ -351,6 +382,7 @@ public final class SmokeChecks implements AutoCloseable {
                 .filter(row -> row.get("userId").equals(guest.profile.get("userId")))
                 .findFirst()
                 .orElseThrow();
+        identity(member);
         output.accept("PASS F3.1 member list");
         step = "F3.2";
         var list = base + "/conversations";
@@ -360,6 +392,7 @@ public final class SmokeChecks implements AutoCloseable {
                 id.equals(api.write("POST", list + "/direct", owner.token, peer, 200)
                         .get("id")),
                 "DM identity");
+        identity(api.get(list + "/" + id.asString(), owner.token).get("otherUser"));
         output.accept("PASS F3.2 CHT-01");
         step = "F3.WS";
         try (var receiver = open(guest);
@@ -419,5 +452,14 @@ public final class SmokeChecks implements AutoCloseable {
         tokens.login(owner.email, owner.password, true);
         check(!tokens.login(owner.email, password, false).isBlank(), "New password");
         output.accept("PASS R.1–R.4 ID-05 single-use reset, old password refused and new password accepted");
+    }
+
+    private void identity(JsonNode person) {
+        check(
+                person.has("username")
+                        && person.has("nickname")
+                        && !person.has("displayName")
+                        && !person.has("fullName"),
+                "Membership names");
     }
 }

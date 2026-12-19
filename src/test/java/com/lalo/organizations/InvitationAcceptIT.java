@@ -200,4 +200,26 @@ class InvitationAcceptIT {
         expect(guest.send("POST", preview + "/accept", Map.of(), null), 200);
         expect(guest.send("POST", preview + "/accept", Collections.singletonMap("username", null), null), 200);
     }
+
+    @Test
+    void optionalJsonMediaType() {
+        var plain = guest.client
+                .post()
+                .uri(preview + "/accept")
+                .headers(h -> h.setBearerAuth(guest.token))
+                .contentType(org.springframework.http.MediaType.TEXT_PLAIN)
+                .body("plain")
+                .retrieve()
+                .toEntity(String.class);
+        error(plain, 415, "UNSUPPORTED_MEDIA_TYPE");
+        var empty = guest.client
+                .post()
+                .uri(preview + "/accept")
+                .headers(h -> h.setBearerAuth(guest.token))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body("")
+                .retrieve()
+                .toEntity(String.class);
+        expect(empty, 200);
+    }
 }

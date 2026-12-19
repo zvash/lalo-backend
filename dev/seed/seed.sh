@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRD 14.8 steps 1–4. Only the local development realm accepts this grant.
+# TRD 14.8 steps 1–5. Only the local development realm accepts this grant.
 set -euo pipefail
 API=${API:-http://localhost:8080}
 KEYCLOAK=${KEYCLOAK:-http://localhost:8180}
@@ -54,6 +54,7 @@ api_request() {
     fail "Too many requests. Wait $delay seconds before running make seed again."
   fi
   error=$(jq -r '.code // empty' <<<"${result#*$'\r\n\r\n'}" 2>/dev/null || true)
+  [[ $error != USERNAME_TAKEN ]] || fail "Another account uses a sample username."
   [[ $error != INVITATION_SEND_LIMIT ]] || fail "The invitation reached its send limit. Revoke it before inviting again."
   fail "The local API returned HTTP $code. Check the sample accounts and their permissions."
 }
@@ -114,7 +115,7 @@ ensure_member() {
   link=$(new_link "$email" "$before")
   local guest
   guest=$(token "$email")
-  accepted=$(api_request "$guest" "invitations/$link/accept" -X POST)
+  accepted=$(api_request "$guest" "invitations/$link/accept" -X POST -H 'Content-Type: application/json' -d "$(jq -cn --arg username "${email%@*}" '{username:$username}')")
   [[ $(jq -r .id <<<"$accepted") == "$org" ]] || fail "Unexpected organization."
   echo "$name: invited <$email>"
   changed=true
@@ -235,13 +236,27 @@ ensure_group() {
   echo "Release team: messages ready"
 }
 
+ensure_names() {
+  local email=$1 username=$2 nickname=$3 auth current body
+  auth=$(token "$email")
+  current=$(api_request "$auth" "orgs/$org")
+  body=$(jq -cn --arg username "$username" --arg nickname "$nickname" '{username:$username,nickname:$nickname}')
+  if jq -e --argjson wanted "$body" '{username, nickname:(.nickname // "")} == $wanted' <<<"$current" >/dev/null; then
+    echo "$username: nothing to do"
+    return
+  fi
+  api_request "$auth" "orgs/$org/members/me" -X PATCH -H 'Content-Type: application/json' -d "$body" >/dev/null
+  echo "$username: updated membership names"
+  changed=true
+}
+
 ensure_org() {
   local account=$1 slug=$2 name=$3 owner org existing changed=false members invitations person
   owner=$(token "$account")
   existing=$(pages "$owner" orgs | jq -c --arg slug "$slug" 'select(.slug==$slug)')
   if [[ -z $existing ]]; then
     existing=$(api_request "$owner" orgs -H "Idempotency-Key: $(uuid)" -H 'Content-Type: application/json' \
-      -d "$(jq -cn --arg name "$name" --arg slug "$slug" '{name:$name,slug:$slug}')")
+      -d "$(jq -cn --arg name "$name" --arg slug "$slug" --arg username "${account%@*}" '{name:$name,slug:$slug,username:$username}')")
     echo "$name: created"
     changed=true
   fi
@@ -253,6 +268,12 @@ ensure_org() {
     invitations=$(pages "$owner" "orgs/$org/invitations")
     ensure_member ahmed@acme.test ADMIN
     for person in sara mehmet ines; do ensure_member "$person@acme.test" MEMBER; done
+    ensure_names "$account" olivia Olivia
+    ensure_names ahmed@acme.test ahmed احمد
+    ensure_names sara@acme.test sara Sara
+    for person in mehmet ines; do ensure_names "$person@acme.test" "$person" ""; done
+  else
+    ensure_names "$account" gus Gus
   fi
   if [[ $changed == false ]]; then echo "$name: nothing to do"; fi
   if [[ $slug == acme-design ]]; then

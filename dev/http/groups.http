@@ -1,3 +1,4 @@
+# Members and history people carry organization usernames and nicknames.
 # Use the local environment and keep tokens in private overrides.
 # Run make token USER=<name> for sara, mehmet, ines and ahmed.
 # Use the Acme Design orgId. Use a fresh UUID for each Idempotency-Key.
