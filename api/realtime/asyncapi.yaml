@@ -30,9 +30,20 @@ info:
     Poll REST every 30 seconds during an outage. A normal close uses 1000 or 1001.
     Client data causes 1003 or 1009 above 4096 bytes. No compression. Answer pings
     every 25 seconds. Two missed pongs close the socket. Limit ten devices per user.
-    Fetch group details after creation or joining. Apply group updates in sequence
-    order and ignore late frames after leaving. SYSTEM messages use the same
-    fields as REST history, with null senderId and text.
+    For a group, conversation.created precedes the groupCreated message.
+    On conversation.joined fetch group detail and history, including earlier
+    messages. The new members get conversation.joined before membersAdded.
+    Existing members get membersAdded followed by conversation.updated.
+    A rename sends groupRenamed followed by conversation.updated.
+    After a departure, remaining members receive the departure message,
+    creatorChanged if needed, then conversation.updated. Order changes by seq,
+    using the final SYSTEM message sequence for each group update. SYSTEM
+    message.created uses the REST history fields. senderId, text, editedAt and
+    deletedAt are null. Read the change from message.system.
+    On conversation.left remove the group and ignore late frames for it.
+    Reasons are left, removed and leftOrganization. Rejoining an organization
+    does not restore group access. Only a fresh admission restores it.
+    Reconcile a late or missed change against REST before showing the group.
 defaultContentType: application/json
 channels:
   realtime:

@@ -72,14 +72,18 @@ public final class SmokeChecks implements AutoCloseable {
 
     private Account signup(String prefix, String role) {
         String email = prefix + "-" + run + "@" + target.domain, password = "Smoke-" + KeycloakPages.random(18);
-        step = prefix.equals("f1") ? "F1.1–F1.4" : "F2.4";
+        step = switch (prefix) {
+            case "f1" -> "F1.1–F1.4";
+            case "f2" -> "F2.4";
+            default -> "F4 setup " + role;
+        };
         var before = mail.ids(email);
         try (var pages = new KeycloakPages(target, target.signup)) {
             pages.register(email, password, role + " " + run);
             if (target.login == null) tokens.login(email, password, true);
             pages.verify(mail.link(email, before, "Verify email", action), password);
         }
-        output.accept("PASS " + step + " ID-01 ID-02 registered and verified");
+        var registration = step;
         if (prefix.equals("f1")) step = "F1.5–F1.6";
         String token = tokens.login(email, password, false);
         var profile = api.get("me", token);
@@ -90,6 +94,7 @@ public final class SmokeChecks implements AutoCloseable {
                         && profile.get("memberships").isEmpty()
                         && id.equals(api.get("me", token).path("userId").asString("")),
                 "First profile");
+        output.accept("PASS " + registration + " ID-01 ID-02 registered and verified");
         output.accept("PASS " + step + " ID-03 USR-01 stable profile");
         return new Account(email, password, token, profile);
     }

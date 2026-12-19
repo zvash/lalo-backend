@@ -132,9 +132,11 @@ final class KeycloakPages implements AutoCloseable {
         if (page.body().contains("kc-passwd-update-form"))
             page = submit(
                     page, "kc-passwd-update-form", Map.of("password-new", password, "password-confirm", password));
+        // Themes can finish on a confirmation page or redirect. SmokeChecks then signs in
+        // afresh and requires /v1/me to accept the verified email for this exact account.
         check(
                 page.statusCode() == 302
-                        || page.statusCode() == 200 && page.body().contains("verified"),
+                        || page.statusCode() == 200 && !page.body().contains("kc-passwd-update-form"),
                 "Verify address HTTP " + page.statusCode());
     }
 

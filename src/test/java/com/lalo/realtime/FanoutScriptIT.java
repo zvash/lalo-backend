@@ -67,6 +67,17 @@ class FanoutScriptIT {
                 assertThat(queue.poll(3, TimeUnit.SECONDS)).isEqualTo("message.deleted");
             assertThat(second.poll(3, TimeUnit.SECONDS)).isEqualTo("message.deleted");
 
+            // Exercise the default group limit in one script, with a subscriber at each end.
+            var full = new ArrayList<UserId>();
+            full.add(a);
+            while (full.size() < 99) full.add(new UserId(UUID.randomUUID()));
+            full.add(b);
+            publisher.publish(
+                    List.of(new Frame(post, full), new Frame(edit, full), new Frame(delete, full)), Gate.none());
+            for (var queue : List.of(first, second))
+                for (var type : List.of("message.created", "message.updated", "message.deleted"))
+                    assertThat(queue.poll(3, TimeUnit.SECONDS)).isEqualTo(type);
+
             // A list at the gate key makes Valkey reject GET before any publish.
             var broken = Gate.message(UUID.randomUUID(), 1, true);
             redis.opsForList().leftPush(broken.keys().getFirst(), "wrong type");

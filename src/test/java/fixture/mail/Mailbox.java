@@ -16,7 +16,7 @@ public final class Mailbox extends GenericContainer<Mailbox> {
     public Mailbox() {
         super(TestImages.MAILPIT);
         withExposedPorts(1025, 8025);
-        withReuse(true);
+        // Keep search results scoped to this test context, even when container reuse is enabled.
     }
 
     private JsonNode get(String path) {
