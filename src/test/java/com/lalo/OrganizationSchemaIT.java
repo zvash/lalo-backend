@@ -97,6 +97,16 @@ class OrganizationSchemaIT {
     @org.junit.jupiter.params.provider.CsvSource(
             delimiter = '|',
             value = {
+                "23514|membership_username_check|username='ab'",
+                "23514|membership_username_check|username='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'",
+                "23514|membership_username_check|username='-ab'",
+                "23514|membership_username_check|username='ab-'",
+                "23514|membership_username_check|username='a..b'",
+                "23514|membership_username_check|username='ABC'",
+                "23514|membership_username_check|username='café'",
+                "23514|membership_username_check|username='a b'",
+                "23514|membership_nickname_check|nickname='a'",
+                "23514|membership_nickname_check|nickname=repeat('a',101)",
                 "23514|membership_ended_check|ended_at=now()",
                 "23514|membership_left_check|status='LEFT',ended_at=now()",
                 "23514|membership_left_check|status='LEFT',ended_at=now(),ended_by=uuidv7()",
@@ -108,7 +118,7 @@ class OrganizationSchemaIT {
         profile();
         insert("abc");
         jdbc.sql(
-                        "insert into org.membership(org_id,user_id,role) select id,created_by,'OWNER' from org.organization where slug='abc'")
+                        "insert into org.membership(org_id,user_id,role,username) select id,created_by,'OWNER','owner' from org.organization where slug='abc'")
                 .update();
         assertViolation(
                 () -> jdbc.sql("update org.membership set " + change

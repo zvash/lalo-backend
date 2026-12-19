@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MembershipService {
     private final OrganizationRepository organizations;
+    private final com.lalo.organizations.internal.membership.UsernameChooser chooser;
     private final MembershipRepository memberships;
     private final SecurityAuditLog audit;
     private final ApplicationEventPublisher events;
@@ -41,11 +42,13 @@ public class MembershipService {
     MembershipService(
             OrganizationLimits limits,
             OrganizationRepository organizations,
+            com.lalo.organizations.internal.membership.UsernameChooser chooser,
             MembershipRepository memberships,
             SecurityAuditLog audit,
             ApplicationEventPublisher events,
             AccessPolicy access) {
         this.organizations = organizations;
+        this.chooser = chooser;
         this.memberships = memberships;
         this.audit = audit;
         this.events = events;
@@ -102,11 +105,20 @@ public class MembershipService {
     /** Invitation acceptance and direct add must first lock the organization and recheck authority in this transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean join(OrgId org, UserId user, MemberRole role) {
+        return join(org, user, role, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean join(OrgId org, UserId user, MemberRole role, @org.jspecify.annotations.Nullable String requested) {
         organizations.lock(org).orElseThrow(IllegalStateException::new);
         if (memberships.findActive(org, user).isPresent()) return false; // milestone 9 decides the response
         if (memberships.activeCount(org) >= limits.maxMembers())
             throw new ApiException(OrganizationsErrorCode.MEMBER_LIMIT_REACHED);
-        memberships.upsertActive(org, user, role); // reuses an ended row: new joined_at, clears ended_*
+        var stored = memberships.storedNames(org, user);
+        String username = requested != null || stored.isEmpty()
+                ? chooser.choose(org, user, requested)
+                : stored.get().username();
+        memberships.upsertActive(org, user, role, username); // reuses an ended row: new joined_at, clears ended_*
         events.publishEvent(new MemberJoined(org, user, role));
         return true;
     }

@@ -1,6 +1,7 @@
 package com.lalo.organizations.internal.store;
 
 import com.lalo.organizations.DirectoryMember;
+import com.lalo.organizations.MemberName;
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.internal.membership.MemberStatus;
 import com.lalo.organizations.internal.membership.MemberView;
@@ -107,9 +108,9 @@ public class MembershipRepository {
                 .list();
     }
 
-    public void insertActive(OrgId org, UserId user, MemberRole role) {
-        jdbc.sql("insert into org.membership(org_id,user_id,role) values(?,?,?)")
-                .params(org.value(), user.value(), role.name())
+    public void insertActive(OrgId org, UserId user, MemberRole role, String username) {
+        jdbc.sql("insert into org.membership(org_id,user_id,role,username) values(?,?,?,?)")
+                .params(org.value(), user.value(), role.name(), username)
                 .update();
     }
 
@@ -228,15 +229,41 @@ public class MembershipRepository {
                 .single();
     }
 
-    public void upsertActive(OrgId org, UserId user, MemberRole role) {
+    public void upsertActive(OrgId org, UserId user, MemberRole role, String username) {
         if (jdbc.sql("""
-            insert into org.membership (org_id,user_id,role,joined_at)
-            values (?,?,?,clock_timestamp())
+            insert into org.membership (org_id,user_id,role,joined_at,username)
+            values (?,?,?,clock_timestamp(),?)
             on conflict (org_id,user_id) do update
             set role=excluded.role, status='ACTIVE', joined_at=excluded.joined_at,
-                ended_at=null, ended_by=null
+                username=excluded.username,ended_at=null, ended_by=null
             where membership.status <> 'ACTIVE'
-            """).params(org.value(), user.value(), role.name()).update() != 1)
-            throw new IllegalStateException();
+            """)
+                        .params(org.value(), user.value(), role.name(), username)
+                        .update()
+                != 1) throw new IllegalStateException();
+    }
+
+    public boolean usernameTaken(OrgId org, String name, UserId user) {
+        return jdbc.sql(
+                        "select exists(select 1 from org.membership where org_id=? and username=?::public.citext and user_id<>?)")
+                .params(org.value(), name, user.value())
+                .query(Boolean.class)
+                .single();
+    }
+
+    public Optional<MemberName> storedNames(OrgId org, UserId user) {
+        return jdbc.sql(
+                        "select username,nickname from org.membership where org_id=? and user_id=? and username is not null")
+                .params(org.value(), user.value())
+                .query((rs, i) -> new MemberName(rs.getString(1), rs.getString(2)))
+                .optional();
+    }
+
+    public Set<String> usernamesLike(OrgId org, String base) {
+        // Long suffixes can shorten the base. Even a ten-digit suffix leaves at least 20 base characters.
+        return Set.copyOf(jdbc.sql("select username::text from org.membership where org_id=? and username::text like ?")
+                .params(org.value(), base.substring(0, Math.min(20, base.length())) + "%")
+                .query(String.class)
+                .list());
     }
 }

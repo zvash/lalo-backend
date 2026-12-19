@@ -89,7 +89,7 @@ class MemberDirectoryIT {
         assertThat(directory.activeMembersSince(org, ids)).isEmpty();
         tx.executeWithoutResult(status -> {
             organizations.lock(org).orElseThrow();
-            memberships.upsertActive(org, user, MemberRole.MEMBER);
+            memberships.upsertActive(org, user, MemberRole.MEMBER, "fixture");
         });
         assertThat(directory.activeMembersSince(org, ids).get(user)).isAfter(start);
         rows.organizationStatus(org, "SUSPENDED");
@@ -126,7 +126,7 @@ class MemberDirectoryIT {
             with ids as (select uuidv7() id from generate_series(1,1200)), profiles as (
             insert into org.user_profile(user_id,email,full_name,display_name,time_zone,locale)
             select id,id::text||'@fixture.test','Full','Display','UTC','en' from ids returning user_id)
-            insert into org.membership(org_id,user_id,role) select ?,user_id,'MEMBER' from profiles
+            insert into org.membership(org_id,user_id,role,username) select ?,user_id,'MEMBER','fx-'||right(replace(user_id::text,'-',''),29) from profiles
             """).param(org.value()).update();
         var ids = stream.map(DirectoryMember::userId).toList();
         assertThat(ids).hasSize(1201).doesNotHaveDuplicates().isSortedAccordingTo(Comparator.comparing(id -> id.value()
