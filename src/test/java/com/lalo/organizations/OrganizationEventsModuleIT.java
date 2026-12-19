@@ -52,7 +52,7 @@ class OrganizationEventsModuleIT {
 
     @Test
     void creation(Scenario scenario, org.springframework.modulith.test.PublishedEvents events) {
-        var request = new NewOrganization("Acme", fixture.organizations.OrgRequests.slug(), null);
+        var request = new NewOrganization("Acme", fixture.organizations.OrgRequests.slug(), null, null);
         scenario.stimulate(() -> organizations.create(owner, request))
                 .andWaitForEventOfType(MemberJoined.class)
                 .matching(e -> e.userId().equals(owner))
@@ -131,11 +131,11 @@ class OrganizationEventsModuleIT {
         var fixtures = new fixture.organizations.InvitationRows(jdbc, invitationTx, links);
         var id = fixtures.create(org, owner, me.email().toLowerCase(java.util.Locale.ROOT), "ADMIN");
         var token = fixtures.issue(org, id, 1).orElseThrow().url().getFragment();
-        scenario.stimulate(() -> invites.accept(me, token))
+        scenario.stimulate(() -> invites.accept(me, token, null))
                 .andWaitForEventOfType(MemberJoined.class)
                 .matching(e -> e.userId().equals(user))
                 .toArrive();
-        invites.accept(me, token);
+        invites.accept(me, token, null);
         assertThat(events.ofType(MemberJoined.class)).containsExactly(new MemberJoined(org, user, MemberRole.ADMIN));
     }
 
@@ -151,7 +151,7 @@ class OrganizationEventsModuleIT {
         Mockito.doThrow(new IllegalStateException("audit failed"))
                 .when(AopTestUtils.<com.lalo.identity.SecurityAuditLog>getUltimateTargetObject(audit))
                 .append(Mockito.any());
-        assertThatThrownBy(() -> invites.accept(me, token)).hasMessage("audit failed");
+        assertThatThrownBy(() -> invites.accept(me, token, null)).hasMessage("audit failed");
         assertThat(fixtures.status(id)).isEqualTo("PENDING");
         assertThat(events.ofType(MemberJoined.class)).isEmpty();
     }

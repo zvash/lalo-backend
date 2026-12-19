@@ -52,7 +52,7 @@ public class OrganizationService {
     public OrganizationView create(UserId creator, NewOrganization request) {
         var id = new OrgId(ids.generateId());
         if (!organizations.insert(id, request, creator)) throw new ApiException(OrganizationsErrorCode.SLUG_TAKEN);
-        memberships.insertActive(id, creator, MemberRole.OWNER, chooser.choose(id, creator, null));
+        memberships.insertActive(id, creator, MemberRole.OWNER, chooser.choose(id, creator, request.username()));
         audit.append(new AuditEntry(
                 AuditAction.ORGANIZATION_CREATED, id, creator, AuditTargetType.ORGANIZATION, id.value(), Map.of()));
         events.publishEvent(new OrganizationCreated(id, creator));

@@ -49,7 +49,7 @@ public class InvitationService {
     }
 
     @Transactional
-    public OrganizationView accept(CurrentUser me, String token) {
+    public OrganizationView accept(CurrentUser me, String token, @org.jspecify.annotations.Nullable String username) {
         var hash = InvitationRules.hash(token);
         var match = invitations.findByTokenHash(hash).orElseThrow(InvitationRules::notFound);
         var org = match.orgId();
@@ -75,7 +75,7 @@ public class InvitationService {
                 AuditTargetType.INVITATION,
                 row.id(),
                 Map.of("role", row.role().name())));
-        membershipService.join(org, me.userId(), MemberRole.valueOf(row.role().name()));
+        membershipService.join(org, me.userId(), MemberRole.valueOf(row.role().name()), username);
         return organizations.view(org, me.userId()).orElseThrow();
     }
 

@@ -41,7 +41,8 @@ class OrganizationApiIT {
         var path = "/v1/orgs/" + id.value();
         assertThat(first.getHeaders().getLocation().getPath()).isEqualTo(path);
         assertThat(body.propertyNames())
-                .containsExactlyInAnyOrder("id", "name", "description", "slug", "role", "createdAt");
+                .containsExactlyInAnyOrder(
+                        "id", "name", "description", "slug", "role", "createdAt", "username", "nickname");
         assertThat(body.get("name").asString()).isEqualTo("Acme");
         assertThat(body.get("description").isNull()).isTrue();
         assertThat(body.get("role").asString()).isEqualTo("OWNER");
@@ -119,5 +120,29 @@ class OrganizationApiIT {
         }
         rows.organizationStatus(r.org, "SUSPENDED");
         error(r.get(r.path), 404, "ORGANIZATION_NOT_FOUND");
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("ORG-01 ORG-17 requested creator name")
+    void requested() {
+        for (String invalid : List.of("ab", "a..b", "café")) {
+            var response = r.send(
+                    "POST", "/v1/orgs", Map.of("slug", slug(), "name", "Acme", "username", invalid), UUID.randomUUID());
+            error(response, 400, "VALIDATION_FAILED");
+            assertThat(response.getBody()).contains("username", invalid.equals("ab") ? "SIZE" : "PATTERN");
+        }
+        var key = UUID.randomUUID();
+        var body = Map.of("slug", slug(), "name", "Acme", "username", " OLIVIA ");
+        var first = expect(r.send("POST", "/v1/orgs", body, key), 201);
+        String path = "/v1/orgs/" + first.get("id").asString();
+        for (var node : List.of(first, expect(r.get(path), 200), expect(r.patch(path, Map.of()), 200))) {
+            assertThat(node.get("username").asString()).isEqualTo("olivia");
+            assertThat(node.get("nickname").isNull()).isTrue();
+        }
+        rows.jdbc()
+                .sql("update org.membership set username='other' where org_id=?")
+                .param(UUID.fromString(first.get("id").asString()))
+                .update();
+        assertThat(expect(r.send("POST", "/v1/orgs", body, key), 201)).isEqualTo(first);
     }
 }

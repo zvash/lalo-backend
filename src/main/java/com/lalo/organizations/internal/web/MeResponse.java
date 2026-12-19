@@ -11,7 +11,12 @@ record MeResponse(
         String fullName,
         String displayName,
         String timeZone,
+
+        @io.swagger.v3.oas.annotations.media.Schema(
+                description =
+                        "A BCP 47 language tag stored for later use. Phase 1 apps and backend text are English for every value.")
         String locale,
+
         List<MyMembershipResponse> memberships) {
     static MeResponse of(UserProfile profile, List<MyOrganization> memberships) {
         return new MeResponse(
@@ -22,7 +27,8 @@ record MeResponse(
                 profile.timeZone(),
                 profile.locale(),
                 memberships.stream()
-                        .map(m -> new MyMembershipResponse(m.id(), m.name(), m.slug(), m.role()))
+                        .map(m -> new MyMembershipResponse(
+                                m.id(), m.name(), m.slug(), m.role(), m.username(), m.nickname()))
                         .toList());
     }
 

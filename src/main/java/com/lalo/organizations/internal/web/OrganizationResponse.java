@@ -13,13 +13,18 @@ record OrganizationResponse(
         String slug,
         @Schema(types = {"string", "null"}) @Nullable String description,
         Instant createdAt,
-        MemberRole role) {
+        MemberRole role,
+        String username,
+
+        @io.swagger.v3.oas.annotations.media.Schema(types = {"string", "null"}) @org.jspecify.annotations.Nullable
+        String nickname) {
     @Override
     public String toString() {
         return "OrganizationResponse[<redacted>]";
     }
 
     static OrganizationResponse of(OrganizationView v) {
-        return new OrganizationResponse(v.id(), v.name(), v.slug(), v.description(), v.createdAt(), v.role());
+        return new OrganizationResponse(
+                v.id(), v.name(), v.slug(), v.description(), v.createdAt(), v.role(), v.username(), v.nickname());
     }
 }

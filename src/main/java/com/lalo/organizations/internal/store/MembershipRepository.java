@@ -136,7 +136,7 @@ public class MembershipRepository {
     public List<MyOrganization> activeOrganizations(UserId user, @Nullable MyOrganizationPosition after, int limit) {
         var time = after == null ? null : java.sql.Timestamp.from(after.joinedAt());
         return jdbc.sql("""
-            select m.org_id,o.name,o.slug,m.role,m.joined_at from org.membership m
+            select m.org_id,o.name,o.slug,m.role,m.joined_at,m.username,m.nickname from org.membership m
             join org.organization o on o.id=m.org_id
             where m.user_id=? and m.status='ACTIVE' and o.status='ACTIVE'
             and (?::timestamptz is null or (m.joined_at,m.org_id)>(?,?))
@@ -148,7 +148,9 @@ public class MembershipRepository {
                         rs.getString(2),
                         rs.getString(3),
                         MemberRole.valueOf(rs.getString(4)),
-                        rs.getTimestamp(5).toInstant()))
+                        rs.getTimestamp(5).toInstant(),
+                        rs.getString(6),
+                        rs.getString(7)))
                 .list();
     }
 
