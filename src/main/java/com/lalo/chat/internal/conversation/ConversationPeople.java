@@ -17,15 +17,19 @@ record ConversationPeople(MemberDirectory directory) {
         for (var v : views) if (v.otherUserId() != null) ids.add(new UserId(v.otherUserId()));
         if (ids.isEmpty()) return views;
         var active = directory.activeMembers(org, ids);
-        var names = directory.displayNames(org, active);
+        var names = directory.memberNames(org, active);
         return views.stream()
                 .map(v -> {
                     if (v.otherUserId() == null) return v;
                     var peer = new UserId(v.otherUserId());
                     return v.withOtherUser(
                             active.contains(peer)
-                                    ? new Person(peer, names.get(peer), Person.Status.ACTIVE)
-                                    : new Person(peer, null, Person.Status.REMOVED));
+                                    ? new Person(
+                                            peer,
+                                            names.get(peer).username(),
+                                            names.get(peer).nickname(),
+                                            Person.Status.ACTIVE)
+                                    : new Person(peer, null, null, Person.Status.REMOVED));
                 })
                 .toList();
     }

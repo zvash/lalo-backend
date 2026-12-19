@@ -37,7 +37,7 @@ class GroupReadModelIT extends SendFixture {
         var page = body(a.get(url + "/messages?afterSeq=0"), 200);
         assertThat(page.get("people").size()).isEqualTo(3);
         assertThat(page.at("/people/2/status").asString()).isEqualTo("REMOVED");
-        assertThat(page.at("/people/2/displayName").isNull()).isTrue();
+        assertThat(page.at("/people/2/username").isNull()).isTrue();
         int i = 1;
         for (var name : List.of(
                 "groupCreated",

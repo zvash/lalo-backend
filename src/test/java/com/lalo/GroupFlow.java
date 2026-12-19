@@ -115,7 +115,7 @@ abstract class GroupFlow {
                     .containsExactlyInAnyOrderElementsOf(initial);
             assertThat(history.get("people").size()).isEqualTo(3);
             for (var person : history.get("people"))
-                assertThat(person.get("displayName").stringValue()).isNotBlank();
+                assertThat(person.get("username").stringValue()).isNotBlank();
             for (var device : initialDevices) {
                 assertThat(device.next("conversation.created").at("/data/conversationId"))
                         .isEqualTo(view.get("id"));

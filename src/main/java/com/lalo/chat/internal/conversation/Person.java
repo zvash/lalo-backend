@@ -3,7 +3,8 @@ package com.lalo.chat.internal.conversation;
 import com.lalo.shared.UserId;
 import org.jspecify.annotations.Nullable;
 
-public record Person(UserId userId, @Nullable String displayName, Status status) {
+public record Person(
+        UserId userId, @Nullable String username, @Nullable String nickname, Status status) {
     public enum Status {
         ACTIVE,
         REMOVED

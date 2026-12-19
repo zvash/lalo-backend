@@ -7,8 +7,8 @@ import org.jspecify.annotations.Nullable;
 
 public record MemberView(
         UUID userId,
-        String fullName,
-        String displayName,
+        String username,
+        @org.jspecify.annotations.Nullable String nickname,
         String email,
         MemberRole role,
         MemberStatus status,

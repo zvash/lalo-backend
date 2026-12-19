@@ -75,16 +75,16 @@ public class MembershipRepository {
 
     public record MembershipRow(MemberRole role, MemberStatus status) {}
 
-    public Map<UserId, String> displayNames(OrgId org, Collection<UserId> users) {
+    public Map<UserId, com.lalo.organizations.MemberName> memberNames(OrgId org, Collection<UserId> users) {
         return jdbc
                 .sql("""
-                    select m.user_id,p.display_name from org.membership m join org.organization o on m.org_id=o.id
-                    join org.user_profile p using(user_id)
+                    select m.user_id,m.username,m.nickname from org.membership m join org.organization o on m.org_id=o.id
                     where m.org_id=:org and o.status='ACTIVE' and m.user_id in (:ids)
                     """)
                 .param("org", org.value())
                 .param("ids", users.stream().map(UserId::value).toList())
-                .query((rs, n) -> Map.entry(new UserId(rs.getObject(1, UUID.class)), rs.getString(2)))
+                .query((rs, n) -> Map.entry(
+                        new UserId(rs.getObject(1, UUID.class)), new MemberName(rs.getString(2), rs.getString(3))))
                 .list()
                 .stream()
                 .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -92,7 +92,7 @@ public class MembershipRepository {
 
     public List<DirectoryMember> activePage(OrgId org, @Nullable UserId after, int limit) {
         return jdbc.sql("""
-            select m.user_id,p.full_name,p.display_name,p.email,m.role,m.joined_at
+            select m.user_id,m.username,m.nickname,p.email,m.role,m.joined_at
             from org.membership m join org.organization o on m.org_id=o.id join org.user_profile p using(user_id)
             where m.org_id=? and o.status='ACTIVE' and m.status='ACTIVE'
             and (?::uuid is null or m.user_id>?) order by m.user_id limit ?
@@ -155,7 +155,7 @@ public class MembershipRepository {
     }
 
     private static final String MEMBER_SELECT = """
-        select m.user_id,p.full_name,p.display_name,p.email,m.role,m.status,m.joined_at,m.ended_at
+        select m.user_id,m.username,m.nickname,p.email,m.role,m.status,m.joined_at,m.ended_at
         from org.membership m join org.user_profile p using(user_id)
         join org.organization o on o.id=m.org_id
         where m.org_id=:org and o.status='ACTIVE'

@@ -130,6 +130,34 @@
         "required" : [ "userIds" ],
         "type" : "object"
       },
+      "AddMembersResponse" : {
+        "properties" : {
+          "added" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "alreadyMembers" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "memberCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seq" : {
+            "description" : "Sequence of the system message. Null when nobody was added.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
@@ -327,6 +355,20 @@
         },
         "type" : "object"
       },
+      "CursorPageGroupMemberResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GroupMemberResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CursorPageInvitationResponse" : {
         "properties" : {
           "items" : {
@@ -393,6 +435,33 @@
           }
         },
         "required" : [ "field", "message", "reason" ],
+        "type" : "object"
+      },
+      "GroupMemberResponse" : {
+        "properties" : {
+          "joinedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CREATOR", "MEMBER" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "REMOVED" ],
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
+            "type" : [ "string", "null" ]
+          }
+        },
         "type" : "object"
       },
       "InvitationPreviewResponse" : {
@@ -578,18 +647,19 @@
         "type" : "object"
       },
       "MemberResponse" : {
+        "description" : "Show the nickname or @username when no nickname is visible. Isolate each name. Never use profile names here.",
         "properties" : {
           "details" : {
             "$ref" : "#/components/schemas/MemberDetailsResponse"
           },
-          "displayName" : {
-            "type" : "string"
-          },
-          "fullName" : {
-            "type" : "string"
+          "nickname" : {
+            "type" : [ "string", "null" ]
           },
           "userId" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
             "type" : "string"
           }
         },
@@ -799,7 +869,7 @@
       },
       "PersonResponse" : {
         "properties" : {
-          "displayName" : {
+          "nickname" : {
             "type" : [ "string", "null" ]
           },
           "status" : {
@@ -810,6 +880,9 @@
           "userId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "username" : {
+            "type" : [ "string", "null" ]
           }
         },
         "type" : "object"
@@ -2000,6 +2073,16 @@
           "required" : true
         },
         "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
           "400" : {
             "$ref" : "#/components/responses/VALIDATION_FAILED"
           },
@@ -2136,6 +2219,16 @@
           }
         } ],
         "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageGroupMemberResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
           "400" : {
             "$ref" : "#/components/responses/VALIDATION_FAILED"
           },
@@ -2207,6 +2300,16 @@
           "required" : true
         },
         "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AddMembersResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
           "400" : {
             "$ref" : "#/components/responses/VALIDATION_FAILED"
           },

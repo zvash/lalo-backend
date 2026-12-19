@@ -89,7 +89,7 @@ public class GroupMembers {
                 row -> new Entry(
                         current.contains(new UserId(row.userId()))
                                 ? profiles.next()
-                                : new Person(new UserId(row.userId()), null, Person.Status.REMOVED),
+                                : new Person(new UserId(row.userId()), null, null, Person.Status.REMOVED),
                         GroupRole.valueOf(row.role()),
                         row.joinedAt()),
                 codec);

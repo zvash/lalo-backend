@@ -97,6 +97,7 @@ class GroupController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
+    @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
     @GetMapping("/v1/orgs/{orgId}/conversations/{id}/members")
     CursorPage<GroupMemberResponse> members(
             CurrentUser me,
@@ -125,6 +126,7 @@ class GroupController {
         including people who are already in the group.""")
     @RequiresPermission(Permission.CHAT_USE)
     @Idempotent(replayAccess = GroupReplayAccess.class)
+    @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
     @PostMapping(path = "/v1/orgs/{orgId}/conversations/{id}/members", consumes = MediaType.APPLICATION_JSON_VALUE)
     AddMembersResponse add(
             CurrentUser me,
@@ -192,6 +194,7 @@ class GroupController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
+    @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
     @PatchMapping(path = "/v1/orgs/{orgId}/conversations/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     ConversationResponse rename(
             CurrentUser me,

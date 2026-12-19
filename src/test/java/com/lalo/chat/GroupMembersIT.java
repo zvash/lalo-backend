@@ -34,7 +34,7 @@ class GroupMembersIT extends GroupFixture {
             for (var row : page.get("items")) {
                 seen.add(row.get("userId").asString());
                 assertThat(row.has("lastReadSeq")).isFalse();
-                assertThat(row.get("displayName").isString()).isTrue();
+                assertThat(row.get("username").isString()).isTrue();
                 assertThat(row.get("role").asString())
                         .isEqualTo(
                                 row.get("userId")
@@ -56,7 +56,7 @@ class GroupMembersIT extends GroupFixture {
                 .findFirst()
                 .orElseThrow();
         assertThat(pending.get("status").asString()).isEqualTo("REMOVED");
-        assertThat(pending.get("displayName").isNull()).isTrue();
+        assertThat(pending.get("username").isNull()).isTrue();
         assertThat(page.get("items").size()).isEqualTo(2);
     }
 }

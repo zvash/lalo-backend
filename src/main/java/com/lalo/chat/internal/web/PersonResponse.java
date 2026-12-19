@@ -7,12 +7,13 @@ import org.jspecify.annotations.Nullable;
 
 record PersonResponse(
         UUID userId,
-        @Schema(types = {"string", "null"}) @Nullable String displayName,
+        @Schema(types = {"string", "null"}) @Nullable String username,
+        @Schema(types = {"string", "null"}) @Nullable String nickname,
 
         @Schema(description = "Clients must accept new values.")
         Person.Status status) {
     static PersonResponse of(Person p) {
-        return new PersonResponse(p.userId().value(), p.displayName(), p.status());
+        return new PersonResponse(p.userId().value(), p.username(), p.nickname(), p.status());
     }
 
     @Override

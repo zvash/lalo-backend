@@ -52,7 +52,7 @@ class OrganizationExitPauseIT extends GroupFixture {
                         .findFirst()
                         .orElseThrow();
                 assertThat(row.path("status").asString()).isEqualTo("REMOVED");
-                assertThat(row.path("displayName").isNull()).isTrue();
+                assertThat(row.path("username").isNull()).isTrue();
                 body(rename(a, id, "New"), 200);
                 assertThat(events.renames(id).getFirst().memberIds()).doesNotContain(b.user);
             }

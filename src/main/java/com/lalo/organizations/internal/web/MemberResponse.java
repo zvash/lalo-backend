@@ -4,10 +4,15 @@ import com.lalo.organizations.internal.membership.MemberView;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(
+        description =
+                "Show the nickname or @username when no nickname is visible. Isolate each name. Never use profile names here.")
 record MemberResponse(
         UUID userId,
-        String fullName,
-        String displayName,
+        String username,
+
+        @io.swagger.v3.oas.annotations.media.Schema(types = {"string", "null"}) @org.jspecify.annotations.Nullable
+        String nickname,
 
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         @Nullable
@@ -20,8 +25,8 @@ record MemberResponse(
     static MemberResponse of(MemberView row, boolean details) {
         return new MemberResponse(
                 row.userId(),
-                row.fullName(),
-                row.displayName(),
+                row.username(),
+                row.nickname(),
                 details
                         ? new MemberDetailsResponse(
                                 row.role(), row.status(), row.joinedAt(), row.endedAt(), row.email())

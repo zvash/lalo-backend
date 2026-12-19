@@ -106,15 +106,20 @@ class MemberDirectoryIT {
         var ids = List.of(user, user, former, other);
         assertThat(directory.isActiveMember(org, user)).isTrue();
         assertThat(directory.activeMembers(org, ids)).containsExactly(user);
-        assertThat(directory.displayNames(org, ids)).containsOnlyKeys(user, former);
+        assertThat(directory.memberNames(org, ids))
+                .containsOnlyKeys(user, former)
+                .allSatisfy((id, name) -> {
+                    assertThat(name.username()).startsWith("fx-");
+                    assertThat(name.toString()).doesNotContain(name.username());
+                });
         assertThat(directory.activeMembers(org, List.of())).isEmpty();
-        assertThat(directory.displayNames(org, List.of())).isEmpty();
+        assertThat(directory.memberNames(org, List.of())).isEmpty();
         assertThat(directory.activeMembers(org, Collections.nCopies(1001, user)))
                 .containsExactly(user);
         rows.organizationStatus(org, "SUSPENDED");
         assertThat(directory.isActiveMember(org, user)).isFalse();
         assertThat(directory.activeMembers(org, ids)).isEmpty();
-        assertThat(directory.displayNames(org, ids)).isEmpty();
+        assertThat(directory.memberNames(org, ids)).isEmpty();
         assertThat(directory.streamMembers(org)).isEmpty();
     }
 
@@ -132,7 +137,7 @@ class MemberDirectoryIT {
         assertThat(ids).hasSize(1201).doesNotHaveDuplicates().isSortedAccordingTo(Comparator.comparing(id -> id.value()
                 .toString()));
         assertThatIllegalArgumentException().isThrownBy(() -> directory.activeMembers(org, ids));
-        assertThatIllegalArgumentException().isThrownBy(() -> directory.displayNames(org, ids));
+        assertThatIllegalArgumentException().isThrownBy(() -> directory.memberNames(org, ids));
     }
 
     @Autowired
