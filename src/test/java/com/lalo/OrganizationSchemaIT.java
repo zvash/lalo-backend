@@ -148,4 +148,43 @@ class OrganizationSchemaIT {
                     assertThat(error.getServerErrorMessage().getConstraint()).isEqualTo(constraint);
                 });
     }
+
+    @Test
+    void namesAcrossOrganizations() {
+        profile();
+        insert("abc");
+        insert("def");
+        jdbc.sql(
+                        "insert into org.membership(org_id,user_id,role,username) select id,created_by,'OWNER','abc' from org.organization where slug in ('abc','def')")
+                .update();
+        for (String name : java.util.List.of("abc", "a.b-c_d", "a".repeat(32), "member-123456", "deleted-12345678")) {
+            for (String nickname : java.util.List.of("😀آ", "😀".repeat(100))) {
+                assertThat(jdbc.sql(
+                                        "update org.membership set username=?,nickname=? where org_id in (select id from org.organization where slug in ('abc','def'))")
+                                .params(name, nickname)
+                                .update())
+                        .isEqualTo(2);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ACTIVE", "LEFT", "REMOVED"})
+    void reservation(String status) {
+        profile();
+        insert("abc");
+        jdbc.sql(
+                        "insert into org.membership(org_id,user_id,role,username,status,ended_at,ended_by) select id,created_by,'OWNER','abc',?,case when ?='ACTIVE' then null else now() end,case when ?='ACTIVE' then null else created_by end from org.organization where slug='abc'")
+                .params(status, status, status)
+                .update();
+        assertThat(jdbc.sql(
+                                "select count(*) from org.membership where username='ABC' and org_id=(select id from org.organization where slug='abc')")
+                        .query(Integer.class)
+                        .single())
+                .isOne();
+        assertViolation(() -> jdbc.sql("""
+with profile as (insert into org.user_profile(user_id,email,full_name,display_name,time_zone,locale) values(uuidv7(),'duplicate@example.test','A','A','UTC','en') returning user_id)
+insert into org.membership(org_id,user_id,role,username) select id,user_id,'MEMBER','abc' from org.organization cross join profile where slug='abc'
+""").update(), "23505", "membership_org_id_username_key");
+    }
 }
