@@ -156,4 +156,10 @@ public class AccessProbeController {
         return ResponseEntity.created(URI.create("/v1/orgs/" + orgId + "/probe/things/" + things.create(orgId)))
                 .build();
     }
+
+    @GetMapping("/permissions/OWN_NAMES_UPDATE")
+    @RequiresPermission(Permission.OWN_NAMES_UPDATE)
+    ResponseEntity<Void> names() {
+        return ResponseEntity.noContent().build();
+    }
 }

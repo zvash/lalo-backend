@@ -69,7 +69,7 @@ public final class ValidationErrors {
                     case "NotBlank", "NullOrNotBlank" -> "NOT_BLANK";
                     case "NotNull" -> "NOT_NULL";
                     case "NotEmpty" -> "NOT_EMPTY";
-                    case "Size", "CodePointLength" -> "SIZE";
+                    case "Size", "CodePointLength", "CodePointRange" -> "SIZE";
                     case "Min" -> "MIN";
                     case "Max" -> "MAX";
                     case "Pattern" -> "PATTERN";

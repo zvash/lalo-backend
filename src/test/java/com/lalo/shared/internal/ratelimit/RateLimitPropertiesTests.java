@@ -27,7 +27,7 @@ class RateLimitPropertiesTests {
     }
 
     @Test
-    void bindsAllSevenBackendPoliciesFromTheMainConfiguration() throws IOException {
+    void bindsAllEightBackendPoliciesFromTheMainConfiguration() throws IOException {
         var settings = defaults();
         assertThat(settings.enabled()).isTrue();
         assertThat(settings.fallbackRetry()).isEqualTo(ofSeconds(5));
@@ -35,6 +35,8 @@ class RateLimitPropertiesTests {
                 .containsExactlyInAnyOrderEntriesOf(Map.of(
                         "message-send",
                         new Policy(USER, List.of(new Limit(10, ofSeconds(1)), new Limit(300, ofMinutes(1)))),
+                        "member-names",
+                        new Policy(USER, List.of(new Limit(20, ofHours(1)))),
                         "org-create",
                         new Policy(USER, List.of(new Limit(10, ofHours(1)))),
                         "group-create",

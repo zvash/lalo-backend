@@ -133,7 +133,7 @@
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "description" : "Known actions include ORGANIZATION_CREATED, ORGANIZATION_SLUG_CHANGED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
+            "description" : "Known actions include ORGANIZATION_CREATED, ORGANIZATION_SLUG_CHANGED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_USERNAME_CHANGED, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
             "pattern" : "^[A-Z][A-Z0-9_]{0,63}$",
             "type" : "string"
           },
@@ -562,6 +562,21 @@
         },
         "type" : "object"
       },
+      "MemberNamesResponse" : {
+        "properties" : {
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MemberResponse" : {
         "properties" : {
           "details" : {
@@ -948,6 +963,24 @@
             "maxLength" : 40,
             "minLength" : 3,
             "pattern" : "[a-z0-9]+(-[a-z0-9]+)*",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "UpdateOwnNamesRequest" : {
+        "description" : "Missing and null fields stay unchanged. An empty or blank nickname removes it.",
+        "properties" : {
+          "nickname" : {
+            "description" : "2 to 100 characters in any language and direction. Show it in its own bidirectional isolate. Use @username when nothing is visible. Empty removes it (ORG-18).",
+            "maxLength" : 100,
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : [ "string", "null" ]
+          },
+          "username" : {
+            "maxLength" : 32,
+            "minLength" : 3,
+            "pattern" : "[a-z0-9]+([._-][a-z0-9]+)*",
             "type" : [ "string", "null" ]
           }
         },
@@ -3261,6 +3294,105 @@
         },
         "tags" : [ "member-controller" ],
         "x-lalo-permission" : "ORG_READ"
+      }
+    },
+    "/v1/orgs/{orgId}/members/me" : {
+      "patch" : {
+        "description" : "Requires the OWN_NAMES_UPDATE permission (Owner, Admin, Member).",
+        "operationId" : "updateOwnNames",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateOwnNamesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberNamesResponse"
+                }
+              }
+            },
+            "description" : "Your names in this organization."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "USERNAME_TAKEN This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "415" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "UNSUPPORTED_MEDIA_TYPE"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "member-controller" ],
+        "x-lalo-permission" : "OWN_NAMES_UPDATE"
       }
     },
     "/v1/orgs/{orgId}/members/{userId}" : {

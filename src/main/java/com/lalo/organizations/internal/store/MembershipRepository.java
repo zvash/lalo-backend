@@ -268,4 +268,22 @@ public class MembershipRepository {
                 .query(String.class)
                 .list());
     }
+
+    public void updateNames(OrgId org, UserId user, MemberName next) {
+        try {
+            if (jdbc.sql(
+                                    "update org.membership set username=?,nickname=? where org_id=? and user_id=? and status='ACTIVE'")
+                            .params(next.username(), next.nickname(), org.value(), user.value())
+                            .update()
+                    != 1) throw new IllegalStateException();
+        } catch (org.springframework.dao.DuplicateKeyException failure) {
+            if (failure.getMostSpecificCause() instanceof org.postgresql.util.PSQLException sql
+                    && sql.getServerErrorMessage() != null
+                    && "membership_org_id_username_key"
+                            .equals(sql.getServerErrorMessage().getConstraint()))
+                throw new com.lalo.shared.ApiException(
+                        com.lalo.organizations.internal.OrganizationsErrorCode.USERNAME_TAKEN);
+            throw failure;
+        }
+    }
 }

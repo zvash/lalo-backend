@@ -13,6 +13,7 @@ public enum Permission {
     ROLE_CHANGE,
     MEMBER_REMOVE,
     ADMIN_REMOVE,
+    OWN_NAMES_UPDATE,
     ORG_LEAVE,
     AUDIT_READ,
     CHAT_USE,

@@ -38,6 +38,7 @@ class OrganizationEndpointMatrixIT {
 
     enum Operation {
         READ(200, 200, 200),
+        OWN_NAMES(200, 200, 200),
         NAME(200, 200, 403),
         SLUG(200, 403, 403),
         MEMBERS(200, 200, 200),
@@ -85,6 +86,7 @@ class OrganizationEndpointMatrixIT {
         }
         var response =
                 switch (op) {
+                    case OWN_NAMES -> r.patch(r.path + "/members/me", Map.of("nickname", "My name"));
                     case READ -> r.get(r.path);
                     case NAME -> r.patch(r.path, Map.of("name", "Design"));
                     case SLUG -> r.patch(r.path, Map.of("slug", slug()));

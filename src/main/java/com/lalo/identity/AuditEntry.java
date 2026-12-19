@@ -59,7 +59,8 @@ public record AuditEntry(
                                 && targetType == USER
                                 && (actorUserId != null && details.isEmpty()
                                         || details.equals(Map.of("reason", "ACCOUNT_DELETED")));
-                    case MEMBER_LEFT -> orgId != null && targetType == USER && sameUser && details.isEmpty();
+                    case MEMBER_LEFT, MEMBER_USERNAME_CHANGED ->
+                        orgId != null && targetType == USER && sameUser && details.isEmpty();
                     case INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED, INVITATION_ACCEPTED ->
                         orgId != null
                                 && actorUserId != null

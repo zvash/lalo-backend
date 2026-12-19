@@ -319,4 +319,17 @@ class OrganizationEventsModuleIT {
         invites.revoke(owner, org, id);
         assertThat(events.ofType(InvitationRevoked.class)).containsExactly(new InvitationRevoked(id, org, owner));
     }
+
+    @Test
+    void ownNames(Scenario scenario, PublishedEvents events) {
+        seed();
+        var changes = new com.lalo.organizations.internal.membership.NameChanges("new.name", "New Name");
+        scenario.stimulate(() -> memberships.updateOwnNames(owner, org, changes))
+                .andWaitForEventOfType(MemberNamesChanged.class)
+                .toArriveAndVerify(e -> assertThat(e).isEqualTo(new MemberNamesChanged(org, owner)));
+        memberships.updateOwnNames(owner, org, changes);
+        assertThatThrownBy(() -> memberships.updateOwnNames(member, org, changes))
+                .hasMessage("USERNAME_TAKEN");
+        assertThat(events.ofType(MemberNamesChanged.class)).containsExactly(new MemberNamesChanged(org, owner));
+    }
 }

@@ -8,7 +8,9 @@ import com.lalo.identity.AccessPolicy;
 import com.lalo.identity.AuditEntry;
 import com.lalo.identity.Permission;
 import com.lalo.identity.SecurityAuditLog;
+import com.lalo.organizations.MemberName;
 import com.lalo.organizations.events.MemberJoined;
+import com.lalo.organizations.events.MemberNamesChanged;
 import com.lalo.organizations.events.MemberRemoved;
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.events.MemberRoleChanged;
@@ -121,5 +123,20 @@ public class MembershipService {
         memberships.upsertActive(org, user, role, username); // reuses an ended row: new joined_at, clears ended_*
         events.publishEvent(new MemberJoined(org, user, role));
         return true;
+    }
+
+    @Transactional
+    public MemberName updateOwnNames(UserId caller, OrgId org, NameChanges changes) {
+        lockAndCheck(org, caller, Permission.OWN_NAMES_UPDATE); // §8.8 lock, then a fresh check
+        var current = memberships.storedNames(org, caller).orElseThrow(); // active row
+        var next = changes.applyTo(current);
+        if (next.equals(current)) return current; // no write, event or audit
+        boolean renamed = !next.username().equals(current.username());
+        if (renamed && memberships.usernameTaken(org, next.username(), caller))
+            throw new ApiException(OrganizationsErrorCode.USERNAME_TAKEN);
+        memberships.updateNames(org, caller, next);
+        if (renamed) audit.append(new AuditEntry(MEMBER_USERNAME_CHANGED, org, caller, USER, caller.value(), Map.of()));
+        events.publishEvent(new MemberNamesChanged(org, caller));
+        return next;
     }
 }

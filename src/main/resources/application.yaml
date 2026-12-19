@@ -145,6 +145,7 @@ lalo:
     fallback-retry: 5s
     policies:
       message-send:       { key: user, limits: [ { capacity: 10, period: 1s }, { capacity: 300, period: 1m } ] }
+      member-names:       { key: user, limits: [ { capacity: 20, period: 1h } ] }
       org-create:         { key: user, limits: [ { capacity: 10, period: 1h } ] }
       group-create:       { key: user, limits: [ { capacity: 20, period: 1h } ] }
       group-add:          { key: user, limits: [ { capacity: 200, period: 1h } ] }
