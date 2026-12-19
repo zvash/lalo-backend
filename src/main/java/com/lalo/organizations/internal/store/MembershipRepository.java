@@ -9,6 +9,7 @@ import com.lalo.organizations.internal.membership.MyOrganizationPosition;
 import com.lalo.shared.NotTenantScoped;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,10 +33,10 @@ public class MembershipRepository {
     /** Empty for unknown and hidden organizations and for users who never joined (m7 Q7c). Never cached. */
     public Optional<MembershipRow> find(OrgId org, UserId user) {
         return jdbc.sql("""
-                select m.role, m.status
-                from org.membership m join org.organization o on o.id = m.org_id
-                where m.org_id = ? and m.user_id = ? and o.status = 'ACTIVE'
-                """)
+            select m.role, m.status
+            from org.membership m join org.organization o on o.id = m.org_id
+            where m.org_id = ? and m.user_id = ? and o.status = 'ACTIVE'
+            """)
                 .params(org.value(), user.value())
                 .query((rs, n) ->
                         new MembershipRow(MemberRole.valueOf(rs.getString(1)), MemberStatus.valueOf(rs.getString(2))))
@@ -45,14 +46,30 @@ public class MembershipRepository {
     /** At most MemberDirectory.MAX_IDS distinct IDs (checked by the caller). */
     public Set<UserId> active(OrgId org, Collection<UserId> users) {
         return Set.copyOf(jdbc.sql("""
-                select m.user_id
-                from org.membership m join org.organization o on o.id = m.org_id
-                where m.org_id = :org and o.status = 'ACTIVE' and m.status = 'ACTIVE' and m.user_id in (:ids)
-                """)
+            select m.user_id
+            from org.membership m join org.organization o on o.id = m.org_id
+            where m.org_id = :org and o.status = 'ACTIVE' and m.status = 'ACTIVE' and m.user_id in (:ids)
+            """)
                 .param("org", org.value())
                 .param("ids", users.stream().map(UserId::value).toList())
                 .query((rs, n) -> new UserId(rs.getObject(1, UUID.class)))
                 .list());
+    }
+
+    public Map<UserId, Instant> activeSince(OrgId org, Collection<UserId> users) {
+        return jdbc
+                .sql("""
+                    select m.user_id, m.joined_at
+                    from org.membership m join org.organization o on o.id = m.org_id and o.status = 'ACTIVE'
+                    where m.org_id = ? and m.status = 'ACTIVE' and m.user_id = any(?)
+                    """)
+                .params(org.value(), users.stream().map(UserId::value).toArray(UUID[]::new))
+                .query((rs, n) -> Map.entry(
+                        new UserId(rs.getObject(1, UUID.class)),
+                        rs.getTimestamp(2).toInstant()))
+                .list()
+                .stream()
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     public record MembershipRow(MemberRole role, MemberStatus status) {}
@@ -60,10 +77,10 @@ public class MembershipRepository {
     public Map<UserId, String> displayNames(OrgId org, Collection<UserId> users) {
         return jdbc
                 .sql("""
-            select m.user_id,p.display_name from org.membership m join org.organization o on m.org_id=o.id
-            join org.user_profile p using(user_id)
-            where m.org_id=:org and o.status='ACTIVE' and m.user_id in (:ids)
-            """)
+                    select m.user_id,p.display_name from org.membership m join org.organization o on m.org_id=o.id
+                    join org.user_profile p using(user_id)
+                    where m.org_id=:org and o.status='ACTIVE' and m.user_id in (:ids)
+                    """)
                 .param("org", org.value())
                 .param("ids", users.stream().map(UserId::value).toList())
                 .query((rs, n) -> Map.entry(new UserId(rs.getObject(1, UUID.class)), rs.getString(2)))
@@ -101,10 +118,10 @@ public class MembershipRepository {
         Map<UserId, Set<OrgId>> result = new HashMap<>();
         users.forEach(user -> result.put(user, new HashSet<>()));
         jdbc.sql("""
-                select m.user_id, m.org_id
-                from org.membership m join org.organization o on o.id = m.org_id
-                where m.user_id = any(:ids) and m.status = 'ACTIVE' and o.status = 'ACTIVE'
-                """)
+            select m.user_id, m.org_id
+            from org.membership m join org.organization o on o.id = m.org_id
+            where m.user_id = any(:ids) and m.status = 'ACTIVE' and o.status = 'ACTIVE'
+            """)
                 .param("ids", users.stream().map(UserId::value).toArray(UUID[]::new))
                 .query(rs -> {
                     var user = new UserId(rs.getObject(1, UUID.class));
@@ -135,11 +152,11 @@ public class MembershipRepository {
     }
 
     private static final String MEMBER_SELECT = """
-            select m.user_id,p.full_name,p.display_name,p.email,m.role,m.status,m.joined_at,m.ended_at
-            from org.membership m join org.user_profile p using(user_id)
-            join org.organization o on o.id=m.org_id
-            where m.org_id=:org and o.status='ACTIVE'
-                """;
+        select m.user_id,p.full_name,p.display_name,p.email,m.role,m.status,m.joined_at,m.ended_at
+        from org.membership m join org.user_profile p using(user_id)
+        join org.organization o on o.id=m.org_id
+        where m.org_id=:org and o.status='ACTIVE'
+        """;
 
     public List<MemberView> page(OrgId org, @Nullable MemberStatus status, @Nullable UUID after, int limit) {
         return jdbc.sql(MEMBER_SELECT + """

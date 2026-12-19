@@ -1,0 +1,4 @@
+{
+  "groups": [5], "devices": 4, "ramp": 10, "settle": 3, "hold": 60, "drain": 5,
+  "rate": 3, "senderVus": 5, "changeEvery": 10, "receipt": 0.99, "httpFailure": 0.01
+}

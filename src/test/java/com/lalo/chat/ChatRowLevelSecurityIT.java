@@ -107,6 +107,10 @@ class ChatRowLevelSecurityIT {
         try (var c = app();
                 var s = c.createStatement()) {
             visible(s);
+            try (var page = s.executeQuery(
+                    "select c.id from chat.conversation_member m join chat.conversation c on c.id=m.conversation_id and c.org_id=m.org_id where c.kind='GROUP' and c.status='ACTIVE' and m.status='ACTIVE' order by c.id limit 500")) {
+                assertThat(page.next()).isFalse();
+            }
             denied(s, insertA());
             scope(s, a);
             visible(s);

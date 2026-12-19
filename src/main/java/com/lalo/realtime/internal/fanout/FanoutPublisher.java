@@ -22,8 +22,16 @@ public final class FanoutPublisher {
           if current and (#value < #current or (#value == #current and value <= current)) then return -1 end
           if ARGV[3] == '1' then redis.call('SET', KEYS[1], value, 'PX', ARGV[2]) end
         end
-        for i = 5, #ARGV do redis.call('PUBLISH', ARGV[i], ARGV[4]) end
-        return #ARGV - 4
+        local i, sent = 5, 0
+        for f = 1, tonumber(ARGV[4]) do
+          local payload, count = ARGV[i], tonumber(ARGV[i + 1])
+          for c = i + 2, i + 1 + count do
+            redis.call('PUBLISH', ARGV[c], payload)
+            sent = sent + 1
+          end
+          i = i + 2 + count
+        end
+        return sent
         """, Long.class);
 
     private final StringRedisTemplate redis;
@@ -72,18 +80,37 @@ public final class FanoutPublisher {
         }
     }
 
+    public record Frame(Envelope<?> event, List<UserId> recipients) {
+        public Frame {
+            recipients = List.copyOf(recipients);
+        }
+
+        private EventType type() {
+            return Arrays.stream(EventType.values())
+                    .filter(t -> t.wire().equals(event.type()))
+                    .findFirst()
+                    .orElseThrow();
+        }
+    }
+
     public void publish(Envelope<?> event, List<UserId> recipients, Gate gate) {
+        publish(List.of(new Frame(event, recipients)), gate);
+    }
+
+    public void publish(List<Frame> frames, Gate gate) {
+        if (!gate.keys.isEmpty() && (frames.size() != 1 || gate.keys.size() != 1))
+            throw new IllegalArgumentException("A gate requires one frame and one key.");
         if (System.nanoTime() - retryAt < 0) throw unavailable();
-        var type = Arrays.stream(EventType.values())
-                .filter(t -> t.wire().equals(event.type()))
-                .findFirst()
-                .orElseThrow();
-        var args = new ArrayList<String>(4 + recipients.size());
+        var args = new ArrayList<String>();
         args.add(Long.toString(gate.value));
         args.add(ttl);
         args.add(gate.store ? "1" : "0");
-        args.add(ChannelFrame.encode(json, type, event));
-        recipients.forEach(user -> args.add(UserChannels.name(user)));
+        args.add(Integer.toString(frames.size()));
+        for (var frame : frames) {
+            args.add(ChannelFrame.encode(json, frame.type(), frame.event));
+            args.add(Integer.toString(frame.recipients.size()));
+            frame.recipients.forEach(user -> args.add(UserChannels.name(user)));
+        }
         long result;
         try {
             result = Objects.requireNonNull(redis.execute(PUBLISH, gate.keys, args.toArray()));
@@ -91,13 +118,16 @@ public final class FanoutPublisher {
             retryAt = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
             throw unavailable();
         }
-        if (publishTime != null && type.message() && result > 0)
-            publishTime.record(java.time.Duration.between(event.occurredAt(), java.time.Instant.now()));
-        if (result == -1)
+        if (result == -1) {
             meters.counter("lalo.realtime.dropped", "reason", "stale").increment();
-        else
-            meters.summary("lalo.realtime.fanout.receivers", "type", type.wire())
-                    .record(result);
+            return;
+        }
+        for (var frame : frames) {
+            if (publishTime != null && frame.type().message() && !frame.recipients.isEmpty())
+                publishTime.record(java.time.Duration.between(frame.event.occurredAt(), java.time.Instant.now()));
+            meters.summary("lalo.realtime.fanout.receivers", "type", frame.event.type())
+                    .record(frame.recipients.size());
+        }
     }
 
     private IllegalStateException unavailable() {

@@ -1,0 +1,44 @@
+# WARNING. Use a disposable stack only. This removes a seeded account from Acme Design.
+# After this demo, run make reset on that disposable project. It deletes all its data.
+# Finish groups.http first. Keep its groupId. Get oliviaToken for the audit check.
+# Start make watch USER=mehmet and make watch USER=ahmed in separate terminals.
+
+### Prepare a second group. Copy the returned id to reviewId.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/groups
+Authorization: Bearer {{mehmetToken}}
+Idempotency-Key: {{idempotencyKey}}
+Content-Type: application/json
+
+{"name":"Design review","memberIds":["{{inesId}}"]}
+
+### Ines leaves Mehmet alone in Design review.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{reviewId}}/leave
+Authorization: Bearer {{inesToken}}
+
+### Save a message for the former member check.
+POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages
+Authorization: Bearer {{mehmetToken}}
+Content-Type: application/json
+
+{"text":"Review","clientMessageId":"{{clientMessageId}}"}
+
+### F7.1–2 Ahmed removes Mehmet. Expect 204.
+DELETE {{baseUrl}}/v1/orgs/{{orgId}}/members/{{mehmetId}}
+Authorization: Bearer {{ahmedToken}}
+
+### Check MEMBER_REMOVED.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/audit-log
+Authorization: Bearer {{oliviaToken}}
+
+### F7.3–4 Expect 403 NOT_A_MEMBER and membership.removed within 10 seconds.
+GET {{baseUrl}}/v1/orgs/{{orgId}}
+Authorization: Bearer {{mehmetToken}}
+
+### F7.5 Ahmed sees memberLeftOrganization, creatorChanged and conversation.updated.
+# Design review closes. No new creator takes over there.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}
+Authorization: Bearer {{ahmedToken}}
+
+### F7.6 Mehmet's old messages remain. Find REMOVED in people. Search starts in milestone 17.
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages?afterSeq=0
+Authorization: Bearer {{ahmedToken}}

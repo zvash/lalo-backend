@@ -4,10 +4,12 @@
 # This walk-through creates a separate group and changes only that group.
 
 ### F4.1 Look up mehmetId, inesId and ahmedId in the active member list.
+# Start make watch USER=ines and repeat for sara, mehmet and ahmed. Wait for session.ready.
 GET {{baseUrl}}/v1/orgs/{{orgId}}/members?status=ACTIVE
 Authorization: Bearer {{saraToken}}
 
 ### F4.2 Sara creates the group. Copy the new id to groupId.
+# Expect conversation.created and message.created with groupCreated on the three member sockets.
 POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/groups
 Authorization: Bearer {{saraToken}}
 Idempotency-Key: {{idempotencyKey}}
@@ -28,6 +30,7 @@ GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations?kind=GROUP
 Authorization: Bearer {{inesToken}}
 
 ### F4.4 Sara sends the first text message.
+# Expect message.created on every member device.
 POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages
 Authorization: Bearer {{saraToken}}
 Content-Type: application/json
@@ -43,6 +46,7 @@ GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/messages
 Authorization: Bearer {{inesToken}}
 
 ### F4.5–6 Mehmet adds Ahmed. Set a fresh idempotencyKey.
+# Ahmed gets conversation.joined then membersAdded. Others get membersAdded then conversation.updated.
 # GRP-06. Warn the caller that Ahmed can read the entire history, including earlier messages.
 POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/members
 Authorization: Bearer {{mehmetToken}}
@@ -60,6 +64,7 @@ GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}
 Authorization: Bearer {{ahmedToken}}
 
 ### F5.1 Sara removes Ines. Expect 204.
+# Ines gets conversation.left (removed) within 10 seconds. Others get memberRemoved then conversation.updated.
 DELETE {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/members/{{inesId}}
 Authorization: Bearer {{saraToken}}
 
@@ -72,6 +77,7 @@ GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations?kind=GROUP
 Authorization: Bearer {{inesToken}}
 
 ### F5.3 Use a fresh idempotencyKey. Expect 403 REMOVED_BY_CREATOR.
+# No frame follows a refused add.
 # GRP-06. Anyone added back can read the entire history.
 POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/members
 Authorization: Bearer {{mehmetToken}}
@@ -81,6 +87,7 @@ Content-Type: application/json
 {"userIds":["{{inesId}}"]}
 
 ### F5.4 Sara leaves. Expect 204.
+# Sara gets conversation.left (left). Mehmet and Ahmed get memberLeft, creatorChanged and conversation.updated.
 POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{groupId}}/leave
 Authorization: Bearer {{saraToken}}
 

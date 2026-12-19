@@ -77,6 +77,25 @@ class TwoInstanceRealtimeIT {
                     for (var socket : List.of(first, second, remote, local))
                         assertThat(socket.next("message.created").at("/data/message/id"))
                                 .isEqualTo(message.get("id"));
+                    var group = http.send(
+                                    OLIVIA, "POST", path + "groups", Map.of("name", "Test", "memberIds", List.of(pid)))
+                            .expect(201)
+                            .get("id")
+                            .asString();
+                    for (var socket : List.of(first, second, remote, local)) {
+                        assertThat(socket.next("conversation.created")
+                                        .at("/data/conversationId")
+                                        .asString())
+                                .isEqualTo(group);
+                        socket.next("message.created");
+                    }
+                    http.send(OLIVIA, "DELETE", path + group + "/members/" + pid, null)
+                            .expect(204);
+                    for (var socket : List.of(remote, local)) socket.next("conversation.left");
+                    for (var socket : List.of(first, second)) {
+                        socket.next("message.created");
+                        socket.next("conversation.updated");
+                    }
                     var extras = new ArrayList<RealtimeClient>();
                     try {
                         for (int i = 0; i < 4; i++) {

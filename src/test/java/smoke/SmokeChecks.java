@@ -72,14 +72,18 @@ public final class SmokeChecks implements AutoCloseable {
 
     private Account signup(String prefix, String role) {
         String email = prefix + "-" + run + "@" + target.domain, password = "Smoke-" + KeycloakPages.random(18);
-        step = prefix.equals("f1") ? "F1.1–F1.4" : "F2.4";
+        step = switch (prefix) {
+            case "f1" -> "F1.1–F1.4";
+            case "f2" -> "F2.4";
+            default -> "F4 setup " + role;
+        };
         var before = mail.ids(email);
         try (var pages = new KeycloakPages(target, target.signup)) {
             pages.register(email, password, role + " " + run);
             if (target.login == null) tokens.login(email, password, true);
             pages.verify(mail.link(email, before, "Verify email", action), password);
         }
-        output.accept("PASS " + step + " ID-01 ID-02 registered and verified");
+        var registration = step;
         if (prefix.equals("f1")) step = "F1.5–F1.6";
         String token = tokens.login(email, password, false);
         var profile = api.get("me", token);
@@ -90,6 +94,7 @@ public final class SmokeChecks implements AutoCloseable {
                         && profile.get("memberships").isEmpty()
                         && id.equals(api.get("me", token).path("userId").asString("")),
                 "First profile");
+        output.accept("PASS " + registration + " ID-01 ID-02 registered and verified");
         output.accept("PASS " + step + " ID-03 USR-01 stable profile");
         return new Account(email, password, token, profile);
     }
@@ -142,6 +147,180 @@ public final class SmokeChecks implements AutoCloseable {
         output.accept("PASS F2.5 ORG-05 active membership");
         output.accept("SKIP F2.6 member search (milestone 17)");
         direct(owner, guest, org);
+        var member = join(owner, org, "n1", "MEMBER");
+        var admin = join(owner, org, "n2", "ADMIN");
+        groups(org, guest, member, owner, admin);
+    }
+
+    private Account join(Account owner, String org, String prefix, String role) {
+        var account = signup(prefix, role);
+        var before = mail.ids(account.email);
+        api.call(
+                "orgs/" + org + "/invitations",
+                owner.token,
+                Map.of("emails", List.of(account.email), "role", role),
+                200);
+        var link = mail.link(
+                account.email, before, "Join " + name + " on Lalo", Pattern.compile("#([A-Za-z0-9_-]{43})(?=\\s|$)"));
+        api.call("invitations/" + link + "/accept", account.token, Map.of(), 200);
+        listed(account, org, role);
+        return account;
+    }
+
+    private long deadline() {
+        return System.nanoTime() + 10_000_000_000L;
+    }
+
+    private void system(RealtimeSocket socket, String type) {
+        check(
+                type.equals(socket.next("message.created", deadline())
+                        .at("/message/system/type")
+                        .asString("")),
+                "System message");
+    }
+
+    private void handover(RealtimeSocket socket, String type, Account next) {
+        system(socket, type);
+        system(socket, "creatorChanged");
+        check(
+                next.profile
+                        .get("userId")
+                        .equals(socket.next("conversation.updated", deadline()).get("creatorId")),
+                "New creator");
+    }
+
+    private void groups(String org, Account creator, Account member, Account owner, Account admin) {
+        step = "F4.1–F4.3";
+        String base = "orgs/" + org, list = base + "/conversations";
+        var first = owner.profile.get("userId");
+        var second = member.profile.get("userId");
+        try (var s = open(creator);
+                var echo = open(creator);
+                var m = open(member);
+                var i = open(owner);
+                var a = open(admin)) {
+            for (var device : List.of(s, echo, m, i, a)) device.next("session.ready", deadline());
+            var initial = List.of(s, echo, m, i);
+            var group = api.call(
+                            list + "/groups",
+                            creator.token,
+                            Map.of("name", "Release team", "memberIds", List.of(first, second)),
+                            201)
+                    .get("id");
+            var url = list + "/" + group.asString();
+            for (var device : initial) {
+                check(
+                        group.equals(
+                                device.next("conversation.created", deadline()).get("conversationId")),
+                        "Created group");
+                system(device, "groupCreated");
+            }
+            output.accept("PASS F4.1–F4.3 GRP-01 GRP-13 group and push on four sockets");
+            step = "F4.4";
+            var post = api.write(
+                    "POST",
+                    url + "/messages",
+                    creator.token,
+                    Map.of("text", "Kick-off at 10:00", "clientMessageId", UUID.randomUUID()),
+                    201);
+            for (var device : initial)
+                check(
+                        post.get("id")
+                                .equals(device.next("message.created", deadline())
+                                        .at("/message/id")),
+                        "Group message");
+            output.accept("PASS F4.4 CHT-05 group message on all devices");
+            step = "F4.5–F4.7";
+            api.call(url + "/members", member.token, Map.of("userIds", List.of(admin.profile.get("userId"))), 200);
+            check(group.equals(a.next("conversation.joined", deadline()).get("conversationId")), "Joined group");
+            system(a, "membersAdded");
+            for (var device : initial) {
+                system(device, "membersAdded");
+                check(
+                        device.next("conversation.updated", deadline())
+                                        .path("memberCount")
+                                        .asInt()
+                                == 4,
+                        "Member count");
+            }
+            check(post.equals(api.get(url + "/messages?afterSeq=0", admin.token).at("/items/1")), "Earlier history");
+            output.accept("PASS F4.5–F4.7 GRP-05 GRP-06 GRP-13 joined and full history");
+            step = "F5.1–F5.2";
+            long end = deadline();
+            api.write("DELETE", url + "/members/" + first.asString(), creator.token, Map.of(), 204);
+            check(
+                    "removed"
+                            .equals(i.next("conversation.left", end)
+                                    .path("reason")
+                                    .asString("")),
+                    "Group removal");
+            for (var device : List.of(s, echo, m, a)) {
+                system(device, "memberRemoved");
+                device.next("conversation.updated", deadline());
+            }
+            api.call(url, owner.token, null, 404);
+            output.accept("PASS F5.1–F5.2 GRP-07 GRP-08 conversation.left within 10 s");
+            step = "F5.3";
+            check(
+                    "REMOVED_BY_CREATOR"
+                            .equals(api.call(url + "/members", member.token, Map.of("userIds", List.of(first)), 403)
+                                    .path("code")
+                                    .asString("")),
+                    "Add refused");
+            output.accept("PASS F5.3 GRP-11 refused add");
+            step = "F5.4–F5.5";
+            api.write("POST", url + "/leave", creator.token, Map.of(), 204);
+            for (var device : List.of(s, echo))
+                check(
+                        "left"
+                                .equals(device.next("conversation.left", deadline())
+                                        .path("reason")
+                                        .asString("")),
+                        "Creator left");
+            for (var device : List.of(m, a)) handover(device, "memberLeft", member);
+            i.quiet(System.nanoTime() + 500_000_000L);
+            output.accept("PASS F5.4–F5.5 GRP-09 GRP-10 handover");
+            step = "F7.1–F7.4";
+            var solo = list + "/"
+                    + api.call(
+                                    list + "/groups",
+                                    member.token,
+                                    Map.of("name", "Design review", "memberIds", List.of(first)),
+                                    201)
+                            .path("id")
+                            .asString();
+            for (var device : List.of(m, i)) {
+                device.next("conversation.created", deadline());
+                system(device, "groupCreated");
+            }
+            api.write("POST", solo + "/leave", owner.token, Map.of(), 204);
+            i.next("conversation.left", deadline());
+            system(m, "memberLeft");
+            m.next("conversation.updated", deadline());
+            end = deadline();
+            api.write("DELETE", base + "/members/" + second.asString(), admin.token, Map.of(), 204);
+            m.next("membership.removed", end);
+            check(
+                    "NOT_A_MEMBER"
+                            .equals(api.call(base, member.token, null, 403)
+                                    .path("code")
+                                    .asString("")),
+                    "Organization access");
+            check(
+                    "MEMBER_REMOVED"
+                            .equals(api.get(base + "/audit-log", owner.token)
+                                    .at("/items/0/action")
+                                    .asString("")),
+                    "Removal audit");
+            output.accept("PASS F7.1–F7.4 ORG-09 ID-11 removal and membership.removed");
+            step = "F7.5";
+            handover(a, "memberLeftOrganization", admin);
+            check(api.get(url, admin.token).path("memberCount").asInt() == 1, "Remaining member");
+            api.call(solo, owner.token, null, 404);
+            m.quiet(System.nanoTime() + 1_000_000_000L);
+            output.accept("PASS F7.5 GRP-14 GRP-10 GRP-24 cleanup, handover and closure");
+            output.accept("SKIP F7.6 member search (milestone 17)");
+        }
     }
 
     private RealtimeSocket open(Account user) {

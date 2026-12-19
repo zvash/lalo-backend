@@ -99,7 +99,13 @@ public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
     }
 
     public JsonNode next(String type) throws InterruptedException {
-        var event = events.poll(6, TimeUnit.SECONDS);
+        return within(type, System.nanoTime() + TimeUnit.SECONDS.toNanos(6));
+    }
+
+    public JsonNode within(String type, long deadlineNanos) throws InterruptedException {
+        var remaining = deadlineNanos - System.nanoTime();
+        assertThat(remaining).as(type).isPositive();
+        var event = events.poll(remaining, TimeUnit.NANOSECONDS);
         assertThat(event).as(type).isNotNull();
         Protocol.validate(event);
         assertThat(event.path("type").asString()).isEqualTo(type);

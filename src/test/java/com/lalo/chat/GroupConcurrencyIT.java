@@ -3,6 +3,7 @@ package com.lalo.chat;
 import static com.lalo.identity.spi.MembershipStatus.*;
 import static com.lalo.identity.spi.OrganizationRole.*;
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.await;
 
 import com.lalo.chat.events.MessagePosted;
 import com.lalo.chat.events.SystemEventType;
@@ -37,6 +38,7 @@ import org.springframework.test.context.TestPropertySource;
             "lalo.rate-limits.policies.group-add.limits[0].period=1h"
         })
 class GroupConcurrencyIT extends GroupFixture {
+    private final Map<Long, UserId> pending = new HashMap<>();
     private final Random random = new Random(14);
 
     private ChatRequests pick(List<ChatRequests> pool) {
@@ -71,7 +73,11 @@ class GroupConcurrencyIT extends GroupFixture {
                 return true;
             });
             try {
+                var extra = member();
                 for (int round = 0; round < 10; round++) {
+                    if (round > 0)
+                        tx.executeWithoutResult(s ->
+                                memberships.join(org, extra.user, com.lalo.organizations.events.MemberRole.MEMBER));
                     var roles = active(id);
                     var current = users.stream()
                             .filter(u -> roles.containsKey(u.user.value()))
@@ -83,6 +89,7 @@ class GroupConcurrencyIT extends GroupFixture {
                             .filter(u -> "CREATOR".equals(roles.get(u.user.value())))
                             .findFirst()
                             .orElseThrow();
+                    addPeople(creator, id, extra);
                     var jobs = new ArrayList<Supplier<ResponseEntity<String>>>();
                     for (int i = 0; i < 20; i++) {
                         var sender = pick(users);
@@ -101,7 +108,18 @@ class GroupConcurrencyIT extends GroupFixture {
                         var leaver = (i == 0 && round % 3 == 0 && current.size() > 5) ? creator : target;
                         jobs.add(() -> leave(leaver, id));
                     }
-                    var gate = new CyclicBarrier(jobs.size());
+                    var gate = new CyclicBarrier(jobs.size() + 1);
+                    var removal = pool.submit(() -> {
+                        gate.await(10, TimeUnit.SECONDS);
+                        return tx.execute(s -> {
+                            memberships.remove(admin.user, org, extra.user);
+                            return rows.jdbc()
+                                    .sql("select clock_timestamp()")
+                                    .query(java.sql.Timestamp.class)
+                                    .single()
+                                    .toInstant();
+                        });
+                    });
                     var tasks = jobs.stream()
                             .map(job -> pool.submit(() -> {
                                 gate.await(10, TimeUnit.SECONDS);
@@ -124,6 +142,18 @@ class GroupConcurrencyIT extends GroupFixture {
                                             "409 CANNOT_REMOVE_SELF");
                         else assertThat(status).isIn(200, 201, 204);
                     }
+                    var boundary = removal.get(10, TimeUnit.SECONDS);
+                    await().until(() -> !active(id).containsKey(extra.user.value()));
+                    var departure = events.departures(id).stream()
+                            .filter(e -> e.removedUserIds().contains(extra.user))
+                            .toList();
+                    assertThat(departure).hasSize(round + 1);
+                    long end = departure.getLast().systemMessages().getFirst().seq();
+                    for (var item : owner.sql(
+                                    "select seq,created_at,sender_id,system_event::text as payload from chat.message where conversation_id=? and seq<? and created_at>=?")
+                            .params(id, end, java.sql.Timestamp.from(boundary))
+                            .query(Item.class)
+                            .list()) pending.put(item.seq(), extra.user);
                 }
             } finally {
                 stop.set(true);
@@ -160,7 +190,7 @@ class GroupConcurrencyIT extends GroupFixture {
                 var e = posted.remove(seq);
                 assertThat(e.senderId().value()).isEqualTo(item.senderId());
                 assertThat(joined).containsKey(e.senderId());
-                assertThat(e.participantIds()).containsExactlyElementsOf(ordered(joined));
+                assertThat(e.participantIds()).containsExactlyElementsOf(ordered(joined, seq));
                 continue;
             }
             var change = SystemEvents.read(item.payload());
@@ -175,7 +205,7 @@ class GroupConcurrencyIT extends GroupFixture {
                     for (var u : change.userIds())
                         assertThat(joined.put(u, seq)).isNull();
                 }
-                case MEMBER_LEFT, MEMBER_REMOVED -> {
+                case MEMBER_LEFT_ORGANIZATION, MEMBER_LEFT, MEMBER_REMOVED -> {
                     if (change.type() == SystemEventType.MEMBER_REMOVED)
                         assertThat(change.actorId()).isEqualTo(creator);
                     var user = change.userIds().getFirst();
@@ -187,7 +217,9 @@ class GroupConcurrencyIT extends GroupFixture {
                 }
                 case CREATOR_CHANGED -> {
                     assertThat(creator).isNull();
+                    var excluded = pending.get(seq);
                     creator = joined.keySet().stream()
+                            .filter(u -> joined.size() == 1 || !u.equals(excluded))
                             .min(Comparator.<UserId, Long>comparing(joined::get)
                                     .thenComparing(u -> u.value().toString()))
                             .orElseThrow();
@@ -195,7 +227,7 @@ class GroupConcurrencyIT extends GroupFixture {
                 }
                 default -> throw new AssertionError();
             }
-            assertThat(changes.remove(seq)).containsExactlyElementsOf(ordered(joined));
+            assertThat(changes.remove(seq)).containsExactlyElementsOf(ordered(joined, seq));
         }
         assertThat(posted).isEmpty();
         assertThat(changes).isEmpty();
@@ -219,8 +251,9 @@ class GroupConcurrencyIT extends GroupFixture {
                 .isOne();
     }
 
-    List<UserId> ordered(Map<UserId, Long> joined) {
+    List<UserId> ordered(Map<UserId, Long> joined, long seq) {
         return joined.keySet().stream()
+                .filter(u -> !u.equals(pending.get(seq)))
                 .sorted(Comparator.comparing(u -> u.value().toString()))
                 .toList();
     }

@@ -2,6 +2,7 @@ package com.lalo.organizations;
 
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +27,12 @@ public interface MemberDirectory {
 
     /** The given users who are active members now. Throws IllegalArgumentException above MAX_IDS. */
     Set<UserId> activeMembers(OrgId orgId, Collection<UserId> userIds);
+
+    /**
+     * Start of each current membership in an active organization. Other users are absent.
+     * Requires no transaction. More than MAX_IDS distinct users causes an IllegalArgumentException.
+     */
+    Map<UserId, Instant> activeMembersSince(OrgId orgId, Collection<UserId> userIds);
 
     /** Display names of the given users who are or were members of this organization. Others are absent. */
     Map<UserId, String> displayNames(OrgId orgId, Collection<UserId> userIds);

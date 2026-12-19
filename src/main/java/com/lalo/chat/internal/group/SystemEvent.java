@@ -21,15 +21,7 @@ public record SystemEvent(
 
     /** TRD 9.3 API value, for example MEMBERS_ADDED → membersAdded (Q5 b). */
     public String apiType() {
-        return switch (type) {
-            case GROUP_CREATED -> "groupCreated";
-            case MEMBERS_ADDED -> "membersAdded";
-            case MEMBER_REMOVED -> "memberRemoved";
-            case MEMBER_LEFT -> "memberLeft";
-            case MEMBER_LEFT_ORGANIZATION -> "memberLeftOrganization";
-            case CREATOR_CHANGED -> "creatorChanged";
-            case GROUP_RENAMED -> "groupRenamed";
-        };
+        return type.apiName();
     }
 
     @Override

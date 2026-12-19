@@ -26,7 +26,7 @@ public class ConversationRepository {
             from chat.conversation c
             join chat.conversation_member m on m.conversation_id = c.id and m.org_id = c.org_id
             left join chat.message lm on lm.org_id = c.org_id and lm.conversation_id = c.id and lm.seq = c.last_seq
-            where c.org_id = :org and c.status = 'ACTIVE' and m.user_id = :caller and m.status = 'ACTIVE'
+            where c.org_id = :org and c.status = 'ACTIVE' and m.user_id = :caller and m.status = 'ACTIVE' and (c.kind='DIRECT' or m.joined_at >= :since)
             """;
     private static final SimplePropertyRowMapper<LastMessage> LAST = new SimplePropertyRowMapper<>(LastMessage.class);
     private static final RowMapper<ConversationView> SUMMARY = (rs, n) -> new ConversationView(
@@ -44,10 +44,12 @@ public class ConversationRepository {
             rs.getObject("creator_id", UUID.class),
             rs.getInt("member_count"),
             null);
+    private final CurrentRows current;
     private final OrgScope scope;
     private final JdbcClient jdbc;
 
-    ConversationRepository(OrgScope scope, JdbcClient jdbc) {
+    ConversationRepository(OrgScope scope, JdbcClient jdbc, CurrentRows current) {
+        this.current = current;
         this.scope = scope;
         this.jdbc = jdbc;
     }
@@ -57,6 +59,7 @@ public class ConversationRepository {
         return jdbc.sql(VISIBLE + "and c.id = :id")
                 .param("org", org.value())
                 .param("caller", caller.value())
+                .param("since", current.since(org, caller))
                 .param("id", id.value())
                 .query(SUMMARY)
                 .optional();
@@ -70,6 +73,7 @@ public class ConversationRepository {
                 """)
                 .param("org", org.value())
                 .param("caller", caller.value())
+                .param("since", current.since(org, caller))
                 .param("other", other.value())
                 .query(SUMMARY)
                 .optional();
@@ -125,6 +129,7 @@ public class ConversationRepository {
         var q = jdbc.sql(VISIBLE + filter + " order by c.last_message_at desc nulls last,c.id desc limit :limit")
                 .param("org", org.value())
                 .param("caller", caller.value())
+                .param("since", current.since(org, caller))
                 .param("limit", limit);
         if (kind != null) q.param("kind", kind.name());
         if (after != null) {
@@ -147,7 +152,7 @@ public class ConversationRepository {
                 .toInstant();
     }
 
-    public record Change(long seq, java.time.Instant at, int memberCount, String status) {}
+    public record Change(long seq, java.time.Instant at, int memberCount, String status, String name) {}
 
     public Change allocateChange(OrgId org, ConversationId id, int delta) {
         return allocateChange(org, id, delta, null);
@@ -167,7 +172,7 @@ update chat.conversation c
                               then greatest(t.now, coalesce(c.last_message_at, c.created_at)) end
   from t
  where c.org_id = :org and c.id = :id and c.kind = 'GROUP' and c.status = 'ACTIVE'
-returning c.last_seq as seq, c.last_message_at as at, c.member_count, c.status
+returning c.last_seq as seq, c.last_message_at as at, c.member_count, c.status, c.name
 """)
                 .param("org", org.value())
                 .param("id", id.value())

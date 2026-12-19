@@ -3,6 +3,8 @@ package com.lalo.realtime.internal.envelope;
 import static com.lalo.realtime.internal.envelope.EventType.*;
 
 import com.lalo.chat.events.*;
+import com.lalo.shared.ConversationId;
+import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import java.time.Clock;
 import java.time.Instant;
@@ -49,6 +51,66 @@ public final class Envelopes {
     private record Created(
             UUID conversationId, ConversationKind kind, UUID creatorId, List<UUID> memberIds, Instant createdAt) {}
 
+    private record GroupCreated(
+            UUID conversationId,
+            ConversationKind kind,
+            String name,
+            UUID creatorId,
+            List<UUID> memberIds,
+            Instant createdAt) {
+        @Override
+        public String toString() {
+            return "GroupCreated[conversationId=" + conversationId + "]";
+        }
+    }
+
+    private record Joined(
+            UUID conversationId,
+            ConversationKind kind,
+            String name,
+            UUID creatorId,
+            int memberCount,
+            long seq,
+            Instant joinedAt) {
+        @Override
+        public String toString() {
+            return "Joined[conversationId=" + conversationId + "]";
+        }
+    }
+
+    private record Left(UUID conversationId, String reason, long seq) {}
+
+    private record Updated(
+            UUID conversationId, String name, @Nullable UUID creatorId, int memberCount, long seq) {
+        @Override
+        public String toString() {
+            return "Updated[conversationId=" + conversationId + "]";
+        }
+    }
+
+    private record SystemPosted(
+            UUID id,
+            long seq,
+            int version,
+            String kind,
+            @Nullable UUID senderId,
+            @Nullable String text,
+            SystemData system,
+            Instant createdAt,
+            @Nullable Instant editedAt,
+            @Nullable Instant deletedAt) {}
+
+    private record SystemData(
+            String type,
+            @Nullable UUID actorId,
+            List<UUID> userIds,
+            @Nullable String name) {
+        @Override
+        public String toString() {
+            return "SystemData[type=" + type + "]";
+        }
+    }
+
     private record Read(UUID conversationId, long lastReadSeq) {}
 
     public Envelope<?> posted(MessagePosted e) {
@@ -83,6 +145,22 @@ public final class Envelopes {
     }
 
     public Envelope<?> created(ConversationCreated e) {
+        if (e.kind() == ConversationKind.GROUP) {
+            var id = e.conversationId().value();
+            var at = e.systemMessage().createdAt();
+            return new Envelope<>(
+                    CREATED.wire(),
+                    EventIds.of(CREATED, id),
+                    e.orgId().value(),
+                    at,
+                    new GroupCreated(
+                            id,
+                            e.kind(),
+                            e.name(),
+                            e.creatorId().value(),
+                            e.memberIds().stream().map(UserId::value).toList(),
+                            at));
+        }
         var time = e.createdAt() == null ? clock.instant() : e.createdAt();
         var id = e.conversationId().value();
         return new Envelope<>(
@@ -96,6 +174,91 @@ public final class Envelopes {
                         e.creatorId().value(),
                         e.memberIds().stream().map(UserId::value).toList(),
                         time));
+    }
+
+    public Envelope<?> joined(GroupMembersAdded e) {
+        var id = e.conversationId().value();
+        var message = e.systemMessage();
+        return new Envelope<>(
+                JOINED.wire(),
+                EventIds.of(JOINED, id, message.seq()),
+                e.orgId().value(),
+                message.createdAt(),
+                new Joined(
+                        id,
+                        ConversationKind.GROUP,
+                        e.name(),
+                        e.creatorId().value(),
+                        e.memberCount(),
+                        message.seq(),
+                        message.createdAt()));
+    }
+
+    public Envelope<?> left(GroupMembersRemoved e) {
+        var id = e.conversationId().value();
+        var departure = e.systemMessages().getFirst();
+        var reason =
+                switch (e.reason()) {
+                    case LEFT -> "left";
+                    case LEFT_ORGANIZATION -> "leftOrganization";
+                    case REMOVED_BY_CREATOR -> "removed";
+                };
+        return new Envelope<>(
+                LEFT.wire(),
+                EventIds.of(LEFT, id, e.systemMessages().getLast().seq()),
+                e.orgId().value(),
+                departure.createdAt(),
+                new Left(id, reason, departure.seq()));
+    }
+
+    public Envelope<?> updated(GroupMembersAdded e) {
+        return updated(e.orgId(), e.conversationId(), e.name(), e.creatorId(), e.memberCount(), e.systemMessage());
+    }
+
+    public Envelope<?> updated(GroupMembersRemoved e) {
+        return updated(
+                e.orgId(),
+                e.conversationId(),
+                e.name(),
+                e.creatorId(),
+                e.memberCount(),
+                e.systemMessages().getLast());
+    }
+
+    public Envelope<?> updated(GroupUpdated e) {
+        return updated(e.orgId(), e.conversationId(), e.name(), e.creatorId(), e.memberCount(), e.systemMessage());
+    }
+
+    private Envelope<?> updated(
+            OrgId org,
+            ConversationId conversation,
+            String name,
+            @Nullable UserId creator,
+            int count,
+            SystemMessage message) {
+        var id = conversation.value();
+        return new Envelope<>(
+                UPDATED.wire(),
+                EventIds.of(UPDATED, id, message.seq()),
+                org.value(),
+                message.createdAt(),
+                new Updated(id, name, creator == null ? null : creator.value(), count, message.seq()));
+    }
+
+    public Envelope<?> systemPosted(OrgId org, ConversationId conversation, SystemMessage message) {
+        var system = new SystemData(
+                message.type().apiName(),
+                message.actorId() == null ? null : message.actorId().value(),
+                message.userIds().stream().map(UserId::value).toList(),
+                message.name());
+        var posted = new SystemPosted(
+                message.messageId(), message.seq(), 1, "SYSTEM", null, null, system, message.createdAt(), null, null);
+        return new Envelope<>(
+                POSTED.wire(),
+                EventIds.of(POSTED, message.messageId(), 1),
+                org.value(),
+                message.createdAt(),
+                new Message(conversation.value(), posted));
     }
 
     public Envelope<?> read(ConversationRead e) {

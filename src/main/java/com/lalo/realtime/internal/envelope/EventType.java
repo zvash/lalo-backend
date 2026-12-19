@@ -7,7 +7,10 @@ public enum EventType {
     EDITED("message.updated"),
     DELETED("message.deleted"),
     CREATED("conversation.created"),
-    READ("conversation.read");
+    READ("conversation.read"),
+    JOINED("conversation.joined"),
+    LEFT("conversation.left"),
+    UPDATED("conversation.updated");
 
     private final String wire;
 

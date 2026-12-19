@@ -6,6 +6,7 @@ import com.lalo.organizations.internal.store.MembershipRepository;
 import com.lalo.organizations.internal.store.OrganizationRepository;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -60,6 +61,11 @@ class JdbcMemberDirectory implements MemberDirectory {
     public Set<UserId> activeMembers(OrgId org, Collection<UserId> users) {
         var ids = batch(users);
         return ids.isEmpty() ? Set.of() : memberships.active(org, ids);
+    }
+
+    public Map<UserId, Instant> activeMembersSince(OrgId org, Collection<UserId> users) {
+        var ids = batch(users);
+        return ids.isEmpty() ? Map.of() : memberships.activeSince(org, ids);
     }
 
     public Map<UserId, String> displayNames(OrgId org, Collection<UserId> users) {

@@ -17,19 +17,24 @@ public class ConversationMemberRepository {
             where m.org_id = :org and m.user_id = :user and m.status = 'ACTIVE' and c.status = 'ACTIVE'
             """;
 
+    private final CurrentRows current;
     private final OrgScope scope;
     private final JdbcClient jdbc;
 
-    ConversationMemberRepository(OrgScope scope, JdbcClient jdbc) {
+    ConversationMemberRepository(OrgScope scope, JdbcClient jdbc, CurrentRows current) {
+        this.current = current;
         this.scope = scope;
         this.jdbc = jdbc;
     }
 
     public List<ConversationId> activeConversationIds(OrgId org, UserId user) {
         scope.require(org);
-        return jdbc.sql(ACTIVE + "order by c.last_message_at desc nulls last, c.id desc limit :max")
+        return jdbc.sql(
+                        ACTIVE
+                                + "and (c.kind='DIRECT' or m.joined_at >= :since) order by c.last_message_at desc nulls last, c.id desc limit :max")
                 .param("org", org.value())
                 .param("user", user.value())
+                .param("since", current.since(org, user))
                 .param("max", ConversationAccess.MAX_IDS)
                 .query((rs, n) -> new ConversationId(rs.getObject(1, UUID.class)))
                 .list();
@@ -37,9 +42,10 @@ public class ConversationMemberRepository {
 
     public boolean isParticipant(OrgId org, UserId user, ConversationId id) {
         scope.require(org);
-        return jdbc.sql(ACTIVE + "and c.id = :id")
+        return jdbc.sql(ACTIVE + "and (c.kind='DIRECT' or m.joined_at >= :since) and c.id = :id")
                 .param("org", org.value())
                 .param("user", user.value())
+                .param("since", current.since(org, user))
                 .param("id", id.value())
                 .query(UUID.class)
                 .optional()
@@ -192,7 +198,7 @@ on conflict (conversation_id, user_id) do update
             OrgId org,
             ConversationId id,
             UserId target,
-            UserId actor,
+            @org.jspecify.annotations.Nullable UserId actor,
             com.lalo.chat.events.GroupRemovalReason reason,
             java.time.Instant at) {
         scope.require(org);
@@ -202,7 +208,7 @@ on conflict (conversation_id, user_id) do update
  """)
                 .params(
                         java.sql.Timestamp.from(at),
-                        actor.value(),
+                        actor == null ? null : actor.value(),
                         reason.name(),
                         org.value(),
                         id.value(),
@@ -222,6 +228,17 @@ on conflict (conversation_id, user_id) do update
                 .list();
     }
 
+    public UserId creator(OrgId org, ConversationId id) {
+        scope.require(org);
+        return jdbc.sql("""
+                select user_id from chat.conversation_member
+                where org_id = ? and conversation_id = ? and status = 'ACTIVE' and role = 'CREATOR'
+                """)
+                .params(org.value(), id.value())
+                .query((rs, n) -> new UserId(rs.getObject(1, UUID.class)))
+                .single();
+    }
+
     public void promote(OrgId org, ConversationId id, UserId next) {
         scope.require(org);
         if (jdbc.sql("""
@@ -229,5 +246,36 @@ on conflict (conversation_id, user_id) do update
  where org_id=? and conversation_id=? and user_id=? and status='ACTIVE' and role='MEMBER'
  """).params(org.value(), id.value(), next.value()).update() != 1)
             throw new IllegalStateException("Missing successor");
+    }
+
+    public List<ConversationId> activeGroupsOf(
+            OrgId org, UserId user, @org.jspecify.annotations.Nullable UUID after, int limit) {
+        scope.require(org);
+        var q = jdbc.sql(ACTIVE + "and c.kind='GROUP' " + (after == null ? "" : "and c.id>:after ")
+                        + "order by c.id limit :limit")
+                .param("org", org.value())
+                .param("user", user.value())
+                .param("limit", limit);
+        if (after != null) q.param("after", after);
+        return q.query((rs, n) -> new ConversationId(rs.getObject(1, UUID.class)))
+                .list();
+    }
+
+    public java.util.Optional<Member> activeRow(OrgId org, ConversationId id, UserId user) {
+        scope.require(org);
+        return jdbc.sql(
+                        "select user_id,role,joined_at from chat.conversation_member where org_id=? and conversation_id=? and user_id=? and status='ACTIVE'")
+                .params(org.value(), id.value(), user.value())
+                .query(Member.class)
+                .optional();
+    }
+
+    public List<UserId> currentIds(OrgId org, ConversationId id) {
+        return current.filter(org, memberPage(org, id, null, Integer.MAX_VALUE));
+    }
+
+    public List<UserId> currentMembers(OrgId org, List<Member> rows) {
+        scope.require(org);
+        return current.filter(org, rows);
     }
 }

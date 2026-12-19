@@ -55,6 +55,8 @@ class RealtimeDeliveryIT {
                         .isEqualTo(org.value().toString());
             }
             expect(a.direct(org, b.user), 200);
+            var fanout = meters.summary("lalo.realtime.fanout.receivers", "type", "message.created");
+            double previousTotal = fanout.totalAmount();
             var sent = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "hello 🚀")), 201);
             for (var client : participants) {
                 var message = client.next("message.created").at("/data/message");
@@ -85,9 +87,7 @@ class RealtimeDeliveryIT {
             assertThat(meters.timer("lalo.realtime.delivery", "type", "message.created")
                             .count())
                     .isGreaterThanOrEqualTo(3);
-            assertThat(meters.summary("lalo.realtime.fanout.receivers", "type", "message.created")
-                            .max())
-                    .isEqualTo(2);
+            assertThat(fanout.totalAmount() - previousTotal).isEqualTo(2);
             var hidden = meters.counter("lalo.realtime.dropped", "reason", "organization");
             double previous = hidden.count();
             var header = """
@@ -125,7 +125,10 @@ class RealtimeDeliveryIT {
                     .toEntity(String.class);
             var id = UUID.fromString(expect(response, 201).get("id").asString());
             var all = List.of(one, two, peer, departing);
-            for (var client : all) client.quiet();
+            for (var client : all) {
+                client.next("conversation.created");
+                client.next("message.created");
+            }
             var first = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "First")), 201);
             for (var client : all)
                 assertThat(client.next("message.created").at("/data/message/id"))
@@ -137,6 +140,11 @@ class RealtimeDeliveryIT {
                     .retrieve()
                     .toBodilessEntity();
             assertThat(removed.getStatusCode().value()).isEqualTo(204);
+            departing.next("conversation.left");
+            for (var client : List.of(one, two, peer)) {
+                client.next("message.created");
+                client.next("conversation.updated");
+            }
             var next = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "Next")), 201);
             for (var client : List.of(one, two, peer))
                 assertThat(client.next("message.created").at("/data/message/id"))

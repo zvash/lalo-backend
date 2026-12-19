@@ -53,7 +53,7 @@ public class GroupMembers {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public boolean isActiveParticipant(OrgId org, UserId caller, ConversationId id) {
         scope.enter(org);
         return conversations
@@ -73,18 +73,25 @@ public class GroupMembers {
                     List.of(new FieldViolation("cursor", "INVALID_FORMAT", "Use a cursor for this group.")));
         int limit = query.limitOrDefault();
         var rows = members.memberPage(org, id, pos == null ? null : pos.userId(), limit + 1);
+        var current = members.currentMembers(org, rows);
         var profiles = people.resolve(
                         org,
                         rows.stream()
                                 .limit(limit)
                                 .map(row -> new UserId(row.userId()))
+                                .filter(current::contains)
                                 .toList())
                 .iterator();
         return CursorPage.fromLookahead(
                 rows,
                 limit,
                 row -> new Position(1, "userIdAsc", org.value(), id.value(), row.userId()),
-                row -> new Entry(profiles.next(), GroupRole.valueOf(row.role()), row.joinedAt()),
+                row -> new Entry(
+                        current.contains(new UserId(row.userId()))
+                                ? profiles.next()
+                                : new Person(new UserId(row.userId()), null, Person.Status.REMOVED),
+                        GroupRole.valueOf(row.role()),
+                        row.joinedAt()),
                 codec);
     }
 }

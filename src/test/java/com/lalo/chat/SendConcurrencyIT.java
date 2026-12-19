@@ -15,7 +15,22 @@ import org.junit.jupiter.params.provider.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 
+@org.springframework.context.annotation.Import(ExitCleanupHold.class)
+@org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
+        types = com.lalo.chat.internal.group.OrganizationExits.class)
 class SendConcurrencyIT extends HighQuotaSendFixture {
+    @org.springframework.beans.factory.annotation.Autowired
+    ExitCleanupHold hold;
+
+    @org.junit.jupiter.api.BeforeEach
+    void pauseExit() {
+        hold.fail();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void finishExit() {
+        hold.resume();
+    }
 
     @Autowired
     MessageService messages;
@@ -207,5 +222,7 @@ class SendConcurrencyIT extends HighQuotaSendFixture {
         body(send(id, key), 201);
         assertThat(events.posted(id)).singleElement().satisfies(e -> assertThat(e.participantIds())
                 .containsExactly(a.user));
+        hold.resume();
+        assertThat(events.departures(id)).hasSize(1);
     }
 }

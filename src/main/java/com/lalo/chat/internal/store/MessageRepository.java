@@ -14,10 +14,12 @@ public class MessageRepository {
             "id, seq, kind, sender_id, client_msg_id as client_message_id, body, version, created_at, edited_at, deleted_at, system_event::text as system_event";
     private static final SimplePropertyRowMapper<MessageView> MESSAGE_ROW =
             new SimplePropertyRowMapper<>(MessageView.class);
+    private final CurrentRows current;
     private final OrgScope scope;
     private final JdbcClient jdbc;
 
-    MessageRepository(OrgScope scope, JdbcClient jdbc) {
+    MessageRepository(OrgScope scope, JdbcClient jdbc, CurrentRows current) {
+        this.current = current;
         this.scope = scope;
         this.jdbc = jdbc;
     }
@@ -38,7 +40,7 @@ public class MessageRepository {
                     order by seq %s limit :limit
                 ) page on true
                 where c.org_id = :org and c.id = :id and c.status = 'ACTIVE'
-                  and m.user_id = :caller and m.status = 'ACTIVE'
+                  and m.user_id = :caller and m.status = 'ACTIVE' and (c.kind='DIRECT' or m.joined_at >= :since)
                 order by page.seq %s
                 """.formatted(
                                 COLUMNS,
@@ -49,6 +51,7 @@ public class MessageRepository {
                 .param("org", org.value())
                 .param("id", id.value())
                 .param("caller", caller.value())
+                .param("since", current.since(org, caller))
                 .param("limit", limit);
         if (beforeSeq != null) query.param("beforeSeq", beforeSeq);
         if (afterSeq != null) query.param("afterSeq", afterSeq);

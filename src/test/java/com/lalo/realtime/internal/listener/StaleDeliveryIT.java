@@ -89,7 +89,7 @@ class StaleDeliveryIT {
         var user = new ChatRequests(port);
         var org = new OrgId(UUID.fromString(RealtimeClient.organization(port, user.token)));
         var dm = new ConversationId(UUID.randomUUID());
-        var listener = new ConversationEventsListener(frames, fanout);
+        var listener = new ConversationEventsListener(frames, fanout, new GroupFrames(frames));
         long high = (1L << 53) + 2;
         try (var socket = new RealtimeClient(port, RealtimeClient.ticket(port, user.token))) {
             socket.ready();
@@ -107,6 +107,27 @@ class StaleDeliveryIT {
             var late = socket.next("conversation.read").at("/data/lastReadSeq").asLong();
             assertThat(late).isEqualTo(7);
             assertThat(Math.max(position, late)).isEqualTo(Long.MAX_VALUE);
+            socket.quiet();
+        }
+    }
+
+    @Test
+    void repeatedRename() throws Exception {
+        var user = new ChatRequests(port);
+        var org = new OrgId(UUID.fromString(RealtimeClient.organization(port, user.token)));
+        var group = new ConversationId(UUID.randomUUID());
+        var rename = new SystemMessage(
+                UUID.randomUUID(), 2, SystemEventType.GROUP_RENAMED, user.user, List.of(), "New", Instant.now());
+        var event = new GroupUpdated(group, org, "New", user.user, List.of(user.user), rename, 1);
+        var listener = new GroupEventsListener(new GroupFrames(frames), fanout);
+        try (var socket = new RealtimeClient(port, RealtimeClient.ticket(port, user.token))) {
+            socket.ready();
+            listener.updated(event);
+            listener.updated(event);
+            var message = socket.next("message.created");
+            var update = socket.next("conversation.updated");
+            assertThat(socket.next("message.created")).isEqualTo(message);
+            assertThat(socket.next("conversation.updated")).isEqualTo(update);
             socket.quiet();
         }
     }

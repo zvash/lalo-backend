@@ -46,7 +46,13 @@ public final class ConversationIsolationEngine {
             }
             var actors = new LinkedHashMap<String, Actor>();
             w.outsiders(kind).forEach((role, a) -> actors.put("C1 " + role, a));
-            require(actors.containsKey("C1 NEVER_JOINED") && (kind != Kind.GROUP || actors.size() == 3), "outsiders");
+            require(
+                    actors.containsKey("C1 NEVER_JOINED")
+                            && (kind != Kind.GROUP
+                                    || w.outsiders(kind)
+                                            .keySet()
+                                            .containsAll(EnumSet.of(Outsider.LEFT_GROUP, Outsider.REMOVED_FROM_GROUP))),
+                    "outsiders");
             if (kind == Kind.CLOSED_GROUP) actors.put("C2 participant", w.participant(kind));
             actors.forEach((role, actor) -> {
                 var actual = w.http().request(op, actor, org, ids, c.body());

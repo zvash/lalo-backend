@@ -4,7 +4,9 @@ cd "$(dirname "$0")"
 mode=run
 if [[ ${1:-} == inspect ]]; then mode=inspect; shift; fi
 export PROFILE=${1:-local}
-[[ $# -le 1 && ($PROFILE == local || $PROFILE == staging) ]] || { echo "Invalid profile." >&2; exit 2; }
+export SCRIPT=${2:-dm}
+[[ $SCRIPT == dm || $SCRIPT == group ]] || { echo "Invalid script." >&2; exit 2; }
+[[ $# -le 2 && ($PROFILE == local || $PROFILE == staging) ]] || { echo "Invalid profile." >&2; exit 2; }
 k6=(k6)
 if ! command -v k6 >/dev/null; then
   [[ $(uname) == Linux ]] || { echo "Install native k6 first." >&2; exit 2; }
@@ -12,6 +14,6 @@ if ! command -v k6 >/dev/null; then
      -e PROFILE -e LOAD_API -e LOAD_ISSUER -e LOAD_ORG -e LOAD_TARGET -e BROKER -e BROKER_KEY grafana/k6:2.0.0)
 fi
 if [[ $mode == inspect ]]; then
-  exec "${k6[@]}" inspect -e PROFILE="$PROFILE" realtime-dm.js
+  exec "${k6[@]}" inspect -e PROFILE="$PROFILE" "realtime-$SCRIPT.js"
 fi
 exec python3 -B runner.py "${k6[@]}"

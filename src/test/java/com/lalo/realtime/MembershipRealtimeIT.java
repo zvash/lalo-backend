@@ -69,8 +69,16 @@ class MembershipRealtimeIT {
             for (var socket : List.of(first, other)) socket.next("message.created");
             rows.put(a.org, u.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
             fanout.control(u.user, stale);
-            first.quiet();
-            other.quiet();
+            // Observe both devices in the same window. Two sequential waits put the leave
+            // exactly on the four-second sweep, which can legitimately report a null reason.
+            try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                var quiet = pool.submit(() -> {
+                    first.quiet();
+                    return true;
+                });
+                other.quiet();
+                quiet.get();
+            }
             expect(u.leave(a.path), 204);
             for (var socket : List.of(first, other))
                 assertThat(socket.next("membership.removed").at("/data/reason").asString())

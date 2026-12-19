@@ -96,18 +96,30 @@ class ChatEventsTests {
     void changes() {
         var ids = new ArrayList<>(List.of(sender, peer));
         var added = new SystemMessage(message, 2, SystemEventType.MEMBERS_ADDED, sender, List.of(peer), null, now);
-        var event = new GroupMembersAdded(conversation, org, sender, List.of(peer), ids, added);
+        var additions = new ArrayList<>(List.of(peer));
+        var event = new GroupMembersAdded(conversation, org, sender, additions, ids, added, canary, sender, 3);
+        additions.clear();
+        assertThat(event.addedUserIds()).containsExactly(peer);
+        assertThat(event.toString()).doesNotContain(canary);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new GroupMembersAdded(conversation, org, sender, List.of(peer), ids, added, canary, sender, 1));
         var renamed = new SystemMessage(message, 3, SystemEventType.GROUP_RENAMED, sender, List.of(), canary, now);
-        assertThat(new GroupUpdated(conversation, org, canary, sender, ids, renamed).toString())
-                .doesNotContain(canary);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new GroupUpdated(conversation, org, canary, sender, ids, renamed, 1));
+        var update = new GroupUpdated(conversation, org, canary, sender, ids, renamed, 2);
+        assertThat(update.toString()).doesNotContain(canary);
         ids.clear();
         assertThat(event.memberIds()).containsExactly(sender, peer);
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new GroupMembersAdded(conversation, org, sender, List.of(peer), ids, added));
+                .isThrownBy(() ->
+                        new GroupMembersAdded(conversation, org, sender, List.of(peer), ids, added, canary, sender, 2));
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> new GroupUpdated(conversation, org, canary, sender, ids, added));
+                .isThrownBy(() -> new GroupUpdated(conversation, org, canary, sender, ids, added, 2));
         var left = new SystemMessage(message, 4, SystemEventType.MEMBER_LEFT, sender, List.of(sender), null, now);
         var promoted = new SystemMessage(message, 5, SystemEventType.CREATOR_CHANGED, null, List.of(peer), null, now);
+        assertThat(update.memberIds()).containsExactly(sender, peer);
+        var messages = new ArrayList<>(List.of(left, promoted));
         var removal = new GroupMembersRemoved(
                 conversation,
                 org,
@@ -116,7 +128,64 @@ class ChatEventsTests {
                 GroupRemovalReason.LEFT,
                 peer,
                 List.of(peer),
-                List.of(left, promoted));
+                messages,
+                canary,
+                peer,
+                1);
+        messages.clear();
+        assertThat(removal.toString()).doesNotContain(canary);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new GroupMembersRemoved(
+                        conversation,
+                        org,
+                        sender,
+                        List.of(sender),
+                        GroupRemovalReason.LEFT,
+                        peer,
+                        List.of(peer),
+                        removal.systemMessages(),
+                        canary,
+                        sender,
+                        1));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new GroupMembersRemoved(
+                        conversation,
+                        org,
+                        sender,
+                        List.of(sender),
+                        GroupRemovalReason.LEFT,
+                        null,
+                        List.of(),
+                        List.of(left),
+                        canary,
+                        peer,
+                        0));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new GroupMembersRemoved(
+                        conversation,
+                        org,
+                        sender,
+                        List.of(sender),
+                        GroupRemovalReason.LEFT,
+                        null,
+                        List.of(),
+                        List.of(left),
+                        canary,
+                        null,
+                        1));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new GroupMembersRemoved(
+                        conversation,
+                        org,
+                        sender,
+                        List.of(sender),
+                        GroupRemovalReason.LEFT,
+                        null,
+                        List.of(peer),
+                        List.of(left),
+                        canary,
+                        null,
+                        0));
         assertThat(removal.systemMessages()).containsExactly(left, promoted);
         for (var invalid : List.of(List.of(left), List.of(added, promoted), List.of(left, left)))
             assertThatIllegalArgumentException()
@@ -128,7 +197,10 @@ class ChatEventsTests {
                             GroupRemovalReason.LEFT,
                             peer,
                             List.of(peer),
-                            invalid));
+                            invalid,
+                            canary,
+                            peer,
+                            1));
         assertThatIllegalArgumentException()
                 .isThrownBy(() ->
                         new ConversationCreated(conversation, org, ConversationKind.GROUP, canary, sender, ids, null));

@@ -71,7 +71,7 @@ export function send(data) {
 }
 
 export function handleSummary(data) {
-  const metrics = {};
+  const metrics = {lalo_expected_copies:{count:total*2*p.devices}};
   for (const [name,metric] of Object.entries(data.metrics)) {
     if (name.startsWith('lalo_') || ['http_req_failed','dropped_iterations','ws_connecting'].includes(name))
       metrics[name]=metric.values;

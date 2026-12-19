@@ -19,7 +19,23 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.springframework.beans.factory.annotation.Autowired;
 
+@org.springframework.context.annotation.Import(ExitCleanupHold.class)
+@org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
+        types = com.lalo.chat.internal.group.OrganizationExits.class)
 class GroupExitRaceIT extends GroupFixture {
+    @org.springframework.beans.factory.annotation.Autowired
+    ExitCleanupHold hold;
+
+    @org.junit.jupiter.api.BeforeEach
+    void pauseExit() {
+        hold.fail();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void finishExit() {
+        hold.resume();
+    }
+
     @Autowired
     GroupService groups;
 
@@ -102,6 +118,12 @@ class GroupExitRaceIT extends GroupFixture {
                     body(send(changed[0], UUID.randomUUID()), 201);
                     assertThat(events.posted(changed[0]).getLast().participantIds())
                             .doesNotContain(b.user);
+                }
+                if (op == Operation.CREATE || op == Operation.ADD) {
+                    hold.resume();
+                    assertThat(events.departures(changed[0])).hasSize(1);
+                    if (op == Operation.CREATE)
+                        assertThat(events.departures(id)).hasSize(1);
                 }
             } else {
                 var waiting = tx.execute(status -> {

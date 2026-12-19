@@ -15,7 +15,9 @@ public sealed interface ConversationCase {
     enum Outsider {
         NEVER_JOINED,
         LEFT_GROUP,
-        REMOVED_FROM_GROUP
+        REMOVED_FROM_GROUP,
+        LEFT_ORGANIZATION,
+        REJOINED_BEFORE_CLEANUP
     }
 
     record ById(String key, Set<Kind> kinds, Object body) implements ConversationCase {}

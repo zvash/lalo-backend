@@ -25,41 +25,86 @@
       "format": "date-time"
     },
     "data": {
-      "type": "object",
-      "required": [
-        "conversationId",
-        "kind",
-        "creatorId",
-        "memberIds",
-        "createdAt"
-      ],
-      "properties": {
-        "conversationId": {
-          "type": "string",
-          "format": "uuid"
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "conversationId",
+            "kind",
+            "creatorId",
+            "memberIds",
+            "createdAt"
+          ],
+          "properties": {
+            "conversationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "kind": {
+              "const": "DIRECT"
+            },
+            "creatorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "memberIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "uniqueItems": true,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
         },
-        "kind": {
-          "const": "DIRECT"
-        },
-        "creatorId": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "memberIds": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "uniqueItems": true,
-          "minItems": 2,
-          "maxItems": 2
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
+        {
+          "type": "object",
+          "required": [
+            "conversationId",
+            "kind",
+            "creatorId",
+            "memberIds",
+            "createdAt",
+            "name"
+          ],
+          "properties": {
+            "conversationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "kind": {
+              "const": "GROUP"
+            },
+            "creatorId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "memberIds": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "uniqueItems": true,
+              "minItems": 2
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
-      }
+      ]
     }
   }
 }

@@ -73,9 +73,20 @@ class GroupEventsModuleIT {
                 .toArrive();
         service.add(org, b, id, List.of(c));
         assertThat(events.ofType(GroupMembersAdded.class)).singleElement().satisfies(e -> {
+            assertThat(e.name()).isEqualTo("Test");
+            assertThat(e.creatorId()).isEqualTo(a);
+            assertThat(e.memberCount()).isEqualTo(3);
             assertThat(e.addedUserIds()).containsExactly(c);
             assertThat(e.actorId()).isEqualTo(b);
             assertThat(e.memberIds()).containsExactlyInAnyOrder(a, b, c);
+        });
+        scenario.stimulate(() -> service.remove(org, a, id, c))
+                .andWaitForEventOfType(GroupMembersRemoved.class)
+                .toArrive();
+        assertThat(events.ofType(GroupMembersRemoved.class)).singleElement().satisfies(e -> {
+            assertThat(e.name()).isEqualTo("Test");
+            assertThat(e.creatorId()).isEqualTo(a);
+            assertThat(e.memberCount()).isEqualTo(2);
         });
     }
 
@@ -94,14 +105,29 @@ class GroupEventsModuleIT {
                 .andWaitForEventOfType(GroupUpdated.class)
                 .toArrive();
         service.rename(org, a, id, "New");
-        assertThat(events.ofType(GroupUpdated.class)).singleElement().satisfies(e -> assertThat(e.name())
-                .isEqualTo("New"));
+        assertThat(events.ofType(GroupUpdated.class)).singleElement().satisfies(e -> {
+            assertThat(e.name()).isEqualTo("New");
+            assertThat(e.creatorId()).isEqualTo(a);
+            assertThat(e.memberCount()).isEqualTo(2);
+        });
         scenario.stimulate(() -> service.leave(org, a, id))
                 .andWaitForEventOfType(GroupMembersRemoved.class)
                 .toArrive();
         assertThat(events.ofType(GroupMembersRemoved.class)).singleElement().satisfies(e -> {
+            assertThat(e.name()).isEqualTo("New");
+            assertThat(e.creatorId()).isEqualTo(b);
+            assertThat(e.memberCount()).isOne();
             assertThat(e.newCreatorId()).isEqualTo(b);
             assertThat(e.systemMessages()).hasSize(2);
         });
+        service.leave(org, b, id);
+        assertThat(events.ofType(GroupMembersRemoved.class))
+                .filteredOn(e -> e.memberCount() == 0)
+                .singleElement()
+                .satisfies(e -> {
+                    assertThat(e.name()).isEqualTo("New");
+                    assertThat(e.creatorId()).isNull();
+                    assertThat(e.memberIds()).isEmpty();
+                });
     }
 }

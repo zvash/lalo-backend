@@ -16,10 +16,17 @@ public record GroupMembersRemoved(
         GroupRemovalReason reason,
         @Nullable UserId newCreatorId,
         List<UserId> memberIds,
-        List<SystemMessage> systemMessages) {
+        List<SystemMessage> systemMessages,
+        String name,
+        @Nullable UserId creatorId,
+        int memberCount) {
     public GroupMembersRemoved {
         Objects.requireNonNull(conversationId);
         Objects.requireNonNull(orgId);
+        Objects.requireNonNull(name);
+        if ((creatorId == null) != (memberCount == 0) || (newCreatorId != null && !newCreatorId.equals(creatorId)))
+            throw new IllegalArgumentException("Invalid group creator");
+        if (memberCount < memberIds.size()) throw new IllegalArgumentException("Invalid group member count");
         Objects.requireNonNull(reason);
         removedUserIds = List.copyOf(removedUserIds);
         memberIds = List.copyOf(memberIds);
@@ -56,5 +63,10 @@ public record GroupMembersRemoved(
                     || !next.userIds().equals(List.of(newCreatorId)))
                 throw new IllegalArgumentException("Invalid handover");
         }
+    }
+
+    @Override
+    public String toString() {
+        return "GroupMembersRemoved[conversationId=" + conversationId + "]";
     }
 }

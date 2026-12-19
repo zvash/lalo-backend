@@ -4,9 +4,12 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.lalo.chat.events.ConversationKind;
 import com.lalo.chat.internal.store.*;
+import com.lalo.identity.spi.MembershipStatus;
+import com.lalo.identity.spi.OrganizationRole;
 import com.lalo.shared.*;
 import fixture.chat.ChatRows;
 import fixture.identity.AccessWebTest;
+import fixture.organizations.MembershipRows;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +37,11 @@ class ConversationAccessIT {
     private final OrgId org = new OrgId(UUID.randomUUID());
     private final OrgId other = new OrgId(UUID.randomUUID());
     private final UserId user = new UserId(UUID.randomUUID());
+
+    @BeforeEach
+    void join(@Autowired MembershipRows memberships) {
+        memberships.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+    }
 
     @AfterEach
     void cleanup() {
