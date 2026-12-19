@@ -19,12 +19,16 @@ public record HistoryPeople(MemberDirectory directory) {
         for (int i = 0; i < ids.size(); i += 1000) {
             var batch = ids.subList(i, Math.min(ids.size(), i + 1000));
             var active = directory.activeMembers(org, new LinkedHashSet<>(batch));
-            var names = directory.displayNames(org, active);
+            var names = directory.memberNames(org, active);
             for (var id : batch)
                 result.add(
                         active.contains(id)
-                                ? new Person(id, names.get(id), Person.Status.ACTIVE)
-                                : new Person(id, null, Person.Status.REMOVED));
+                                ? new Person(
+                                        id,
+                                        names.get(id).username(),
+                                        names.get(id).nickname(),
+                                        Person.Status.ACTIVE)
+                                : new Person(id, null, null, Person.Status.REMOVED));
         }
         return List.copyOf(result);
     }

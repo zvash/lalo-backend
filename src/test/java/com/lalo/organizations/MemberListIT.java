@@ -70,7 +70,7 @@ class MemberListIT {
             var items = expect(r.get(path + suffix), 200).get("items");
             assertThat(items).hasSize(3);
             for (var item : items)
-                assertThat(item.propertyNames()).containsExactlyInAnyOrder("userId", "fullName", "displayName");
+                assertThat(item.propertyNames()).containsExactlyInAnyOrder("userId", "username", "nickname");
         }
         for (var status : List.of(LEFT, REMOVED)) {
             error(r.get(path + "?status=" + status), 403, "FORBIDDEN");

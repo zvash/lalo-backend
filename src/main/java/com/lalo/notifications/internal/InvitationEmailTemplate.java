@@ -18,7 +18,10 @@ record InvitationEmailTemplate(MailSettings settings, JavaMailSender sender) {
             .withZone(ZoneOffset.UTC);
 
     private static String safe(String name, String fallback) {
-        if (name.matches("(?s).*[\\p{Cntrl}\\p{Cf}:/@。．｡].*") || name.matches("(?s).*\\S[.]\\S.*")) return fallback;
+        // Check for disguised links without losing direction marks or emoji joiners in ordinary names.
+        var visible = name.replaceAll("\\p{Cf}", "");
+        if (visible.matches("(?s).*[\\p{Cc}\\p{Zl}\\p{Zp}:/@。．｡].*") || visible.matches("(?s).*\\S[.]\\S.*"))
+            return fallback;
         return name;
     }
 

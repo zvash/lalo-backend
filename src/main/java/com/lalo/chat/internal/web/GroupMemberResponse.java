@@ -9,13 +9,15 @@ import org.jspecify.annotations.Nullable;
 
 record GroupMemberResponse(
         UUID userId,
-        @Schema(types = {"string", "null"}) @Nullable String displayName,
+        @Schema(types = {"string", "null"}) @Nullable String username,
+        @Schema(types = {"string", "null"}) @Nullable String nickname,
         Person.Status status,
         GroupRole role,
         java.time.Instant joinedAt) {
     static GroupMemberResponse of(GroupMembers.Entry e) {
         var p = e.person();
-        return new GroupMemberResponse(p.userId().value(), p.displayName(), p.status(), e.role(), e.joinedAt());
+        return new GroupMemberResponse(
+                p.userId().value(), p.username(), p.nickname(), p.status(), e.role(), e.joinedAt());
     }
 
     @Override

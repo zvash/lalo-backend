@@ -1,5 +1,6 @@
 package com.lalo.organizations.internal.web;
 
+import com.lalo.organizations.internal.membership.Usernames;
 import com.lalo.organizations.internal.organization.NewOrganization;
 import com.lalo.organizations.internal.organization.Slug;
 import com.lalo.shared.CodePointLength;
@@ -20,8 +21,20 @@ record CreateOrganizationRequest(
                 maxLength = 500)
         @Nullable
         @CodePointLength(max = 500)
-        String description) {
+        String description,
+
+        @Schema(
+                types = {"string", "null"},
+                minLength = 3,
+                maxLength = 32,
+                description =
+                        "Optional. Use letters a-z and digits with single dots, underscores or hyphens between them. If omitted, we keep your stored username or generate one.")
+        @Nullable
+        @Size(min = 3, max = 32)
+        @Pattern(regexp = Usernames.PATTERN)
+        String username) {
     CreateOrganizationRequest {
+        username = Usernames.normalize(username);
         name = Text.singleLine(name);
         slug = Slug.normalize(slug);
         description = Text.multiLine(description);
@@ -29,7 +42,7 @@ record CreateOrganizationRequest(
     }
 
     NewOrganization toNew() {
-        return new NewOrganization(name, slug, description);
+        return new NewOrganization(name, slug, description, username);
     }
 
     @Override

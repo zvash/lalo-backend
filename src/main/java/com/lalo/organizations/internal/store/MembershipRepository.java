@@ -1,6 +1,7 @@
 package com.lalo.organizations.internal.store;
 
 import com.lalo.organizations.DirectoryMember;
+import com.lalo.organizations.MemberName;
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.internal.membership.MemberStatus;
 import com.lalo.organizations.internal.membership.MemberView;
@@ -74,16 +75,16 @@ public class MembershipRepository {
 
     public record MembershipRow(MemberRole role, MemberStatus status) {}
 
-    public Map<UserId, String> displayNames(OrgId org, Collection<UserId> users) {
+    public Map<UserId, com.lalo.organizations.MemberName> memberNames(OrgId org, Collection<UserId> users) {
         return jdbc
                 .sql("""
-                    select m.user_id,p.display_name from org.membership m join org.organization o on m.org_id=o.id
-                    join org.user_profile p using(user_id)
+                    select m.user_id,m.username,m.nickname from org.membership m join org.organization o on m.org_id=o.id
                     where m.org_id=:org and o.status='ACTIVE' and m.user_id in (:ids)
                     """)
                 .param("org", org.value())
                 .param("ids", users.stream().map(UserId::value).toList())
-                .query((rs, n) -> Map.entry(new UserId(rs.getObject(1, UUID.class)), rs.getString(2)))
+                .query((rs, n) -> Map.entry(
+                        new UserId(rs.getObject(1, UUID.class)), new MemberName(rs.getString(2), rs.getString(3))))
                 .list()
                 .stream()
                 .collect(java.util.stream.Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
@@ -91,7 +92,7 @@ public class MembershipRepository {
 
     public List<DirectoryMember> activePage(OrgId org, @Nullable UserId after, int limit) {
         return jdbc.sql("""
-            select m.user_id,p.full_name,p.display_name,p.email,m.role,m.joined_at
+            select m.user_id,m.username,m.nickname,p.email,m.role,m.joined_at
             from org.membership m join org.organization o on m.org_id=o.id join org.user_profile p using(user_id)
             where m.org_id=? and o.status='ACTIVE' and m.status='ACTIVE'
             and (?::uuid is null or m.user_id>?) order by m.user_id limit ?
@@ -107,9 +108,9 @@ public class MembershipRepository {
                 .list();
     }
 
-    public void insertActive(OrgId org, UserId user, MemberRole role) {
-        jdbc.sql("insert into org.membership(org_id,user_id,role) values(?,?,?)")
-                .params(org.value(), user.value(), role.name())
+    public void insertActive(OrgId org, UserId user, MemberRole role, String username) {
+        jdbc.sql("insert into org.membership(org_id,user_id,role,username) values(?,?,?,?)")
+                .params(org.value(), user.value(), role.name(), username)
                 .update();
     }
 
@@ -135,7 +136,7 @@ public class MembershipRepository {
     public List<MyOrganization> activeOrganizations(UserId user, @Nullable MyOrganizationPosition after, int limit) {
         var time = after == null ? null : java.sql.Timestamp.from(after.joinedAt());
         return jdbc.sql("""
-            select m.org_id,o.name,o.slug,m.role,m.joined_at from org.membership m
+            select m.org_id,o.name,o.slug,m.role,m.joined_at,m.username,m.nickname from org.membership m
             join org.organization o on o.id=m.org_id
             where m.user_id=? and m.status='ACTIVE' and o.status='ACTIVE'
             and (?::timestamptz is null or (m.joined_at,m.org_id)>(?,?))
@@ -147,12 +148,14 @@ public class MembershipRepository {
                         rs.getString(2),
                         rs.getString(3),
                         MemberRole.valueOf(rs.getString(4)),
-                        rs.getTimestamp(5).toInstant()))
+                        rs.getTimestamp(5).toInstant(),
+                        rs.getString(6),
+                        rs.getString(7)))
                 .list();
     }
 
     private static final String MEMBER_SELECT = """
-        select m.user_id,p.full_name,p.display_name,p.email,m.role,m.status,m.joined_at,m.ended_at
+        select m.user_id,m.username,m.nickname,p.email,m.role,m.status,m.joined_at,m.ended_at
         from org.membership m join org.user_profile p using(user_id)
         join org.organization o on o.id=m.org_id
         where m.org_id=:org and o.status='ACTIVE'
@@ -228,15 +231,59 @@ public class MembershipRepository {
                 .single();
     }
 
-    public void upsertActive(OrgId org, UserId user, MemberRole role) {
+    public void upsertActive(OrgId org, UserId user, MemberRole role, String username) {
         if (jdbc.sql("""
-            insert into org.membership (org_id,user_id,role,joined_at)
-            values (?,?,?,clock_timestamp())
+            insert into org.membership (org_id,user_id,role,joined_at,username)
+            values (?,?,?,clock_timestamp(),?)
             on conflict (org_id,user_id) do update
             set role=excluded.role, status='ACTIVE', joined_at=excluded.joined_at,
-                ended_at=null, ended_by=null
+                username=excluded.username,ended_at=null, ended_by=null
             where membership.status <> 'ACTIVE'
-            """).params(org.value(), user.value(), role.name()).update() != 1)
-            throw new IllegalStateException();
+            """)
+                        .params(org.value(), user.value(), role.name(), username)
+                        .update()
+                != 1) throw new IllegalStateException();
+    }
+
+    public boolean usernameTaken(OrgId org, String name, UserId user) {
+        return jdbc.sql(
+                        "select exists(select 1 from org.membership where org_id=? and username=?::public.citext and user_id<>?)")
+                .params(org.value(), name, user.value())
+                .query(Boolean.class)
+                .single();
+    }
+
+    public Optional<MemberName> storedNames(OrgId org, UserId user) {
+        return jdbc.sql(
+                        "select username,nickname from org.membership where org_id=? and user_id=? and username is not null")
+                .params(org.value(), user.value())
+                .query((rs, i) -> new MemberName(rs.getString(1), rs.getString(2)))
+                .optional();
+    }
+
+    public Set<String> usernamesLike(OrgId org, String base) {
+        // Long suffixes can shorten the base. Even a ten-digit suffix leaves at least 20 base characters.
+        return Set.copyOf(jdbc.sql("select username::text from org.membership where org_id=? and username::text like ?")
+                .params(org.value(), base.substring(0, Math.min(20, base.length())) + "%")
+                .query(String.class)
+                .list());
+    }
+
+    public void updateNames(OrgId org, UserId user, MemberName next) {
+        try {
+            if (jdbc.sql(
+                                    "update org.membership set username=?,nickname=? where org_id=? and user_id=? and status='ACTIVE'")
+                            .params(next.username(), next.nickname(), org.value(), user.value())
+                            .update()
+                    != 1) throw new IllegalStateException();
+        } catch (org.springframework.dao.DuplicateKeyException failure) {
+            if (failure.getMostSpecificCause() instanceof org.postgresql.util.PSQLException sql
+                    && sql.getServerErrorMessage() != null
+                    && "membership_org_id_username_key"
+                            .equals(sql.getServerErrorMessage().getConstraint()))
+                throw new com.lalo.shared.ApiException(
+                        com.lalo.organizations.internal.OrganizationsErrorCode.USERNAME_TAKEN);
+            throw failure;
+        }
     }
 }

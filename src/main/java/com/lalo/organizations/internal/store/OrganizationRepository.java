@@ -43,7 +43,7 @@ public class OrganizationRepository {
 
     public Optional<OrganizationView> view(OrgId org, UserId user) {
         return jdbc.sql("""
-            select o.id,o.name,o.slug,o.description,o.created_at,m.role from org.organization o
+            select o.id,o.name,o.slug,o.description,o.created_at,m.role,m.username,m.nickname from org.organization o
             join org.membership m on m.org_id=o.id
             where o.id=? and m.user_id=? and o.status='ACTIVE' and m.status='ACTIVE'
             """)
@@ -54,7 +54,9 @@ public class OrganizationRepository {
                         rs.getString(3),
                         rs.getString(4),
                         rs.getTimestamp(5).toInstant(),
-                        MemberRole.valueOf(rs.getString(6))))
+                        MemberRole.valueOf(rs.getString(6)),
+                        rs.getString(7),
+                        rs.getString(8)))
                 .optional();
     }
 

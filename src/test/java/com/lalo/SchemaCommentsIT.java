@@ -22,6 +22,10 @@ class SchemaCommentsIT {
 
     @Test
     void allApplicationTablesColumnsConstraintsIndexesAndPoliciesHaveComments() {
+        checkComments(jdbc);
+    }
+
+    static void checkComments(JdbcClient jdbc) {
         var missing = jdbc.sql("""
                 with tables as (
                     select c.oid, c.oid::regclass as name

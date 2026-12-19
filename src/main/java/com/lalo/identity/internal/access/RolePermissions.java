@@ -44,6 +44,7 @@ public final class RolePermissions {
                             ROLE_CHANGE,
                             MEMBER_REMOVE,
                             ADMIN_REMOVE,
+                            Permission.OWN_NAMES_UPDATE,
                             ORG_LEAVE,
                             AUDIT_READ,
                             CHAT_USE,
@@ -57,11 +58,14 @@ public final class RolePermissions {
                             MEMBER_ADD_DIRECT,
                             MEMBER_DETAILS_READ,
                             MEMBER_REMOVE,
+                            Permission.OWN_NAMES_UPDATE,
                             ORG_LEAVE,
                             AUDIT_READ,
                             CHAT_USE,
                             SEARCH_USE)),
-            MEMBER, Collections.unmodifiableSet(EnumSet.of(ORG_READ, ORG_LEAVE, CHAT_USE, SEARCH_USE)));
+            MEMBER,
+                    Collections.unmodifiableSet(
+                            EnumSet.of(ORG_READ, Permission.OWN_NAMES_UPDATE, ORG_LEAVE, CHAT_USE, SEARCH_USE)));
 
     private RolePermissions() {}
 

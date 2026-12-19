@@ -71,9 +71,10 @@ class DirectMessageFlowIT {
         var members = call(client, mehmet, HttpMethod.GET, base + "/members?status=ACTIVE", null, false, 200);
         var listedInes = members.get("items")
                 .valueStream()
-                .filter(member -> member.get("displayName").equals(inesProfile.get("displayName")))
+                .filter(member -> member.get("userId").asString().equals(inesId))
                 .findFirst()
                 .orElseThrow();
+        assertThat(listedInes.get("username").asString()).isNotBlank();
         assertThat(listedInes.get("userId").asString()).isEqualTo(inesId);
 
         var open = base + "/conversations/direct";

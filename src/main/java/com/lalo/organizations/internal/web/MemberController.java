@@ -96,4 +96,28 @@ class MemberController {
         throw ApiException.validation(
                 java.util.List.of(new FieldViolation("userId", "INVALID_FORMAT", "Use the correct format.")));
     }
+
+    @ApiResponse(responseCode = "200", description = "Your names in this organization.", useReturnTypeSchema = true)
+    @ApiResponse(
+            responseCode = "409",
+            description = "USERNAME_TAKEN",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @ApiResponse(
+            responseCode = "415",
+            description = "UNSUPPORTED_MEDIA_TYPE",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @RequiresPermission(Permission.OWN_NAMES_UPDATE)
+    @com.lalo.shared.RateLimited("member-names")
+    @PatchMapping(path = "/v1/orgs/{orgId}/members/me", consumes = MediaType.APPLICATION_JSON_VALUE)
+    MemberNamesResponse updateOwnNames(
+            CurrentUser me, @PathVariable UUID orgId, @Valid @RequestBody UpdateOwnNamesRequest request) {
+        return MemberNamesResponse.of(
+                me.userId(), service.updateOwnNames(me.userId(), new OrgId(orgId), request.changes()));
+    }
 }

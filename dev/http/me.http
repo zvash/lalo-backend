@@ -1,3 +1,4 @@
+# Memberships show your own username and nickname.
 ### Profile of the signed-in user (creates it on the first call)
 GET {{baseUrl}}/v1/me
 Authorization: Bearer {{token}}

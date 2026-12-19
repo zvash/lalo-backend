@@ -3,6 +3,8 @@ info:
   title: Lalo realtime
   version: 1.0.0
   description: |
+    Frames identify people by ID. Get names over REST. Show the nickname or @username.
+    Never show profile names inside an organization.
     POST /v1/realtime/tickets with a verified bearer token. Use the returned ticket once
     within 30 seconds in /v1/realtime?ticket={ticket} over WSS (WS on local loopback).
     The upgrade ignores cookies and bearer headers. Omit Origin on native clients.

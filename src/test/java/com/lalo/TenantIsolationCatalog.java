@@ -47,6 +47,7 @@ final class TenantIsolationCatalog {
             tenant("GET /v1/orgs/{orgId}"),
             tenant("PATCH /v1/orgs/{orgId}").body(Map.of("name", "Intruder")),
             tenant("GET /v1/orgs/{orgId}/members"),
+            tenant("PATCH /v1/orgs/{orgId}/members/me").body(Map.of("nickname", "Intruder")),
             tenant("PATCH /v1/orgs/{orgId}/members/{userId}")
                     .body(Map.of("role", "ADMIN"))
                     .resource("userId", A_MEMBER),

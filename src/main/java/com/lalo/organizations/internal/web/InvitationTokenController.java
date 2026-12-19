@@ -70,7 +70,7 @@ class InvitationTokenController {
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @ApiResponse(
             responseCode = "409",
-            description = "INVITATION_ALREADY_USED or MEMBER_LIMIT_REACHED",
+            description = "INVITATION_ALREADY_USED, MEMBER_LIMIT_REACHED or USERNAME_TAKEN",
             content =
                     @Content(
                             mediaType = "application/problem+json",
@@ -90,7 +90,11 @@ class InvitationTokenController {
                             description = "Secret from the invitation email. Do not log it.",
                             schema = @Schema(pattern = "^[A-Za-z0-9_-]{43}$"))
                     @PathVariable
-                    String token) {
-        return OrganizationResponse.of(service.accept(me, token));
+                    String token,
+            @org.springframework.web.bind.annotation.RequestBody(required = false)
+                    @jakarta.validation.Valid
+                    @org.jspecify.annotations.Nullable
+                    AcceptInvitationRequest body) {
+        return OrganizationResponse.of(service.accept(me, token, body == null ? null : body.username()));
     }
 }

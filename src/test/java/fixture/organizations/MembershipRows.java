@@ -20,8 +20,8 @@ insert into org.organization(id,slug,name,created_by) values(?,?,'Fixture',?) on
                 .params(org.value(), "t-" + org.value().toString().replace("-", ""), user.value())
                 .update();
         jdbc.sql("""
-insert into org.membership(org_id,user_id,role,status,ended_at,ended_by)
-values(?,?,?,?,case when ? then null else now() end,?)
+insert into org.membership(org_id,user_id,role,status,ended_at,ended_by,username)
+values(?,?,?,?,case when ? then null else now() end,?,'fx-'||right(replace(?::text,'-',''),29))
 on conflict(org_id,user_id) do update set role=excluded.role,status=excluded.status,ended_at=excluded.ended_at,ended_by=excluded.ended_by
 """)
                 .params(
@@ -30,7 +30,8 @@ on conflict(org_id,user_id) do update set role=excluded.role,status=excluded.sta
                         role.name(),
                         status.name(),
                         status == MembershipStatus.ACTIVE,
-                        status == MembershipStatus.LEFT ? user.value() : null)
+                        status == MembershipStatus.LEFT ? user.value() : null,
+                        user.value())
                 .update();
     }
 

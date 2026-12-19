@@ -8,7 +8,9 @@ import com.lalo.identity.AccessPolicy;
 import com.lalo.identity.AuditEntry;
 import com.lalo.identity.Permission;
 import com.lalo.identity.SecurityAuditLog;
+import com.lalo.organizations.MemberName;
 import com.lalo.organizations.events.MemberJoined;
+import com.lalo.organizations.events.MemberNamesChanged;
 import com.lalo.organizations.events.MemberRemoved;
 import com.lalo.organizations.events.MemberRole;
 import com.lalo.organizations.events.MemberRoleChanged;
@@ -31,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MembershipService {
     private final OrganizationRepository organizations;
+    private final com.lalo.organizations.internal.membership.UsernameChooser chooser;
     private final MembershipRepository memberships;
     private final SecurityAuditLog audit;
     private final ApplicationEventPublisher events;
@@ -41,11 +44,13 @@ public class MembershipService {
     MembershipService(
             OrganizationLimits limits,
             OrganizationRepository organizations,
+            com.lalo.organizations.internal.membership.UsernameChooser chooser,
             MembershipRepository memberships,
             SecurityAuditLog audit,
             ApplicationEventPublisher events,
             AccessPolicy access) {
         this.organizations = organizations;
+        this.chooser = chooser;
         this.memberships = memberships;
         this.audit = audit;
         this.events = events;
@@ -102,12 +107,36 @@ public class MembershipService {
     /** Invitation acceptance and direct add must first lock the organization and recheck authority in this transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean join(OrgId org, UserId user, MemberRole role) {
+        return join(org, user, role, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean join(OrgId org, UserId user, MemberRole role, @org.jspecify.annotations.Nullable String requested) {
         organizations.lock(org).orElseThrow(IllegalStateException::new);
         if (memberships.findActive(org, user).isPresent()) return false; // milestone 9 decides the response
         if (memberships.activeCount(org) >= limits.maxMembers())
             throw new ApiException(OrganizationsErrorCode.MEMBER_LIMIT_REACHED);
-        memberships.upsertActive(org, user, role); // reuses an ended row: new joined_at, clears ended_*
+        var stored = memberships.storedNames(org, user);
+        String username = requested != null || stored.isEmpty()
+                ? chooser.choose(org, user, requested)
+                : stored.get().username();
+        memberships.upsertActive(org, user, role, username); // reuses an ended row: new joined_at, clears ended_*
         events.publishEvent(new MemberJoined(org, user, role));
         return true;
+    }
+
+    @Transactional
+    public MemberName updateOwnNames(UserId caller, OrgId org, NameChanges changes) {
+        lockAndCheck(org, caller, Permission.OWN_NAMES_UPDATE); // §8.8 lock, then a fresh check
+        var current = memberships.storedNames(org, caller).orElseThrow(); // active row
+        var next = changes.applyTo(current);
+        if (next.equals(current)) return current; // no write, event or audit
+        boolean renamed = !next.username().equals(current.username());
+        if (renamed && memberships.usernameTaken(org, next.username(), caller))
+            throw new ApiException(OrganizationsErrorCode.USERNAME_TAKEN);
+        memberships.updateNames(org, caller, next);
+        if (renamed) audit.append(new AuditEntry(MEMBER_USERNAME_CHANGED, org, caller, USER, caller.value(), Map.of()));
+        events.publishEvent(new MemberNamesChanged(org, caller));
+        return next;
     }
 }

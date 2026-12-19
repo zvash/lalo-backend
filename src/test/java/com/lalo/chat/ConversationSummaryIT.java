@@ -22,24 +22,22 @@ class ConversationSummaryIT extends SendFixture {
                 new org.springframework.jdbc.datasource.DataSourceTransactionManager(source));
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var pending = tx.execute(status -> {
-                jdbc.sql("lock table org.user_profile in access exclusive mode").update();
+                jdbc.sql("lock table chat.conversation in access exclusive mode")
+                        .update();
                 var response = pool.submit(this::detail);
                 await().until(() -> owner.sql(
-                                "select exists(select from pg_locks where relation='org.user_profile'::regclass and not granted)")
+                                "select exists(select from pg_locks where relation='chat.conversation'::regclass and not granted)")
                         .query(Boolean.class)
                         .single());
                 jdbc.sql(
-                                "update org.membership set status='LEFT',ended_at=now(),ended_by=user_id where org_id=? and user_id=?")
+                                "update org.membership set status='LEFT',ended_at=now(),ended_by=user_id,nickname='Changed' where org_id=? and user_id=?")
                         .params(org.value(), b.user.value())
-                        .update();
-                jdbc.sql("update org.user_profile set display_name='Changed' where user_id=?")
-                        .param(b.user.value())
                         .update();
                 return response;
             });
             var peer = pending.get().get("otherUser");
             assertThat(peer.get("status").asString()).isEqualTo("ACTIVE");
-            assertThat(peer.get("displayName").asString()).isNotEqualTo("Changed");
+            assertThat(peer.get("nickname").isNull()).isTrue();
             assertThat(detail().at("/otherUser/status").asString()).isEqualTo("REMOVED");
         }
     }
@@ -85,12 +83,21 @@ class ConversationSummaryIT extends SendFixture {
                 .body(Map.of("displayName", "Updated"))
                 .retrieve()
                 .toBodilessEntity();
-        assertThat(detail().at("/otherUser/displayName").asString()).isEqualTo("Updated");
+        assertThat(detail().get("otherUser").toString()).doesNotContain("Updated", "displayName");
+        b.client
+                .patch()
+                .uri("/v1/orgs/" + org.value() + "/members/me")
+                .headers(h -> h.setBearerAuth(b.token))
+                .body(Map.of("nickname", "Chosen"))
+                .retrieve()
+                .toBodilessEntity();
+        assertThat(detail().at("/otherUser/nickname").asString()).isEqualTo("Chosen");
         for (var state : List.of(LEFT, REMOVED)) {
             rows.put(org, b.user, MEMBER, state);
             var peer = detail().get("otherUser");
             assertThat(peer.get("status").asString()).isEqualTo("REMOVED");
-            assertThat(peer.get("displayName").isNull()).isTrue();
+            assertThat(peer.get("username").isNull()).isTrue();
+            assertThat(peer.get("nickname").isNull()).isTrue();
             body(a.get(path(org) + dm + "/messages"), 200);
         }
     }

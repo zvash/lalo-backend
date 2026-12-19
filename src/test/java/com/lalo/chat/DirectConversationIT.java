@@ -250,7 +250,7 @@ class DirectConversationIT {
             if (existing) {
                 var peer = (tools.jackson.databind.node.ObjectNode) first.get("otherUser");
                 peer.put("status", "REMOVED");
-                peer.putNull("displayName");
+                peer.putNull("username");
                 assertThat(body(reply, 200)).isEqualTo(first);
                 assertThat(body(a.get(path(org) + first.get("id").asString()), 200))
                         .isEqualTo(first);

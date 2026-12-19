@@ -40,6 +40,7 @@ public final class PermissionMatrix {
                 new Row("Make a member an Owner", Permission.ROLE_CHANGE, false, false),
                 new Row("Remove a Member", Permission.MEMBER_REMOVE, true, false),
                 new Row("Remove an Admin or an Owner", Permission.ADMIN_REMOVE, false, false),
+                new Row("Change own names", Permission.OWN_NAMES_UPDATE, true, true),
                 new Row("Leave the organization", Permission.ORG_LEAVE, true, true),
                 new Row("Read the security audit log", Permission.AUDIT_READ, true, false),
                 new Row("Start a DM, create a group and send messages", Permission.CHAT_USE, true, true),

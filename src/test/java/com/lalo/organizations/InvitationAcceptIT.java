@@ -154,4 +154,72 @@ class InvitationAcceptIT {
             }
         }
     }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("ORG-05 ORG-17 requested names on acceptance")
+    void requested() {
+        var invalid = request("a..b");
+        error(invalid, 400, "VALIDATION_FAILED");
+        assertThat(invalid.getHeaders().getCacheControl()).contains("no-store");
+        assertThat(invalid.getBody()).doesNotContain("instance");
+        var holder = new UserId(UUID.randomUUID());
+        for (var status : List.of(LEFT, REMOVED, ACTIVE)) {
+            rows.put(r.org, holder, MEMBER, status);
+            rows.jdbc()
+                    .sql("update org.membership set username='ines' where org_id=? and user_id=?")
+                    .params(r.org.value(), holder.value())
+                    .update();
+            if (status == ACTIVE) rows.put(r.org, r.user, OWNER, LEFT);
+            error(request("INES"), 409, "USERNAME_TAKEN");
+            assertThat(offers.status(id)).isEqualTo("PENDING");
+            assertThat(rows.jdbc()
+                            .sql(
+                                    "select count(*) from iam.security_audit_log where target_id=? and action='INVITATION_ACCEPTED'")
+                            .param(id)
+                            .query(Integer.class)
+                            .single())
+                    .isZero();
+        }
+        assertThat(expect(request(" ANA "), 200).get("username").asString()).isEqualTo("ana");
+        for (String next : List.of("ana", "renamed")) {
+            expect(guest.leave(r.path), 204);
+            offer("MEMBER");
+            assertThat(expect(request(next), 200).get("username").asString()).isEqualTo(next);
+        }
+        offer("MEMBER");
+        for (int i = 0; i < 2; i++)
+            assertThat(expect(request("ines"), 200).get("username").asString()).isEqualTo("renamed");
+    }
+
+    org.springframework.http.ResponseEntity<String> request(String username) {
+        return guest.send("POST", preview + "/accept", Map.of("username", username), null);
+    }
+
+    @Test
+    void optionalBody() {
+        expect(guest.send("POST", preview + "/accept", Map.of(), null), 200);
+        expect(guest.send("POST", preview + "/accept", Collections.singletonMap("username", null), null), 200);
+    }
+
+    @Test
+    void optionalJsonMediaType() {
+        var plain = guest.client
+                .post()
+                .uri(preview + "/accept")
+                .headers(h -> h.setBearerAuth(guest.token))
+                .contentType(org.springframework.http.MediaType.TEXT_PLAIN)
+                .body("plain")
+                .retrieve()
+                .toEntity(String.class);
+        error(plain, 415, "UNSUPPORTED_MEDIA_TYPE");
+        var empty = guest.client
+                .post()
+                .uri(preview + "/accept")
+                .headers(h -> h.setBearerAuth(guest.token))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body("")
+                .retrieve()
+                .toEntity(String.class);
+        expect(empty, 200);
+    }
 }

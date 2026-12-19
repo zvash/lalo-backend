@@ -1,0 +1,10 @@
+package com.lalo.organizations;
+
+import org.jspecify.annotations.Nullable;
+
+public record MemberName(String username, @Nullable String nickname) {
+    @Override
+    public String toString() {
+        return "MemberName[redacted]";
+    }
+}

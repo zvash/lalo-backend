@@ -39,7 +39,8 @@ record UpdateMeRequest(
         @Schema(
                 types = {"string", "null"},
                 maxLength = 35,
-                description = "A BCP 47 language tag.")
+                description =
+                        "A BCP 47 language tag stored for later use. Phase 1 apps and backend text are English for every value.")
         @LanguageTag
         @Nullable
         String locale) {

@@ -103,6 +103,18 @@
       }
     },
     "schemas" : {
+      "AcceptInvitationRequest" : {
+        "properties" : {
+          "username" : {
+            "description" : "Optional. Use letters a-z and digits with single dots, underscores or hyphens between them. If omitted, we keep your stored username or generate one.",
+            "maxLength" : 32,
+            "minLength" : 3,
+            "pattern" : "[a-z0-9]+([._-][a-z0-9]+)*",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "AddMembersRequest" : {
         "properties" : {
           "userIds" : {
@@ -118,10 +130,38 @@
         "required" : [ "userIds" ],
         "type" : "object"
       },
+      "AddMembersResponse" : {
+        "properties" : {
+          "added" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "alreadyMembers" : {
+            "items" : {
+              "format" : "uuid",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "memberCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "seq" : {
+            "description" : "Sequence of the system message. Null when nobody was added.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "AuditEntryResponse" : {
         "properties" : {
           "action" : {
-            "description" : "Known actions include ORGANIZATION_CREATED, ORGANIZATION_SLUG_CHANGED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
+            "description" : "Known actions include ORGANIZATION_CREATED, ORGANIZATION_SLUG_CHANGED, MEMBER_ROLE_CHANGED, MEMBER_LEFT, MEMBER_USERNAME_CHANGED, MEMBER_REMOVED, INVITATION_CREATED, INVITATION_RESENT, INVITATION_REVOKED and INVITATION_ACCEPTED. Accept new values.",
             "pattern" : "^[A-Z][A-Z0-9_]{0,63}$",
             "type" : "string"
           },
@@ -275,6 +315,13 @@
             "minLength" : 3,
             "pattern" : "[a-z0-9]+(-[a-z0-9]+)*",
             "type" : "string"
+          },
+          "username" : {
+            "description" : "Optional. Use letters a-z and digits with single dots, underscores or hyphens between them. If omitted, we keep your stored username or generate one.",
+            "maxLength" : 32,
+            "minLength" : 3,
+            "pattern" : "[a-z0-9]+([._-][a-z0-9]+)*",
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "name", "slug" ],
@@ -299,6 +346,20 @@
           "items" : {
             "items" : {
               "$ref" : "#/components/schemas/ConversationResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CursorPageGroupMemberResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GroupMemberResponse"
             },
             "type" : "array"
           },
@@ -374,6 +435,33 @@
           }
         },
         "required" : [ "field", "message", "reason" ],
+        "type" : "object"
+      },
+      "GroupMemberResponse" : {
+        "properties" : {
+          "joinedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
+          "role" : {
+            "enum" : [ "CREATOR", "MEMBER" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "REMOVED" ],
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
+            "type" : [ "string", "null" ]
+          }
+        },
         "type" : "object"
       },
       "InvitationPreviewResponse" : {
@@ -500,6 +588,7 @@
             "type" : "string"
           },
           "locale" : {
+            "description" : "A BCP 47 language tag stored for later use. Phase 1 apps and backend text are English for every value.",
             "type" : "string"
           },
           "memberships" : {
@@ -542,19 +631,35 @@
         },
         "type" : "object"
       },
+      "MemberNamesResponse" : {
+        "properties" : {
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MemberResponse" : {
+        "description" : "Show the nickname or @username when no nickname is visible. Isolate each name. Never use profile names here.",
         "properties" : {
           "details" : {
             "$ref" : "#/components/schemas/MemberDetailsResponse"
           },
-          "displayName" : {
-            "type" : "string"
-          },
-          "fullName" : {
-            "type" : "string"
+          "nickname" : {
+            "type" : [ "string", "null" ]
           },
           "userId" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
             "type" : "string"
           }
         },
@@ -687,6 +792,9 @@
           "name" : {
             "type" : "string"
           },
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
           "orgId" : {
             "format" : "uuid",
             "type" : "string"
@@ -696,6 +804,9 @@
             "type" : "string"
           },
           "slug" : {
+            "type" : "string"
+          },
+          "username" : {
             "type" : "string"
           }
         },
@@ -740,11 +851,17 @@
           "name" : {
             "type" : "string"
           },
+          "nickname" : {
+            "type" : [ "string", "null" ]
+          },
           "role" : {
             "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
             "type" : "string"
           },
           "slug" : {
+            "type" : "string"
+          },
+          "username" : {
             "type" : "string"
           }
         },
@@ -752,7 +869,7 @@
       },
       "PersonResponse" : {
         "properties" : {
-          "displayName" : {
+          "nickname" : {
             "type" : [ "string", "null" ]
           },
           "status" : {
@@ -763,6 +880,9 @@
           "userId" : {
             "format" : "uuid",
             "type" : "string"
+          },
+          "username" : {
+            "type" : [ "string", "null" ]
           }
         },
         "type" : "object"
@@ -890,7 +1010,7 @@
             "type" : [ "string", "null" ]
           },
           "locale" : {
-            "description" : "A BCP 47 language tag.",
+            "description" : "A BCP 47 language tag stored for later use. Phase 1 apps and backend text are English for every value.",
             "maxLength" : 35,
             "type" : [ "string", "null" ]
           },
@@ -916,6 +1036,24 @@
             "maxLength" : 40,
             "minLength" : 3,
             "pattern" : "[a-z0-9]+(-[a-z0-9]+)*",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "UpdateOwnNamesRequest" : {
+        "description" : "Missing and null fields stay unchanged. An empty or blank nickname removes it.",
+        "properties" : {
+          "nickname" : {
+            "description" : "2 to 100 characters in any language and direction. Show it in its own bidirectional isolate. Use @username when nothing is visible. Empty removes it (ORG-18).",
+            "maxLength" : 100,
+            "pattern" : "[^\\u2028\\u2029]*",
+            "type" : [ "string", "null" ]
+          },
+          "username" : {
+            "maxLength" : 32,
+            "minLength" : 3,
+            "pattern" : "[a-z0-9]+([._-][a-z0-9]+)*",
             "type" : [ "string", "null" ]
           }
         },
@@ -1051,6 +1189,15 @@
             "type" : "string"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AcceptInvitationRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -1096,7 +1243,7 @@
                 }
               }
             },
-            "description" : "INVITATION_ALREADY_USED or MEMBER_LIMIT_REACHED This can also mean PROFILE_EMAIL_CONFLICT."
+            "description" : "INVITATION_ALREADY_USED, MEMBER_LIMIT_REACHED or USERNAME_TAKEN This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "410" : {
             "content" : {
@@ -1107,6 +1254,9 @@
               }
             },
             "description" : "INVITATION_EXPIRED"
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
           },
           "500" : {
             "$ref" : "#/components/responses/INTERNAL_ERROR"
@@ -1923,6 +2073,16 @@
           "required" : true
         },
         "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
           "400" : {
             "$ref" : "#/components/responses/VALIDATION_FAILED"
           },
@@ -2059,6 +2219,16 @@
           }
         } ],
         "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageGroupMemberResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
           "400" : {
             "$ref" : "#/components/responses/VALIDATION_FAILED"
           },
@@ -2130,6 +2300,16 @@
           "required" : true
         },
         "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AddMembersResponse"
+                }
+              }
+            },
+            "description" : "Success."
+          },
           "400" : {
             "$ref" : "#/components/responses/VALIDATION_FAILED"
           },
@@ -3217,6 +3397,105 @@
         },
         "tags" : [ "member-controller" ],
         "x-lalo-permission" : "ORG_READ"
+      }
+    },
+    "/v1/orgs/{orgId}/members/me" : {
+      "patch" : {
+        "description" : "Requires the OWN_NAMES_UPDATE permission (Owner, Admin, Member).",
+        "operationId" : "updateOwnNames",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateOwnNamesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberNamesResponse"
+                }
+              }
+            },
+            "description" : "Your names in this organization."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "USERNAME_TAKEN This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "415" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "UNSUPPORTED_MEDIA_TYPE"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "member-controller" ],
+        "x-lalo-permission" : "OWN_NAMES_UPDATE"
       }
     },
     "/v1/orgs/{orgId}/members/{userId}" : {

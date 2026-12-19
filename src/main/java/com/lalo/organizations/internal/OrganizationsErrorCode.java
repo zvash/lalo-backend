@@ -14,6 +14,7 @@ public enum OrganizationsErrorCode implements ErrorCode {
     MEMBER_NOT_FOUND(404, "We could not find this member."),
     LAST_OWNER(409, "An organization needs at least one Owner."),
     MEMBER_LIMIT_REACHED(409, "This organization has reached its member limit."),
+    USERNAME_TAKEN(409, "This username is already in use."),
     SLUG_TAKEN(409, "This short name is already in use.");
     private final int httpStatus;
     private final String title;

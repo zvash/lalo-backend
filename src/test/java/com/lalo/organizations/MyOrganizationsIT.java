@@ -54,6 +54,11 @@ class MyOrganizationsIT {
         for (var response : List.of(r.get("/v1/me"), r.patch("/v1/me", Map.of("fullName", "Changed")))) {
             var array = expect(response, 200).get("memberships");
             assertThat(array).hasSize(2);
+            for (var item : array) {
+                assertThat(item.get("username").asString()).startsWith("fx-");
+                assertThat(item.get("nickname").isNull()).isTrue();
+            }
+            assertThat(page.at("/items/0").has("username")).isFalse();
             assertThat(array.at("/0/orgId").asString()).isEqualTo(a.value().toString());
             assertThat(array.at("/1/orgId").asString()).isEqualTo(b.value().toString());
         }

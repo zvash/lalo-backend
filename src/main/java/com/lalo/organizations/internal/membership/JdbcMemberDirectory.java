@@ -68,9 +68,9 @@ class JdbcMemberDirectory implements MemberDirectory {
         return ids.isEmpty() ? Map.of() : memberships.activeSince(org, ids);
     }
 
-    public Map<UserId, String> displayNames(OrgId org, Collection<UserId> users) {
+    public Map<UserId, com.lalo.organizations.MemberName> memberNames(OrgId org, Collection<UserId> users) {
         var ids = batch(users);
-        return ids.isEmpty() ? Map.of() : memberships.displayNames(org, ids);
+        return ids.isEmpty() ? Map.of() : memberships.memberNames(org, ids);
     }
 
     public Stream<DirectoryMember> streamMembers(OrgId orgId) {
