@@ -80,7 +80,17 @@ public final class SmokeChecks implements AutoCloseable {
         var before = mail.ids(email);
         try (var pages = new KeycloakPages(target, target.signup)) {
             pages.register(email, password, role + " " + run);
-            if (target.login == null) tokens.login(email, password, true);
+            if (target.login == null) {
+                tokens.login(email, password, true);
+                // Let Keycloak finish recording the deliberate rejection before the verification
+                // action updates the password. The local realm checks rapid logins over one second.
+                try {
+                    Thread.sleep(1100);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Registration interrupted", interrupted);
+                }
+            }
             pages.verify(mail.link(email, before, "Verify email", action), password);
         }
         var registration = step;

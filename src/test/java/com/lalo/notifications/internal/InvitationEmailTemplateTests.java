@@ -59,4 +59,18 @@ Lalo
                     .doesNotContain(bad);
         }
     }
+
+    @Test
+    void languages() throws Exception {
+        for (var sample : java.util.List.of(
+                "سلام \u200fدنیا\u200f",
+                "\u2067مرحبا\u2069 hello \u2066abc\u2069",
+                "\u202bשלום\u202c 42",
+                "👩‍💻 آرش",
+                "۱\u200e۲")) {
+            var email = template.render(link(sample, "DisplayCanary"), "test");
+            assertThat(email.getContent().toString())
+                    .contains("DisplayCanary invited you to join " + sample + " on Lalo.");
+        }
+    }
 }

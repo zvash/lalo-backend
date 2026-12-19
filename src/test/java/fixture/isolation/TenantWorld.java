@@ -42,6 +42,8 @@ public final class TenantWorld {
                                 "Acme Design " + run,
                                 "slug",
                                 "acme-" + run,
+                                "username",
+                                "o-" + run,
                                 "description",
                                 "isolation-canary-" + UUID.randomUUID()))
                 .expect(201);
@@ -53,6 +55,16 @@ public final class TenantWorld {
                 .get("id")
                 .asString();
         join(OLIVIA, a, INES, "MEMBER");
+        for (var actor : List.of(OLIVIA, INES)) {
+            var names = http.send(
+                            actor,
+                            "PATCH",
+                            "/v1/orgs/" + a + "/members/me",
+                            Map.of("nickname", "Nick" + actor.name() + run))
+                    .expect(200);
+            for (String key : List.of("username", "nickname"))
+                markers.put(names.get(key).asString(), "member " + key);
+        }
         join(OLIVIA, a, MEHMET, "MEMBER");
         join(OLIVIA, a, SARA, "ADMIN");
         join(OLIVIA, a, AHMED, "ADMIN");
@@ -156,7 +168,11 @@ public final class TenantWorld {
 
     public void join(Actor owner, String org, Actor actor, String role) {
         var invite = invite(owner, org, profiles.get(actor).get("email").asString(), role);
-        http.send(actor, "POST", "/v1/invitations/" + invite.token + "/accept", null)
+        http.send(
+                        actor,
+                        "POST",
+                        "/v1/invitations/" + invite.token + "/accept",
+                        actor == INES && org.equals(a) ? Map.of("username", "i-" + run) : null)
                 .expect(200);
         if (actor == AHMED)
             http.send(owner, "PATCH", "/v1/orgs/" + org + "/members/" + id(actor), Map.of("role", "OWNER"))

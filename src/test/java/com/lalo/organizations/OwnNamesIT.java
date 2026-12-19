@@ -21,7 +21,7 @@ class OwnNamesIT extends JoinNameFixture {
     @Test
     void update() {
         String path = r.path + "/members/me";
-        String nick = "احمد‏⁧سلام⁩👩‍💻";
+        String nick = "احمد\u200f\u2067سلام\u2069👩‍💻";
         var original = expect(r.patch(path, Map.of("username", " ANA ", "nickname", nick)), 200);
         assertThat(original.get("username").asString()).isEqualTo("ana");
         assertThat(original.get("nickname").asString()).isEqualTo(nick);
