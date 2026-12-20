@@ -13,6 +13,10 @@ import com.lalo.shared.NotIdempotent;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.RateLimited;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.UUID;
@@ -35,6 +39,19 @@ class OrganizationController {
 
     @Operation(
             description = "Creates an organization with the caller as Owner. A duplicate slug returns 409 SLUG_TAKEN.")
+    @ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true)
+    @ApiResponse(
+            responseCode = "409",
+            description = "SLUG_TAKEN or IDEMPOTENCY_KEY_IN_USE.",
+            headers =
+                    @Header(
+                            name = "Retry-After",
+                            description = "Seconds to wait before retrying.",
+                            schema = @Schema(type = "integer", format = "int32", minimum = "1")),
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
     @ResponseStatus(HttpStatus.CREATED)
     @PostMapping(path = "/v1/orgs", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Idempotent(replayAccess = OrganizationReplayAccess.class)
@@ -58,6 +75,14 @@ class OrganizationController {
         return OrganizationResponse.of(organizations.get(me.userId(), new OrgId(orgId)));
     }
 
+    @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+    @ApiResponse(
+            responseCode = "409",
+            description = "SLUG_TAKEN.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.ORG_UPDATE)
     @PatchMapping(path = "/v1/orgs/{orgId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     OrganizationResponse update(
@@ -65,6 +90,14 @@ class OrganizationController {
         return OrganizationResponse.of(organizations.update(me.userId(), new OrgId(orgId), request.changes()));
     }
 
+    @ApiResponse(responseCode = "204", description = "No Content")
+    @ApiResponse(
+            responseCode = "409",
+            description = "LAST_OWNER.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.ORG_LEAVE)
     @NotIdempotent(reason = "A repeated leave gets 403 NOT_A_MEMBER from the permission check.")
     @PostMapping("/v1/orgs/{orgId}/leave")

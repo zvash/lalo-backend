@@ -444,6 +444,7 @@
             "type" : "string"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "role" : {
@@ -634,6 +635,7 @@
       "MemberNamesResponse" : {
         "properties" : {
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "userId" : {
@@ -647,12 +649,13 @@
         "type" : "object"
       },
       "MemberResponse" : {
-        "description" : "Show the nickname or @username when no nickname is visible. Isolate each name. Never use profile names here.",
+        "description" : "Show the nickname, or @username when the nickname is null or has fewer than 2 visible characters. Isolate each name. Never use profile names here.",
         "properties" : {
           "details" : {
             "$ref" : "#/components/schemas/MemberDetailsResponse"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "userId" : {
@@ -793,6 +796,7 @@
             "type" : "string"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "orgId" : {
@@ -852,6 +856,7 @@
             "type" : "string"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "role" : {
@@ -870,6 +875,7 @@
       "PersonResponse" : {
         "properties" : {
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "status" : {
@@ -1045,7 +1051,7 @@
         "description" : "Missing and null fields stay unchanged. An empty or blank nickname removes it.",
         "properties" : {
           "nickname" : {
-            "description" : "2 to 100 characters in any language and direction. Show it in its own bidirectional isolate. Use @username when nothing is visible. Empty removes it (ORG-18).",
+            "description" : "2 to 100 characters in any language and direction. Empty removes it (ORG-18). Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "maxLength" : 100,
             "pattern" : "[^\\u2028\\u2029]*",
             "type" : [ "string", "null" ]
@@ -1288,9 +1294,6 @@
           "403" : {
             "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
           },
-          "404" : {
-            "$ref" : "#/components/responses/NOT_FOUND"
-          },
           "409" : {
             "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
           },
@@ -1331,9 +1334,6 @@
           },
           "403" : {
             "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
-          },
-          "404" : {
-            "$ref" : "#/components/responses/NOT_FOUND"
           },
           "409" : {
             "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
@@ -1394,9 +1394,6 @@
           "403" : {
             "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
           },
-          "404" : {
-            "$ref" : "#/components/responses/NOT_FOUND"
-          },
           "409" : {
             "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
           },
@@ -1449,9 +1446,6 @@
           "403" : {
             "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
           },
-          "404" : {
-            "$ref" : "#/components/responses/NOT_FOUND"
-          },
           "409" : {
             "content" : {
               "application/problem+json" : {
@@ -1460,7 +1454,7 @@
                 }
               }
             },
-            "description" : "A request with this key is still running. This can also mean PROFILE_EMAIL_CONFLICT.",
+            "description" : "SLUG_TAKEN or IDEMPOTENCY_KEY_IN_USE. This can also mean PROFILE_EMAIL_CONFLICT.",
             "headers" : {
               "Retry-After" : {
                 "description" : "Seconds to wait before retrying.",
@@ -1469,7 +1463,8 @@
                   "format" : "int32",
                   "minimum" : 1,
                   "type" : "integer"
-                }
+                },
+                "style" : "simple"
               }
             }
           },
@@ -1608,7 +1603,14 @@
             "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "SLUG_TAKEN. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "413" : {
             "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
@@ -3305,7 +3307,14 @@
             "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "LAST_OWNER. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "500" : {
             "$ref" : "#/components/responses/INTERNAL_ERROR"
@@ -3534,10 +3543,24 @@
             "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
           },
           "404" : {
-            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "MEMBER_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "CANNOT_REMOVE_SELF or LAST_OWNER. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "500" : {
             "$ref" : "#/components/responses/INTERNAL_ERROR"
@@ -3598,10 +3621,24 @@
             "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
           },
           "404" : {
-            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "MEMBER_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "LAST_OWNER. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "413" : {
             "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
@@ -3636,9 +3673,6 @@
           },
           "403" : {
             "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
-          },
-          "404" : {
-            "$ref" : "#/components/responses/NOT_FOUND"
           },
           "409" : {
             "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
