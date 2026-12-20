@@ -64,6 +64,21 @@ class MemberController {
         return members.page(org, details ? status : MemberStatus.ACTIVE, query, row -> MemberResponse.of(row, details));
     }
 
+    @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+    @ApiResponse(
+            responseCode = "404",
+            description = "MEMBER_NOT_FOUND.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @ApiResponse(
+            responseCode = "409",
+            description = "LAST_OWNER.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.ROLE_CHANGE)
     @PatchMapping(path = "/v1/orgs/{orgId}/members/{userId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     MemberResponse changeRole(
@@ -75,6 +90,21 @@ class MemberController {
                 service.changeRole(me.userId(), new OrgId(orgId), parseUser(userId), request.role()), true);
     }
 
+    @ApiResponse(responseCode = "204", description = "No Content")
+    @ApiResponse(
+            responseCode = "404",
+            description = "MEMBER_NOT_FOUND.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @ApiResponse(
+            responseCode = "409",
+            description = "CANNOT_REMOVE_SELF or LAST_OWNER.",
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.MEMBER_REMOVE)
     @DeleteMapping("/v1/orgs/{orgId}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

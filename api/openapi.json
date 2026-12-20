@@ -1460,7 +1460,7 @@
                 }
               }
             },
-            "description" : "A request with this key is still running. This can also mean PROFILE_EMAIL_CONFLICT.",
+            "description" : "SLUG_TAKEN or IDEMPOTENCY_KEY_IN_USE. This can also mean PROFILE_EMAIL_CONFLICT.",
             "headers" : {
               "Retry-After" : {
                 "description" : "Seconds to wait before retrying.",
@@ -1469,7 +1469,8 @@
                   "format" : "int32",
                   "minimum" : 1,
                   "type" : "integer"
-                }
+                },
+                "style" : "simple"
               }
             }
           },
@@ -1608,7 +1609,14 @@
             "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "SLUG_TAKEN. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "413" : {
             "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
@@ -3305,7 +3313,14 @@
             "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "LAST_OWNER. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "500" : {
             "$ref" : "#/components/responses/INTERNAL_ERROR"
@@ -3534,10 +3549,24 @@
             "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
           },
           "404" : {
-            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "MEMBER_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "CANNOT_REMOVE_SELF or LAST_OWNER. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "500" : {
             "$ref" : "#/components/responses/INTERNAL_ERROR"
@@ -3598,10 +3627,24 @@
             "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
           },
           "404" : {
-            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "MEMBER_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
           },
           "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "LAST_OWNER. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "413" : {
             "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
