@@ -22,6 +22,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
@@ -29,6 +30,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProp
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.method.HandlerMethod;
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnBooleanProperty("springdoc.api-docs.enabled")
@@ -83,6 +86,10 @@ class OpenApiConfiguration implements OpenApiCustomizer {
         return (operation, handler) -> {
             for (var error : ERRORS) {
                 if (error == PAYLOAD_TOO_LARGE && operation.getRequestBody() == null) {
+                    continue;
+                }
+                // NOT_FOUND covers unknown routes. A fixed path has no resource ID to look up.
+                if (error == NOT_FOUND && !hasPathVariable(handler)) {
                     continue;
                 }
                 operation
@@ -150,5 +157,10 @@ class OpenApiConfiguration implements OpenApiCustomizer {
                 .addProperty("field", new StringSchema())
                 .addProperty("reason", new StringSchema())
                 .addProperty("message", new StringSchema());
+    }
+
+    private static boolean hasPathVariable(HandlerMethod handler) {
+        return Arrays.stream(handler.getMethodParameters())
+                .anyMatch(parameter -> parameter.hasParameterAnnotation(PathVariable.class));
     }
 }

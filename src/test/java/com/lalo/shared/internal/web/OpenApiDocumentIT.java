@@ -148,13 +148,13 @@ class OpenApiDocumentIT {
         var paths = document.get("paths");
         var responses = paths.get("/v1/probe/groups").at("/post/responses");
         assertProblemSchema(document, responses.get("400"), "ValidationProblem");
-        for (var status : List.of("401", "404", "413", "500")) {
+        for (var status : List.of("401", "413", "500")) {
             assertProblemSchema(document, responses.get(status), "Problem");
         }
-        assertThat(paths.get("/v1/probe/conversations/{id}")
-                        .at("/get/responses")
-                        .has("413"))
-                .isFalse();
+        assertThat(responses.has("404")).isFalse();
+        var conversation = paths.get("/v1/probe/conversations/{id}").at("/get/responses");
+        assertProblemSchema(document, conversation.get("404"), "Problem");
+        assertThat(conversation.has("413")).isFalse();
     }
 
     @Test
