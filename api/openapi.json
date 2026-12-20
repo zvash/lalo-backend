@@ -444,6 +444,7 @@
             "type" : "string"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "role" : {
@@ -634,6 +635,7 @@
       "MemberNamesResponse" : {
         "properties" : {
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "userId" : {
@@ -647,12 +649,13 @@
         "type" : "object"
       },
       "MemberResponse" : {
-        "description" : "Show the nickname or @username when no nickname is visible. Isolate each name. Never use profile names here.",
+        "description" : "Show the nickname, or @username when the nickname is null or has fewer than 2 visible characters. Isolate each name. Never use profile names here.",
         "properties" : {
           "details" : {
             "$ref" : "#/components/schemas/MemberDetailsResponse"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "userId" : {
@@ -793,6 +796,7 @@
             "type" : "string"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "orgId" : {
@@ -852,6 +856,7 @@
             "type" : "string"
           },
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "role" : {
@@ -870,6 +875,7 @@
       "PersonResponse" : {
         "properties" : {
           "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "status" : {
@@ -1045,7 +1051,7 @@
         "description" : "Missing and null fields stay unchanged. An empty or blank nickname removes it.",
         "properties" : {
           "nickname" : {
-            "description" : "2 to 100 characters in any language and direction. Show it in its own bidirectional isolate. Use @username when nothing is visible. Empty removes it (ORG-18).",
+            "description" : "2 to 100 characters in any language and direction. Empty removes it (ORG-18). Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "maxLength" : 100,
             "pattern" : "[^\\u2028\\u2029]*",
             "type" : [ "string", "null" ]

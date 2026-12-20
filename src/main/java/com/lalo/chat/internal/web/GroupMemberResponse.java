@@ -3,6 +3,7 @@ package com.lalo.chat.internal.web;
 import com.lalo.chat.internal.conversation.Person;
 import com.lalo.chat.internal.group.GroupMembers;
 import com.lalo.chat.internal.group.GroupRole;
+import com.lalo.shared.NameDocs;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -10,7 +11,13 @@ import org.jspecify.annotations.Nullable;
 record GroupMemberResponse(
         UUID userId,
         @Schema(types = {"string", "null"}) @Nullable String username,
-        @Schema(types = {"string", "null"}) @Nullable String nickname,
+
+        @Schema(
+                types = {"string", "null"},
+                description = NameDocs.NICKNAME)
+        @Nullable
+        String nickname,
+
         Person.Status status,
         GroupRole role,
         java.time.Instant joinedAt) {
