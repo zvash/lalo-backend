@@ -36,6 +36,10 @@ class JdbcMemberDirectory implements MemberDirectory {
         return organizations.lockShared(org);
     }
 
+    public boolean isActiveOrganization(OrgId org) {
+        return organizations.isActive(org);
+    }
+
     public boolean isActiveMember(OrgId org, UserId user) {
         return memberships
                 .find(org, user)

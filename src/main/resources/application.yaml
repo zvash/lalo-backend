@@ -94,6 +94,10 @@ logging:
     "[org.springframework.modulith.events.support.CompletionRegisteringAdvisor$CompletionRegisteringMethodInterceptor]": WARN
     org.springframework.jdbc: INFO
     org.postgresql: INFO
+    # Transport diagnostics can include authorization headers and complete bulk documents.
+    org.apache.hc.client5.http.wire: "OFF"
+    org.apache.hc.client5.http.headers: "OFF"
+    org.opensearch.client: WARN
     org.springframework.security: INFO
     org.springframework.web: INFO
     # With static mappings off, this MVC logger would print raw paths for unmatched requests.

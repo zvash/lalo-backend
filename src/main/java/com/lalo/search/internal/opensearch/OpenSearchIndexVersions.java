@@ -2,6 +2,7 @@ package com.lalo.search.internal.opensearch;
 
 import com.lalo.search.internal.index.IndexKind;
 import com.lalo.search.internal.index.IndexVersions;
+import com.lalo.search.internal.index.SearchUnavailableException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -75,16 +76,19 @@ class OpenSearchIndexVersions implements IndexVersions {
 
     @Override
     public void refresh(IndexKind kind, int version) {
-        gate.call(() -> client.indices().refresh(refresh -> refresh.index(kind.index(version))));
+        var response = gate.call(() -> client.indices().refresh(refresh -> refresh.index(kind.index(version))));
+        if (response.shards().failed() != 0)
+            throw new SearchUnavailableException("The search index refresh did not finish");
     }
 
     /** Both actions apply together, so a search never sees zero or two versions. */
     @Override
     public void publish(IndexKind kind, int version) {
-        gate.call(() -> client.indices().updateAliases(update -> update.actions(action -> action.remove(
+        var response = gate.call(() -> client.indices().updateAliases(update -> update.actions(action -> action.remove(
                         remove -> remove.index(kind.alias() + "-v*").alias(kind.alias())))
                 .actions(action ->
                         action.add(add -> add.index(kind.index(version)).alias(kind.alias())))));
+        if (!response.acknowledged()) throw new SearchUnavailableException("The alias change was not confirmed");
     }
 
     @Override

@@ -33,6 +33,13 @@ public class OrganizationRepository {
         this.jdbc = jdbc;
     }
 
+    public boolean isActive(OrgId org) {
+        return jdbc.sql("select exists(select 1 from org.organization where id = ? and status = 'ACTIVE')")
+                .param(org.value())
+                .query(Boolean.class)
+                .single();
+    }
+
     public boolean insert(OrgId id, NewOrganization org, UserId creator) {
         return jdbc.sql("""
             insert into org.organization (id, slug, name, description, created_by)

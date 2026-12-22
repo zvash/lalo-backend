@@ -5,9 +5,12 @@ import static com.lalo.identity.spi.OrganizationRole.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.lalo.chat.events.MessagePosted;
 import com.lalo.organizations.events.*;
 import com.lalo.shared.*;
+import com.lalo.shared.ConversationId;
 import fixture.search.SearchEngine;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.DisplayName;
@@ -129,5 +132,17 @@ class MemberIndexingIT extends SearchFixture {
         assertThat(engine.all(MEMBERS, org)).isEmpty();
         assertThat(engine.all(MESSAGES, org)).isEmpty();
         assertThat(engine.all(MEMBERS, other)).hasSize(1);
+
+        // A delayed Chat signal can still find the source row before Chat finishes purging.
+        owner.sql("update org.organization set status='DELETING',deleted_at=now() where id=?")
+                .param(org.value())
+                .update();
+        probe.publish(new MessagePosted(
+                message, new ConversationId(dm), org, 1, 1, a.user, List.of(a.user, b.user), "control", Instant.now()));
+        awaitIndexed();
+        assertThat(engine.document(MESSAGES, org, message.toString())
+                        .get("found")
+                        .asBoolean())
+                .isFalse();
     }
 }

@@ -3,7 +3,6 @@ package com.lalo.search.internal.indexing;
 import com.lalo.chat.MessageExport;
 import com.lalo.organizations.MemberDirectory;
 import com.lalo.search.internal.index.IndexKind;
-import com.lalo.search.internal.index.IndexWrite;
 import com.lalo.search.internal.index.MissingIndexException;
 import com.lalo.search.internal.index.SearchIndex;
 import com.lalo.search.internal.rebuild.IndexLifecycle;
@@ -55,7 +54,7 @@ class Indexer {
     void message(OrgId org, ConversationId conversation, UUID message) {
         // A purged message is gone from PostgreSQL. GroupPurged and OrganizationDeleted remove its document.
         write(IndexKind.MESSAGES, versions -> messages.find(org, conversation, message)
-                .ifPresent(stored -> index.write(IndexKind.MESSAGES, versions, List.of(IndexWrite.of(org, stored)))));
+                .ifPresent(stored -> reindexer.writeMessages(org, versions, List.of(stored))));
     }
 
     void purge(OrgId org) {

@@ -11,12 +11,13 @@ import com.lalo.search.internal.store.IndexStateRepository;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Gatherers;
-import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -63,45 +64,65 @@ public class OrganizationReindexer {
                 .map(member -> IndexWrite.put(org, member, version))
                 .orElseGet(() -> IndexWrite.remove(org, user, version));
         index.write(IndexKind.MEMBERS, versions, List.of(change));
+        if (change.document() != null) checkOrganization(org, IndexKind.MEMBERS, versions);
     }
 
     /** Returns the users that it wrote. */
     Set<UserId> members(OrgId org, List<Integer> versions, Runnable heartbeat) {
         long version = states.nextDocumentVersion();
         var written = new HashSet<UserId>();
-        write(
-                IndexKind.MEMBERS,
-                versions,
-                directory.streamMembers(org).map(member -> {
+        directory
+                .streamMembers(org)
+                .map(member -> {
                     written.add(member.userId());
                     return IndexWrite.put(org, member, version);
-                }),
-                heartbeat);
+                })
+                .gather(Gatherers.windowFixed(batchSize))
+                .forEachOrdered(batch -> {
+                    index.write(IndexKind.MEMBERS, versions, batch);
+                    checkOrganization(org, IndexKind.MEMBERS, versions);
+                    heartbeat.run();
+                });
         return written;
     }
 
-    /** {@code withDeleted} also sends deletes for deleted messages. A new index does not need them. */
-    void messages(
-            OrgId org,
-            @Nullable Instant from,
-            @Nullable Instant to,
-            boolean withDeleted,
-            List<Integer> versions,
-            Runnable heartbeat) {
-        Stream<ExportedMessage> stored = messages.stream(org, from, to);
-        write(
-                IndexKind.MESSAGES,
-                versions,
-                (withDeleted ? stored : stored.filter(message -> !message.deleted()))
-                        .map(message -> IndexWrite.of(org, message)),
-                heartbeat);
-    }
-
-    /** Never call iterator() here: on these nested streams it would load the whole organization into memory. */
-    private void write(IndexKind kind, List<Integer> versions, Stream<IndexWrite> changes, Runnable heartbeat) {
-        changes.gather(Gatherers.windowFixed(batchSize)).forEachOrdered(batch -> {
-            index.write(kind, versions, batch);
+    void messages(OrgId org, @Nullable Instant from, @Nullable Instant to, List<Integer> versions, Runnable heartbeat) {
+        // Include tombstones on resume, even when the previous worker stopped after a bulk write.
+        messages.stream(org, from, to).gather(Gatherers.windowFixed(batchSize)).forEachOrdered(batch -> {
+            writeMessages(org, versions, batch);
             heartbeat.run();
         });
+    }
+
+    /** Live and bulk writes share the same check. A slow write can outlive an engine delete marker. */
+    public void writeMessages(OrgId org, List<Integer> versions, List<ExportedMessage> batch) {
+        if (!directory.isActiveOrganization(org)) return;
+        // A buffered page can already be stale. Never send text we know has been deleted.
+        var candidates = batch.stream().filter(message -> !message.deleted()).toList();
+        var deleted = new HashMap<UUID, ExportedMessage>();
+        for (var tombstone : messages.deleted(org, candidates)) deleted.put(tombstone.id(), tombstone);
+        var changes = batch.stream()
+                .map(message -> IndexWrite.of(org, deleted.getOrDefault(message.id(), message)))
+                .toList();
+        index.write(IndexKind.MESSAGES, versions, changes);
+        var live = candidates.stream()
+                .filter(message -> !deleted.containsKey(message.id()))
+                .toList();
+        if (!live.isEmpty()) {
+            var removed = messages.deleted(org, live);
+            if (!removed.isEmpty())
+                index.write(
+                        IndexKind.MESSAGES,
+                        versions,
+                        removed.stream()
+                                .map(message -> IndexWrite.of(org, message))
+                                .toList());
+            checkOrganization(org, IndexKind.MESSAGES, versions);
+        }
+    }
+
+    /** A purge might have finished after the source read but before this write. */
+    private void checkOrganization(OrgId org, IndexKind kind, List<Integer> versions) {
+        if (!directory.isActiveOrganization(org)) index.purge(kind, versions, org);
     }
 }

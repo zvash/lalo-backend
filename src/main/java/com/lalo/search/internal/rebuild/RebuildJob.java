@@ -6,6 +6,7 @@ import com.lalo.search.internal.index.RebuildStatus;
 import com.lalo.search.internal.index.SearchUnavailableException;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import net.javacrumbs.shedlock.core.LockAssert;
 import net.javacrumbs.shedlock.core.LockExtender;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -45,15 +46,18 @@ public class RebuildJob {
 
     private void rebuild(IndexState state) {
         var kind = state.kind();
+        var progress = new AtomicReference<>(state);
         try {
             // Live listeners write to both versions, so this copy goes to the new one only.
             var target = List.of(state.nextVersion());
             reindexer.organizations(state.cursor(), org -> {
                 if (kind == IndexKind.MEMBERS) reindexer.members(org, target, this::keepLock);
-                else reindexer.messages(org, null, null, false, target, this::keepLock);
-                lifecycle.advance(state, org);
+                else reindexer.messages(org, null, null, target, this::keepLock);
+                keepLock();
+                progress.set(lifecycle.advance(progress.get(), org));
             });
-            lifecycle.finish(kind);
+            keepLock();
+            lifecycle.finish(progress.get());
             log.info("Search index {} now uses version {}", kind.key(), state.nextVersion());
         } catch (SearchUnavailableException | DataAccessException | LockExtender.LockExtensionException unavailable) {
             // Keep RUNNING. The next tick, here or on another instance, continues after the last organization.
@@ -62,7 +66,7 @@ public class RebuildJob {
                     kind.key(),
                     unavailable.getClass().getSimpleName());
         } catch (RuntimeException failure) {
-            lifecycle.fail(kind);
+            lifecycle.fail(progress.get());
             log.error(
                     "Search rebuild of {} failed ({})",
                     kind.key(),

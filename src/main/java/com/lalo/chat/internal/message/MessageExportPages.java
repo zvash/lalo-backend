@@ -39,6 +39,11 @@ class MessageExportPages {
         return messages.page(org, from, to, after, limit);
     }
 
+    List<ExportedMessage> deleted(OrgId org, List<ExportedMessage> batch) {
+        scope.enter(org);
+        return messages.deleted(org, batch);
+    }
+
     Map<LocalDate, DayCount> countByDay(OrgId org, Instant from, Instant to) {
         scope.enter(org);
         return messages.countByDay(org, from, to);

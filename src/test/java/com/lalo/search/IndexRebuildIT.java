@@ -11,8 +11,10 @@ import fixture.chat.ChatRows;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 class IndexRebuildIT extends SearchFixture {
     @Autowired
@@ -136,11 +138,18 @@ class IndexRebuildIT extends SearchFixture {
     @DisplayName("TRD 11.4: a failed rebuild keeps the published version and can start again")
     void failed() {
         int before = state(IndexKind.MESSAGES).currentVersion();
-        lifecycle.start(IndexKind.MESSAGES);
-        lifecycle.fail(IndexKind.MESSAGES);
+        var first = lifecycle.start(IndexKind.MESSAGES);
+        lifecycle.fail(first);
         rebuild.run();
         assertThat(state(IndexKind.MESSAGES).currentVersion()).isEqualTo(before);
         assertThat(state(IndexKind.MESSAGES).status()).isEqualTo(RebuildStatus.FAILED);
-        assertThat(lifecycle.start(IndexKind.MESSAGES).nextVersion()).isEqualTo(before + 1);
+        var next = lifecycle.start(IndexKind.MESSAGES);
+        assertThat(next.nextVersion()).isEqualTo(before + 1);
+        assertThat(next.updatedAt()).isAfter(first.updatedAt());
+        var stale = Assertions.assertThatExceptionOfType(OptimisticLockingFailureException.class);
+        stale.isThrownBy(() -> lifecycle.advance(first, org));
+        stale.isThrownBy(() -> lifecycle.finish(first));
+        stale.isThrownBy(() -> lifecycle.fail(first));
+        assertThat(state(IndexKind.MESSAGES)).isEqualTo(next);
     }
 }

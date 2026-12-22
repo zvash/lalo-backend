@@ -3,6 +3,7 @@ package com.lalo.search.internal.opensearch;
 import com.lalo.search.internal.SearchProperties;
 import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
+import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder;
@@ -50,6 +51,10 @@ class OpenSearchClientConfiguration {
                     }
                     if (settings.sslBundle() != null)
                         http.setConnectionManager(PoolingAsyncClientConnectionManagerBuilder.create()
+                                .setDefaultConnectionConfig(ConnectionConfig.custom()
+                                        .setConnectTimeout(connect)
+                                        .setSocketTimeout(longest)
+                                        .build())
                                 .setTlsStrategy(ClientTlsStrategyBuilder.create()
                                         .setSslContext(bundles.getObject()
                                                 .getBundle(settings.sslBundle())

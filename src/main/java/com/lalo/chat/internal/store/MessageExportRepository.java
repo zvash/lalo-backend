@@ -64,6 +64,21 @@ public class MessageExportRepository {
         return query.query(MessageExportRepository::row).list();
     }
 
+    public List<ExportedMessage> deleted(OrgId org, List<ExportedMessage> batch) {
+        scope.require(org);
+        var conversations = batch.stream().map(m -> m.conversationId().value()).toList();
+        var ids = batch.stream().map(ExportedMessage::id).toList();
+        return jdbc.sql(SELECT + """
+                 and deleted_at is not null and (conversation_id,id) in
+                 (select * from unnest(cast(:conversations as uuid[]),cast(:ids as uuid[])))
+                """)
+                .param("org", org.value())
+                .param("conversations", conversations.toArray(UUID[]::new))
+                .param("ids", ids.toArray(UUID[]::new))
+                .query(MessageExportRepository::row)
+                .list();
+    }
+
     public Map<LocalDate, DayCount> countByDay(OrgId org, Instant from, Instant to) {
         scope.require(org);
         var days = new HashMap<LocalDate, DayCount>();

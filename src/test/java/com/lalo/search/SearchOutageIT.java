@@ -13,11 +13,13 @@ import fixture.events.EventRows;
 import fixture.identity.AccessProbeConfiguration;
 import fixture.organizations.MembershipRows;
 import fixture.web.ProbeConfiguration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -47,6 +49,8 @@ class SearchOutageIT {
             @LocalServerPort int port,
             @Autowired MembershipRows rows,
             @Autowired EventRows events) {
+        for (String logger : List.of("org.apache.hc.client5.http.wire", "org.apache.hc.client5.http.headers"))
+            assertThat(LoggerFactory.getLogger(logger).isDebugEnabled()).isFalse();
         var a = new ChatRequests(port);
         var b = new ChatRequests(port);
         rows.put(a.org, a.user, OWNER, ACTIVE);

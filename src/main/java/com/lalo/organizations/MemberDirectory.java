@@ -19,6 +19,9 @@ public interface MemberDirectory {
      * Recheck access after acquiring the lock. Never upgrade it to a writer lock. */
     boolean lockActiveOrganization(OrgId orgId);
 
+    /** Current organization status for search indexing, without checking any particular member. */
+    boolean isActiveOrganization(OrgId orgId);
+
     boolean isActiveMember(OrgId orgId, UserId userId);
 
     /** Active organizations where this user is an active member. Empty for unknown users. */

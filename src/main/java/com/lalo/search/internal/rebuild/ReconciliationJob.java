@@ -92,7 +92,7 @@ public class ReconciliationJob {
             try {
                 if (state.kind() == IndexKind.MEMBERS) members(state, org);
                 else messages(state, org);
-            } catch (SearchUnavailableException unavailable) {
+            } catch (SearchUnavailableException | LockExtender.LockExtensionException unavailable) {
                 throw unavailable; // The other organizations would fail too.
             } catch (RuntimeException failure) {
                 // One organization must not stop the others. The next night tries again.
@@ -128,7 +128,7 @@ public class ReconciliationJob {
         for (var day : days) {
             var begin = day.atStartOfDay(ZoneOffset.UTC).toInstant();
             var end = day.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-            reindexer.messages(org, begin, end.isBefore(to) ? end : to, true, state.writeVersions(), this::keepLock);
+            reindexer.messages(org, begin, end.isBefore(to) ? end : to, state.writeVersions(), this::keepLock);
         }
         repaired(IndexKind.MESSAGES, days.size());
     }

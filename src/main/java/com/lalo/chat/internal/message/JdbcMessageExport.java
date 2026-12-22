@@ -41,6 +41,12 @@ class JdbcMessageExport implements MessageExport {
     }
 
     @Override
+    public List<ExportedMessage> deleted(OrgId org, List<ExportedMessage> batch) {
+        if (batch.size() > 1_000) throw new IllegalArgumentException("The message batch is too large");
+        return batch.isEmpty() ? List.of() : pages.deleted(org, batch);
+    }
+
+    @Override
     public Map<LocalDate, DayCount> countByDay(OrgId org, Instant from, Instant to) {
         return pages.countByDay(org, from, to);
     }

@@ -3,8 +3,10 @@ package com.lalo.search;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.lalo.chat.MessageExport;
 import com.lalo.chat.events.MessagePosted;
 import com.lalo.search.internal.index.*;
+import com.lalo.search.internal.rebuild.OrganizationReindexer;
 import com.lalo.shared.*;
 import java.time.Instant;
 import java.util.*;
@@ -16,6 +18,12 @@ import org.springframework.http.MediaType;
 class MessageIndexingIT extends SearchFixture {
     @Autowired
     SearchIndex index;
+
+    @Autowired
+    MessageExport export;
+
+    @Autowired
+    OrganizationReindexer reindexer;
 
     @Test
     @DisplayName("SRC-06: a sent, edited or deleted message changes the search results within 5 seconds")
@@ -50,6 +58,7 @@ class MessageIndexingIT extends SearchFixture {
     void lateEvents() {
         var id = send("Deleted secret");
         awaitFound(id);
+        var delayed = export.find(org, new ConversationId(dm), id).orElseThrow();
         var posted = new MessagePosted(
                 id,
                 new ConversationId(dm),
@@ -84,6 +93,12 @@ class MessageIndexingIT extends SearchFixture {
             write(versions, control, 2, null);
             probe.publish(posted);
             awaitIndexed();
+            assertThat(engine.document(MESSAGES, org, id.toString())
+                            .get("found")
+                            .asBoolean())
+                    .isFalse();
+            // A rebuild could have read the live row before deletion and stalled past expiry.
+            reindexer.writeMessages(org, versions, List.of(delayed));
             assertThat(engine.document(MESSAGES, org, id.toString())
                             .get("found")
                             .asBoolean())
