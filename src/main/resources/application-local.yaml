@@ -8,6 +8,8 @@ lalo:
     events-client:
       server-url: http://localhost:8180
       client-secret: local-backend-events
+  search:
+    uris: http://localhost:9200
   api:
     problem-type-base: https://docs.lalo.example/errors/
   realtime:

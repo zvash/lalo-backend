@@ -30,8 +30,12 @@ class EventPublicationMetricsTests {
     private final MutableClock clock = new MutableClock();
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
 
+    // Micrometer gauges hold weak references. Keep the binder alive as Spring does.
+    private EventPublicationMetrics metrics;
+
     private void bind(DataSource source) {
-        new EventPublicationMetrics(JdbcClient.create(source), clock, Duration.ofSeconds(10)).bindTo(registry);
+        metrics = new EventPublicationMetrics(JdbcClient.create(source), clock, Duration.ofSeconds(10));
+        metrics.bindTo(registry);
     }
 
     private double[] readings() {

@@ -112,6 +112,21 @@ lalo:
     missed-pongs: 2
     slot-refresh-interval: 25s
     gate-ttl: 24h
+  search:
+    uris: ${LALO_SEARCH_URIS:}
+    connect-timeout: 1s
+    response-timeout: 2s       # one document from a listener
+    admin-timeout: 60s         # batches, index creation, refresh, counts and purges
+    backoff: 5s                # after a failed connection, refuse calls for this long
+    batch-size: 500
+    rebuild:
+      cron: "*/5 * * * * *"    # look for a requested or interrupted rebuild
+      lock-at-most-for: 2m     # extended after every batch
+    reconciliation:
+      cron: "0 43 2 * * *"
+      lock-at-most-for: 5m     # extended after every batch and organization
+      days: 7
+      settle: 10m              # leave recent messages to the listeners
   mail:
     from: ${LALO_MAIL_FROM:}
     message-id-domain: ${LALO_MAIL_MESSAGE_ID_DOMAIN:}

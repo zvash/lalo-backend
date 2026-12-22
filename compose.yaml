@@ -38,9 +38,15 @@ services:
       DISABLE_SECURITY_PLUGIN: "true"
       DISABLE_INSTALL_DEMO_CONFIG: "true"
       OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+      action.auto_create_index: "-lalo-*,+*"                  # only the backend creates lalo indexes (TRD 11.5)
     ports: ["9200:9200"]
     volumes:
       - os-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
 
   valkey:
     image: valkey/valkey:9
@@ -56,7 +62,18 @@ services:
     image: axllent/mailpit:v1.35.1
     ports: ["1025:1025", "8025:8025"]
 
-  # Optional services with the profiles "tools", "observability" and "edge" follow in the real file.
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:3.6.0      # http://localhost:5601, started by make tools
+    profiles: ["tools"]
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+    ports: ["127.0.0.1:5601:5601"]
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
+  # Optional services with the profiles "observability" and "edge" follow in the real file.
 
 volumes:
   pg-data:

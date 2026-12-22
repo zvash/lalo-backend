@@ -29,7 +29,7 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
             "lalo.identity.admin-client.server-url",
             "lalo.identity.events-client.server-url",
             "lalo.ops.issuer-uri",
-            "lalo.search.uris",
+            "lalo.ops.jwk-set-uri",
             "spring.data.redis.url");
 
     private Environment environment;
@@ -50,11 +50,16 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
                 requireLocal(key, uriHost(key, uri.trim().replaceFirst("^jdbc:", "")));
             }
         }
+        var binder = Binder.get(environment);
+        // Bind the list: a YAML list has indexed keys, which getProperty does not return.
+        for (String uri :
+                binder.bind("lalo.search.uris", Bindable.listOf(String.class)).orElse(List.of())) {
+            requireLocal("lalo.search.uris", uriHost("lalo.search.uris", uri.trim()));
+        }
         requireLocal("spring.mail.host", environment.getProperty("spring.mail.host", "localhost"));
         var hostKey = "spring.data.redis.host";
         requireLocal(hostKey, environment.getProperty(hostKey, "localhost"));
 
-        var binder = Binder.get(environment);
         for (String key : List.of("spring.data.redis.sentinel.nodes", "spring.data.redis.cluster.nodes")) {
             for (String node : binder.bind(key, Bindable.listOf(String.class)).orElse(List.of())) {
                 // Node settings are host:port pairs. Do not treat credentials or paths as part of a URI.

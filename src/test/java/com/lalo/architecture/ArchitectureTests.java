@@ -77,6 +77,11 @@ class ArchitectureTests {
     }
 
     @Test
+    void searchEngineStaysBehindTheSearchInterfaces() {
+        LaloArchitectureRules.searchEngineOnlyInItsAdapter(ROOT).check(CLASSES);
+    }
+
+    @Test
     void rootWiringRespectsModuleInternals() {
         LaloArchitectureRules.rootCannotUseModuleInternals(ROOT).check(CLASSES);
     }

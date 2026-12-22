@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.Ordered;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -88,7 +89,10 @@ public class ProbeConfiguration implements WebMvcConfigurer {
     }
 
     public static RestClient client(int port) {
+        // The OpenSearch client brings Apache HttpClient, which RestClient would pick by itself. It retries 503 and
+        // limits connections per host. Keep the JDK client.
         return RestClient.builder()
+                .requestFactory(new JdkClientHttpRequestFactory())
                 .baseUrl("http://127.0.0.1:" + port)
                 .defaultStatusHandler(status -> status.isError(), (request, response) -> {})
                 .build();

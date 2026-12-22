@@ -84,6 +84,12 @@ class ArchitectureRulesNegativeTests {
     }
 
     @Test
+    void rejectsTheSearchClientOutsideItsAdapter() {
+        assertOnlyViolation(
+                LaloArchitectureRules.searchEngineOnlyInItsAdapter(BAD), "EngineUser.client", "OpenSearchClient");
+    }
+
+    @Test
     void rejectsAccessDeniedExceptionInChat() {
         assertOnlyViolation(
                 LaloArchitectureRules.accessDeniedOnlyInIdentityAndSharedInternals(BAD),

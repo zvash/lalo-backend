@@ -256,6 +256,17 @@ final class LaloArchitectureRules {
                 .allowEmptyShould(true);
     }
 
+    /** ADR-008, TC-07: the search engine stays replaceable. */
+    static ArchRule searchEngineOnlyInItsAdapter(String root) {
+        return noClasses()
+                .that()
+                .resideOutsideOfPackage(root + ".search.internal.opensearch..")
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage("org.opensearch..", "org.apache.hc..")
+                .allowEmptyShould(true);
+    }
+
     static ArchRule rootCannotUseModuleInternals(String root) {
         return noClasses()
                 .that()
