@@ -8,6 +8,9 @@ lalo:
     events-client:
       server-url: http://localhost:8180
       client-secret: local-backend-events
+  ops:
+    issuer-uri: http://localhost:8180/realms/lalo-ops
+    jwk-set-uri: http://localhost:8180/realms/lalo-ops/protocol/openid-connect/certs
   search:
     uris: http://localhost:9200
   api:
@@ -22,6 +25,11 @@ springdoc:
   swagger-ui:
     enabled: true
     disable-swagger-default-url: true
+    # springdoc adds the operations group itself.
+    urls:
+      - name: public
+        url: /v3/api-docs
+    urls-primary-name: public
 
 server:
   address: 127.0.0.1

@@ -29,7 +29,10 @@ class SpringdocLocalIT {
                 .body(String.class);
         assertThat(script).contains("/v3/api-docs/swagger-config").doesNotContain("petstore.swagger.io");
         var config = client.get().uri("/v3/api-docs/swagger-config").retrieve().body(JsonNode.class);
-        assertThat(config.get("url").asString()).isEqualTo("/v3/api-docs");
+        assertThat(config.get("urls").valueStream().map(entry -> entry.get("url")
+                        .asString()))
+                .containsExactlyInAnyOrder("/v3/api-docs", "/v3/api-docs/operations");
+        assertThat(config.get("urls.primaryName").asString()).isEqualTo("public");
         var document = client.get().uri("/v3/api-docs").retrieve().body(JsonNode.class);
         assertThat(OpenApiSchema.DOCUMENT.validate(document)).isEmpty();
         assertThat(document.get("paths").propertyNames())

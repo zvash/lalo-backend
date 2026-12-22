@@ -5,7 +5,7 @@ MVNW := ./mvnw
 # make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
 TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 
-.PHONY: help up run down reset ps logs token watch load seed smoke tools test isolation verify it openapi test-ps test-clean format docs
+.PHONY: help up run down reset ps logs token watch load seed smoke reindex tools test isolation verify it openapi test-ps test-clean format docs
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -36,6 +36,9 @@ token: ## Print an access token: make token USER=mehmet
 
 seed: ## Create the sample organizations and members (TRD 14.8)
 	@dev/seed/seed.sh
+
+reindex: ## Rebuild the search indexes without downtime (one: make reindex INDEX=messages)
+	@bash dev/reindex.sh $(INDEX)
 
 tools: ## Start OpenSearch Dashboards on http://localhost:5601
 	docker compose --profile tools up -d --wait opensearch-dashboards

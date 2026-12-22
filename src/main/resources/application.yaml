@@ -71,8 +71,9 @@ springdoc:
     version: openapi_3_1
   swagger-ui:
     enabled: false
+  # Do not set paths-to-match: springdoc applies it to every group and ignores the paths of the group itself.
+  # OperationsOpenApiConfiguration keeps /ops/v1 out of the public document.
   packages-to-scan: com.lalo
-  paths-to-match: /v1/**
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
   default-produces-media-type: application/json
@@ -112,6 +113,9 @@ lalo:
     missed-pongs: 2
     slot-refresh-interval: 25s
     gate-ttl: 24h
+  ops:
+    issuer-uri: ${LALO_OPS_ISSUER_URI:}      # public issuer of realm lalo-ops
+    jwk-set-uri: ${LALO_OPS_JWK_SET_URI:}    # internal Keycloak certificate endpoint of realm lalo-ops
   search:
     uris: ${LALO_SEARCH_URIS:}
     connect-timeout: 1s

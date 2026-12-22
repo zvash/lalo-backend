@@ -28,6 +28,7 @@ import org.springframework.web.client.RestTemplate;
 @Configuration(proxyBeanMethods = false)
 class TokenDecoderConfiguration {
     private static final String AUDIENCE = "lalo-api";
+    private static final String OPERATOR_AUDIENCE = "lalo-ops-api";
     private static final Duration CLOCK_SKEW = Duration.ofSeconds(30);
 
     @Bean
@@ -35,6 +36,19 @@ class TokenDecoderConfiguration {
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer,
             @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
             Clock clock) {
+        return decoder(jwkSetUri, validator(issuer, AUDIENCE, clock));
+    }
+
+    /** Operators sign in to realm lalo-ops (TRD 12.1). The wrapper keeps one JwtDecoder bean for end users. */
+    @Bean
+    OperatorTokens operatorTokens(
+            @Value("${lalo.ops.issuer-uri}") String issuer,
+            @Value("${lalo.ops.jwk-set-uri}") String jwkSetUri,
+            Clock clock) {
+        return new OperatorTokens(decoder(jwkSetUri, validator(issuer, OPERATOR_AUDIENCE, clock)));
+    }
+
+    private static JwtDecoder decoder(String jwkSetUri, OAuth2TokenValidator<Jwt> validator) {
         var requests = new SimpleClientHttpRequestFactory();
         requests.setConnectTimeout(Duration.ofSeconds(1));
         requests.setReadTimeout(Duration.ofSeconds(2));
@@ -52,11 +66,15 @@ class TokenDecoderConfiguration {
             }
             return converter.convert(claims);
         });
-        decoder.setJwtValidator(validator(issuer, clock));
+        decoder.setJwtValidator(validator);
         return decoder;
     }
 
     static OAuth2TokenValidator<Jwt> validator(String issuer, Clock clock) {
+        return validator(issuer, AUDIENCE, clock);
+    }
+
+    static OAuth2TokenValidator<Jwt> validator(String issuer, String audience, Clock clock) {
         var time = new JwtTimestampValidator(CLOCK_SKEW);
         time.setClock(clock);
         time.setAllowEmptyExpiryClaim(false);
@@ -70,7 +88,7 @@ class TokenDecoderConfiguration {
                 new JwtClaimValidator<String>(JwtClaimNames.SUB, StringUtils::hasText),
                 new JwtClaimValidator<Object>(
                         JwtClaimNames.AUD,
-                        aud -> AUDIENCE.equals(aud) || aud instanceof List<?> values && values.contains(AUDIENCE)),
+                        aud -> audience.equals(aud) || aud instanceof List<?> values && values.contains(audience)),
                 JwtTypeValidator.jwt(),
                 new JwtClaimValidator<Object>("typ", "Bearer"::equals)));
     }

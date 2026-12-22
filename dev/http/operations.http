@@ -1,0 +1,20 @@
+# Operations API (TRD 9.2). Only the operator of realm lalo-ops may use it. make reindex does the same.
+# Copy access_token from the first response to operatorToken in your private overrides. It lives for five minutes.
+
+### Sign in as the local operator.
+POST http://localhost:8180/realms/lalo-ops/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=lalo-dev-cli&username=operator%40lalo.test&password=Local-dev-pass-1
+
+### Show both indexes. Expect status IDLE.
+GET {{baseUrl}}/ops/v1/search/indexes
+Authorization: Bearer {{operatorToken}}
+
+### Start a rebuild. Expect 202 with status RUNNING and the next version as targetVersion.
+POST {{baseUrl}}/ops/v1/search/indexes/messages/rebuild
+Authorization: Bearer {{operatorToken}}
+
+### A token of realm lalo is rejected. Expect 401.
+GET {{baseUrl}}/ops/v1/search/indexes
+Authorization: Bearer {{token}}
