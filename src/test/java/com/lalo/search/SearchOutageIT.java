@@ -1,0 +1,68 @@
+package com.lalo.search;
+
+import static com.lalo.identity.spi.MembershipStatus.ACTIVE;
+import static com.lalo.identity.spi.OrganizationRole.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import com.lalo.IsolatedPostgresTestConfiguration;
+import com.lalo.ValkeyTestConfiguration;
+import fixture.FreshLogging;
+import fixture.chat.ChatRequests;
+import fixture.events.EventRows;
+import fixture.identity.AccessProbeConfiguration;
+import fixture.organizations.MembershipRows;
+import fixture.web.ProbeConfiguration;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
+import tools.jackson.databind.json.JsonMapper;
+
+@ExtendWith({FreshLogging.class, OutputCaptureExtension.class})
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"lalo.search.indexing.enabled=true", "lalo.events.resubmission.cron=-"})
+@Import({
+    IsolatedPostgresTestConfiguration.class,
+    ValkeyTestConfiguration.class,
+    ProbeConfiguration.class,
+    AccessProbeConfiguration.class,
+    EventRows.class
+})
+@DirtiesContext
+class SearchOutageIT {
+    @Test
+    @DisplayName("TRD 6.5, 12.8: without OpenSearch the backend starts, Chat works, events wait and no text is logged")
+    void chatWorksAndEventsWait(
+            CapturedOutput output,
+            @LocalServerPort int port,
+            @Autowired MembershipRows rows,
+            @Autowired EventRows events) {
+        var a = new ChatRequests(port);
+        var b = new ChatRequests(port);
+        rows.put(a.org, a.user, OWNER, ACTIVE);
+        rows.put(a.org, b.user, MEMBER, ACTIVE);
+        var dm = new JsonMapper()
+                .readTree(a.direct(a.org, b.user).getBody())
+                .get("id")
+                .asString();
+        var text = "Canary outage text";
+        var sent = a.send(a.org, UUID.fromString(dm), Map.of("clientMessageId", UUID.randomUUID(), "text", text));
+        assertThat(sent.getStatusCode().value()).isEqualTo(201);
+        await().untilAsserted(() -> assertThat(events.countWithStatus("search.message-posted", "FAILED"))
+                .isOne());
+        assertThat(events.count("realtime.message-posted")).isZero();
+        assertThat(output.getAll())
+                .contains("Search indexes are not ready", "SearchUnavailableException")
+                .doesNotContain(text);
+    }
+}

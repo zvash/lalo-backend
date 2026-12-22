@@ -90,15 +90,30 @@ class OpenSearchIndex implements SearchIndex {
     @Override
     public void purge(IndexKind kind, Collection<Integer> versions, OrgId org) {
         for (int version : versions) {
+            var name = kind.index(version);
+            // Delete by query uses a search snapshot. Include writes awaiting the next refresh.
+            refresh(name);
             var response = gate.call(() -> administration.deleteByQuery(request -> request.index(kind.index(version))
                     .routing(org.value().toString())
                     .conflicts(Conflicts.Proceed)
                     .refresh(Refresh.True)
                     .query(organization(org))));
-            if (response.versionConflicts() != null && response.versionConflicts() > 0
-                    || !response.failures().isEmpty())
-                throw new SearchUnavailableException("Some documents changed during the purge");
+            if (Boolean.TRUE.equals(response.timedOut()) || !response.failures().isEmpty())
+                throw new SearchUnavailableException("The purge did not finish");
+            if (response.versionConflicts() != null && response.versionConflicts() > 0) {
+                // A concurrent delivery may have deleted the same documents.
+                refresh(name);
+                var remaining = gate.call(() -> administration.count(request ->
+                        request.index(name).routing(org.value().toString()).query(organization(org))));
+                if (remaining.shards().failed() != 0 || remaining.count() != 0)
+                    throw new SearchUnavailableException("Some documents changed during the purge");
+            }
         }
+    }
+
+    private void refresh(String name) {
+        var result = gate.call(() -> administration.indices().refresh(request -> request.index(name)));
+        if (result.shards().failed() != 0) throw new SearchUnavailableException("The purge refresh did not finish");
     }
 
     @Override
