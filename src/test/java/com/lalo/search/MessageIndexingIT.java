@@ -68,9 +68,20 @@ class MessageIndexingIT extends SearchFixture {
         assertThat(engine.document(MESSAGES, org, id.toString()).get("found").asBoolean())
                 .isFalse();
 
+        var versions = List.of(state(IndexKind.MESSAGES).currentVersion());
+        var control = UUID.randomUUID();
+        write(versions, control, 2, null);
         engine.forgetDeletes(index(IndexKind.MESSAGES), "0s");
         try {
             engine.refresh(MESSAGES);
+            // Same routing and shard. Prove a stale write really can pass after marker expiry.
+            await().atMost(VISIBLE).until(() -> {
+                write(versions, control, 1, "control");
+                return engine.document(MESSAGES, org, control.toString())
+                        .get("found")
+                        .asBoolean();
+            });
+            write(versions, control, 2, null);
             probe.publish(posted);
             awaitIndexed();
             assertThat(engine.document(MESSAGES, org, id.toString())
