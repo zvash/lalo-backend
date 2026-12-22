@@ -261,14 +261,17 @@ class ChatSchemaIT {
                             "conversation_member_pkey btree (conversation_id, user_id)",
                             "conversation_member_active_user_idx btree (org_id, user_id) WHERE (status = 'ACTIVE'::text)",
                             "conversation_member_creator_key btree (conversation_id) WHERE ((role = 'CREATOR'::text) AND (status = 'ACTIVE'::text))",
+                            "message_org_created_idx btree (org_id, created_at, id) WHERE (kind = 'USER'::text)",
                             "message_pkey btree (conversation_id, seq)",
                             "message_conversation_id_id_key btree (conversation_id, id)",
                             "message_client_msg_key btree (conversation_id, sender_id, client_msg_id)");
             assertThat(jdbc.sql("""
                 select tablename from pg_indexes where schemaname='chat' and tablename like 'message_p%'
                 group by tablename having array_agg(split_part(indexdef,' USING ',2) order by split_part(indexdef,' USING ',2))
-                = array['btree (conversation_id, id)','btree (conversation_id, sender_id, client_msg_id)','btree (conversation_id, seq)']
-                and bool_and(indexdef like 'CREATE UNIQUE INDEX %')
+                = array['btree (conversation_id, id)','btree (conversation_id, sender_id, client_msg_id)','btree (conversation_id, seq)',
+                        'btree (org_id, created_at, id) WHERE (kind = ''USER''::text)']
+                and array_agg(indexdef like 'CREATE UNIQUE INDEX %' order by split_part(indexdef,' USING ',2))
+                    = array[true, true, true, false]
                 """).query(String.class).list()).hasSize(16);
         });
     }

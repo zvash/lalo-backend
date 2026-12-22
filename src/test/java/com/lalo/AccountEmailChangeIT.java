@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.lalo.identity.events.AccountEmailChanged;
+import com.lalo.organizations.events.UserProfileChanged;
 import com.lalo.shared.UserId;
 import fixture.db.LockWaits;
 import fixture.events.EventProbe;
@@ -68,6 +69,13 @@ class AccountEmailChangeIT {
             published.add(event);
         }
 
+        final ConcurrentLinkedQueue<UserProfileChanged> profiles = new ConcurrentLinkedQueue<>();
+
+        @EventListener
+        void record(UserProfileChanged event) {
+            profiles.add(event);
+        }
+
         @Bean
         @Override
         PostgreSQLContainer postgres() {
@@ -120,6 +128,7 @@ class AccountEmailChangeIT {
         ((MutableClock) clock).reset();
         start = clock.instant().minusSeconds(60);
         database.published.clear();
+        database.profiles.clear();
         id = login(subject, a, 0);
     }
 
@@ -129,6 +138,7 @@ class AccountEmailChangeIT {
         assertLink(b, 1, 1);
         assertThat(database.published).containsExactly(new AccountEmailChanged(id, b, 1));
         awaitProfile(id, b, 1);
+        assertThat(database.profiles).containsExactly(new UserProfileChanged(id, b, 1));
     }
 
     @Test
@@ -187,6 +197,7 @@ class AccountEmailChangeIT {
         probe.publish(new AccountEmailChanged(id, a, 1));
         awaitProfile(id, b, 2);
         assertThat(updatedAt()).isEqualTo(before);
+        assertThat(database.profiles).containsExactly(new UserProfileChanged(id, b, 2));
     }
 
     @Test

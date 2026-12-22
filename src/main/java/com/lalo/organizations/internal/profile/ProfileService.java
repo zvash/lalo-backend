@@ -1,10 +1,12 @@
 package com.lalo.organizations.internal.profile;
 
 import com.lalo.identity.events.AccountProvisioned;
+import com.lalo.organizations.events.UserProfileChanged;
 import com.lalo.organizations.internal.OrganizationsErrorCode;
 import com.lalo.organizations.internal.store.UserProfileRepository;
 import com.lalo.shared.ApiException;
 import com.lalo.shared.UserId;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,9 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ProfileService {
     private final UserProfileRepository profiles;
+    private final ApplicationEventPublisher events;
 
-    ProfileService(UserProfileRepository profiles) {
+    ProfileService(UserProfileRepository profiles, ApplicationEventPublisher events) {
         this.profiles = profiles;
+        this.events = events;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -31,7 +35,9 @@ public class ProfileService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     void applyEmail(UserId id, String email, long version) {
-        if (!profiles.applyEmail(id, email, version) && !profiles.exists(id)) {
+        if (profiles.applyEmail(id, email, version)) {
+            events.publishEvent(new UserProfileChanged(id, email, version));
+        } else if (!profiles.exists(id)) {
             throw new IllegalStateException("Profile missing");
         }
     }

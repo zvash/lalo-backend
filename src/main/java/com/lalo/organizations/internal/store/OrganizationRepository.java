@@ -5,10 +5,13 @@ import com.lalo.organizations.internal.organization.LockedOrganization;
 import com.lalo.organizations.internal.organization.NewOrganization;
 import com.lalo.organizations.internal.organization.OrganizationChanges;
 import com.lalo.organizations.internal.organization.OrganizationView;
+import com.lalo.shared.NotTenantScoped;
 import com.lalo.shared.OrgId;
 import com.lalo.shared.UserId;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PSQLException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,6 +61,19 @@ public class OrganizationRepository {
                         rs.getString(7),
                         rs.getString(8)))
                 .optional();
+    }
+
+    @NotTenantScoped(
+            reason = "The search rebuild and reconciliation visit every organization, one at a time (TRD 7.4).")
+    public List<OrgId> activeIds(@Nullable OrgId after, int limit) {
+        var id = after == null ? null : after.value();
+        return jdbc.sql("""
+            select id from org.organization
+            where status = 'ACTIVE' and (?::uuid is null or id > ?) order by id limit ?
+            """)
+                .params(id, id, limit)
+                .query((rs, n) -> new OrgId(rs.getObject(1, UUID.class)))
+                .list();
     }
 
     public boolean lockShared(OrgId org) {
