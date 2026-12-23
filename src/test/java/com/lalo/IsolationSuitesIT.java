@@ -26,10 +26,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
             // Keep Tomcat's 100th request from adding Connection: close to just one reply in a pair.
             "server.tomcat.max-keep-alive-requests=-1",
             "springdoc.api-docs.enabled=true",
+            "lalo.search.indexing.enabled=true",
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/",
             "lalo.events.resubmission.cron=-"
         })
 @Import({
+    OpenSearchTestConfiguration.class,
     IsolatedPostgresTestConfiguration.class,
     IsolatedValkeyTestConfiguration.class,
     MailTestConfiguration.class,
@@ -147,6 +149,7 @@ class IsolationSuitesIT {
         var http = new IsolationClient(port, TokenSource.keycloak());
         doc = ApiDocument.parse(http.get(null, "/v3/api-docs").toString());
         world = new TenantWorld(http, new StateDigest(db, mail));
+        world.awaitSearch();
     }
 
     @Nested

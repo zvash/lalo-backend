@@ -7,15 +7,21 @@ public sealed interface IsolationCase {
 
     Object body();
 
-    record Tenant(String key, Map<String, Resource> resources, Object body) implements IsolationCase {
+    record Tenant(String key, Map<String, Resource> resources, Object body, Map<String, String> query)
+            implements IsolationCase {
         public Tenant {
             resources = Map.copyOf(resources);
+            query = Map.copyOf(query);
+        }
+
+        public Tenant query(Map<String, String> sample) {
+            return new Tenant(key, resources, body, sample);
         }
 
         public Tenant resource(String name, Resource resource) {
             var copy = new HashMap<>(resources);
             if (copy.put(name, resource) != null) throw new IllegalArgumentException("Duplicate resource");
-            return new Tenant(key, copy, body);
+            return new Tenant(key, copy, body, query);
         }
 
         public Tenant bodyResource(String pointer, Resource resource) {
@@ -25,7 +31,7 @@ public sealed interface IsolationCase {
         }
 
         public Tenant body(Object sample) {
-            return new Tenant(key, resources, sample);
+            return new Tenant(key, resources, sample, query);
         }
     }
 
@@ -53,7 +59,7 @@ public sealed interface IsolationCase {
     }
 
     static Tenant tenant(String key) {
-        return new Tenant(key, Map.of(), null);
+        return new Tenant(key, Map.of(), null, Map.of());
     }
 
     static OwnData ownData(String key, String reason, Check check) {

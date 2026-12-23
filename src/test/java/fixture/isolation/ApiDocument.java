@@ -82,7 +82,11 @@ public final class ApiDocument {
                         boolean valid =
                                 switch (p.in()) {
                                     case "path" -> vars.contains(p.name()) && p.required();
-                                    case "query" -> !p.required() || p.format().equals("uuid");
+                                    case "query" ->
+                                        !p.required()
+                                                || p.format().equals("uuid")
+                                                || (vars.contains("orgId")
+                                                        && p.name().equals("q"));
                                     case "header" ->
                                         p.name().equals("Idempotency-Key")
                                                 && p.format().equals("uuid");

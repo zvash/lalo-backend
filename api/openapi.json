@@ -632,6 +632,54 @@
         },
         "type" : "object"
       },
+      "MemberHighlightsResponse" : {
+        "properties" : {
+          "email" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TextPartResponse"
+            },
+            "type" : "array"
+          },
+          "nickname" : {
+            "description" : "Nickname highlights. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "items" : {
+              "$ref" : "#/components/schemas/TextPartResponse"
+            },
+            "type" : "array"
+          },
+          "username" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TextPartResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "MemberHitResponse" : {
+        "description" : "Show the nickname, or @username when the nickname is null or has fewer than 2 visible characters.",
+        "properties" : {
+          "email" : {
+            "description" : "Only for Owners and Admins (ORG-07).",
+            "type" : "string"
+          },
+          "highlights" : {
+            "$ref" : "#/components/schemas/MemberHighlightsResponse"
+          },
+          "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "type" : [ "string", "null" ]
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MemberNamesResponse" : {
         "properties" : {
           "nickname" : {
@@ -663,6 +711,20 @@
             "type" : "string"
           },
           "username" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "MemberSearchResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MemberHitResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
             "type" : "string"
           }
         },
@@ -998,6 +1060,17 @@
               "type" : "string"
             },
             "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "TextPartResponse" : {
+        "properties" : {
+          "match" : {
+            "type" : "boolean"
+          },
+          "text" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -3649,6 +3722,127 @@
         },
         "tags" : [ "member-controller" ],
         "x-lalo-permission" : "ROLE_CHANGE"
+      }
+    },
+    "/v1/orgs/{orgId}/search/members" : {
+      "get" : {
+        "description" : "Finds active members whose username, nickname or email address starts with the words in q (SRC-01). Nicknames also match with small spelling errors (SRC-08). Only Owners and Admins get email addresses and email highlights. Results never contain profile names (ORG-19). Requires the SEARCH_USE permission (Owner, Admin, Member).",
+        "operationId" : "searchMembers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "1 to 100 characters. Blank or missing gives NOT_BLANK. Longer text gives SIZE.",
+          "in" : "query",
+          "name" : "q",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 100,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use nextCursor from the previous page.",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "description" : "Use nextCursor from the previous page.",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberSearchResponse"
+                }
+              }
+            },
+            "description" : "Best match first."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED. Wait before trying again.",
+            "headers" : {
+              "Retry-After" : {
+                "required" : true,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "SEARCH_UNAVAILABLE. Try again after Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "required" : true,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          }
+        },
+        "summary" : "Find members of this organization",
+        "tags" : [ "search-controller" ],
+        "x-lalo-permission" : "SEARCH_USE"
       }
     },
     "/v1/realtime/tickets" : {

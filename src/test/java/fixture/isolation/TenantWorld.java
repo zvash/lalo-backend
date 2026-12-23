@@ -132,6 +132,28 @@ public final class TenantWorld {
             markers.put(row.get("id").asString(), "audit ID");
     }
 
+    String bPrefix;
+
+    public void awaitSearch() {
+        bPrefix = http.pages(GUS, "/v1/orgs/" + b + "/members").stream()
+                .filter(m -> id(GUS).equals(m.path("userId").asString("")))
+                .findFirst()
+                .orElseThrow()
+                .path("username")
+                .asString()
+                .substring(0, 3);
+        await().atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(500))
+                .until(() -> http.get(OLIVIA, "/v1/orgs/" + a + "/search/members?q=Nick")
+                                        .path("items")
+                                        .size()
+                                >= 2
+                        && http.get(GUS, "/v1/orgs/" + b + "/search/members?q=" + bPrefix)
+                                        .path("items")
+                                        .size()
+                                > 0);
+    }
+
     private record Invitation(String id, String token, String expires) {}
 
     private Invitation invite(Actor owner, String org, String address, String role) {
