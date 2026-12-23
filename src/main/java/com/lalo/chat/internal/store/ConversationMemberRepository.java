@@ -40,6 +40,19 @@ public class ConversationMemberRepository {
                 .list();
     }
 
+    public java.util.Optional<ConversationId> directConversationId(OrgId org, UserId user, UserId other) {
+        scope.require(org);
+        return jdbc.sql(
+                        ACTIVE
+                                + "and c.kind='DIRECT' and c.user_low=least(:user,:other) and c.user_high=greatest(:user,:other)")
+                .param("org", org.value())
+                .param("user", user.value())
+                .param("other", other.value())
+                .query(UUID.class)
+                .optional()
+                .map(ConversationId::new);
+    }
+
     public boolean isParticipant(OrgId org, UserId user, ConversationId id) {
         scope.require(org);
         return jdbc.sql(ACTIVE + "and (c.kind='DIRECT' or m.joined_at >= :since) and c.id = :id")

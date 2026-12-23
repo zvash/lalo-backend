@@ -83,6 +83,7 @@ public class IsolationClient {
             Operation op, Actor actor, String org, Map<String, String> ids, Object body, Map<String, String> query) {
         String path = op.path().replace("{orgId}", org);
         for (var p : op.resources()) {
+            if (p.in().equals("query") && !p.required() && !ids.containsKey(p.name())) continue;
             String id = Objects.requireNonNull(ids.get(p.name()));
             path = p.in().equals("path")
                     ? path.replace("{" + p.name() + "}", id)

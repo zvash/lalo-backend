@@ -6,6 +6,7 @@ import com.lalo.identity.RequiresPermission;
 import com.lalo.search.internal.SearchErrorCode;
 import com.lalo.search.internal.index.SearchUnavailableException;
 import com.lalo.search.internal.query.MemberSearch;
+import com.lalo.search.internal.query.MessageSearch;
 import com.lalo.shared.ApiException;
 import com.lalo.shared.CursorQuery;
 import com.lalo.shared.OrgId;
@@ -30,8 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 class SearchController {
     private final MemberSearch members;
 
-    SearchController(MemberSearch members) {
+    private final MessageSearch messages;
+
+    SearchController(MemberSearch members, MessageSearch messages) {
         this.members = members;
+        this.messages = messages;
     }
 
     @Operation(operationId = "searchMembers", summary = "Find members of this organization", description = """
@@ -72,6 +76,39 @@ class SearchController {
             @ParameterObject @Valid CursorQuery page) {
         return available(() -> MemberSearchResponse.of(
                 members.search(me.userId(), new OrgId(orgId), q, page.cursor(), page.limitOrDefault())));
+    }
+
+    @Operation(operationId = "searchMessages", summary = "Search messages", description = """
+        Finds messages only in the DMs and groups that you are in now, in this organization (SRC-02, SRC-07). \
+        Each hit has conversationId and seq. Open it with GET /v1/orgs/{orgId}/conversations/{conversationId}/messages \
+        ?afterSeq={seq − 1}. A page can hold fewer items than limit; continue while nextCursor is not null.""")
+    @ApiResponse(responseCode = "200", description = "Matching messages.", useReturnTypeSchema = true)
+    @ApiResponse(
+            responseCode = "429",
+            description = "RATE_LIMITED. Wait before trying again.",
+            headers = @Header(name = "Retry-After", required = true, schema = @Schema(type = "integer", minimum = "1")),
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @ApiResponse(
+            responseCode = "503",
+            description = "SEARCH_UNAVAILABLE. Try again after Retry-After seconds.",
+            headers = @Header(name = "Retry-After", required = true, schema = @Schema(type = "integer", minimum = "1")),
+            content =
+                    @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(ref = "#/components/schemas/Problem")))
+    @RequiresPermission(Permission.SEARCH_USE)
+    @RateLimited("search")
+    @GetMapping("/v1/orgs/{orgId}/search/messages")
+    MessageSearchResponse messages(
+            CurrentUser me,
+            @PathVariable UUID orgId,
+            @ParameterObject MessageSearchParams params,
+            @ParameterObject @Valid CursorQuery page) {
+        return available(() -> MessageSearchResponse.of(messages.search(
+                me.userId(), new OrgId(orgId), params.criteria(), page.cursor(), page.limitOrDefault())));
     }
 
     private static <T> T available(Supplier<T> search) {

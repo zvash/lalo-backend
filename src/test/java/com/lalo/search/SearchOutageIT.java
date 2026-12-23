@@ -55,10 +55,20 @@ class SearchOutageIT {
         var b = new ChatRequests(port);
         rows.put(a.org, a.user, OWNER, ACTIVE);
         rows.put(a.org, b.user, MEMBER, ACTIVE);
+        var path = "/v1/orgs/" + a.org.value() + "/search/";
+        assertThat(a.get(path + "messages?q=from:unknown").getStatusCode().value())
+                .isEqualTo(200);
         var dm = new JsonMapper()
                 .readTree(a.direct(a.org, b.user).getBody())
                 .get("id")
                 .asString();
+        for (var kind : List.of("members", "messages")) {
+            var failure = a.get(path + kind + "?q=test");
+            assertThat(failure.getStatusCode().value()).isEqualTo(503);
+            assertThat(failure.getHeaders().getFirst("Retry-After")).isNotBlank();
+            assertThat(new JsonMapper().readTree(failure.getBody()).path("code").asString())
+                    .isEqualTo("SEARCH_UNAVAILABLE");
+        }
         var text = "Canary outage text";
         var sent = a.send(a.org, UUID.fromString(dm), Map.of("clientMessageId", UUID.randomUUID(), "text", text));
         assertThat(sent.getStatusCode().value()).isEqualTo(201);

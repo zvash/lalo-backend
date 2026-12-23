@@ -6,6 +6,7 @@ import java.util.*;
 
 final class ConversationIsolationCatalog {
     static final List<ConversationCase> CASES = List.of(
+            new Search("GET /v1/orgs/{orgId}/search/messages", "/conversationId"),
             new ById("PATCH /v1/orgs/{orgId}/conversations/{id}", EnumSet.allOf(Kind.class), Map.of("name", "Rename")),
             new ById("DELETE /v1/orgs/{orgId}/conversations/{id}/members/{userId}", EnumSet.allOf(Kind.class), null),
             new ById("POST /v1/orgs/{orgId}/conversations/{id}/leave", EnumSet.allOf(Kind.class), null),

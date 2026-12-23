@@ -12,7 +12,7 @@ class SearchErrorCodesContractTests {
         var paths = new tools.jackson.databind.json.JsonMapper()
                 .readTree(new java.io.File("api/openapi.json"))
                 .path("paths");
-        for (var route : List.of("members")) {
+        for (var route : List.of("members", "messages")) {
             var responses =
                     paths.path("/v1/orgs/{orgId}/search/" + route).path("get").path("responses");
             for (var code :

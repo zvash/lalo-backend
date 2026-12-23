@@ -27,9 +27,10 @@ class SearchRateLimitIT {
         assertThat(r.get(path + "members?q=a").getStatusCode().value()).isEqualTo(403);
         rows.put(r.org, r.user, OWNER, ACTIVE);
         for (int i = 0; i < 30; i++) {
-            var reply = r.get(path + "members?q=a");
-            assertThat(reply.getStatusCode().value()).isEqualTo(503);
-            assertThat(reply.getHeaders().getFirst("Retry-After")).isNotBlank();
+            var reply = r.get(path + (i % 2 == 0 ? "members?q=a" : "messages?q=a"));
+            assertThat(reply.getStatusCode().value()).isEqualTo(i % 2 == 0 ? 503 : 200);
+            if (i % 2 == 0)
+                assertThat(reply.getHeaders().getFirst("Retry-After")).isNotBlank();
         }
         var denied = r.get(path + "members?q=a");
         assertThat(denied.getStatusCode().value()).isEqualTo(429);

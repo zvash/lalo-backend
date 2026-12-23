@@ -135,6 +135,28 @@ public final class TenantWorld {
     String bPrefix;
 
     public void awaitSearch() {
+        resourcesA.put(Resource.A_USER_FILTER, id(INES));
+        resourcesB.put(Resource.A_USER_FILTER, id(GUS));
+        resourcesA.put(Resource.A_CONVERSATION_FILTER, resourcesA.get(Resource.A_CONVERSATION));
+        resourcesB.put(Resource.A_CONVERSATION_FILTER, resourcesB.get(Resource.A_CONVERSATION));
+        for (int i = 0; i < 2; i++)
+            http.send(
+                            AHMED,
+                            "POST",
+                            "/v1/orgs/" + a + "/conversations/" + resourcesA.get(Resource.A_CONVERSATION) + "/messages",
+                            Map.of("clientMessageId", UUID.randomUUID(), "text", "Test"))
+                    .expect(201);
+        state.drain();
+        await().atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(500))
+                .until(() -> http.get(AHMED, "/v1/orgs/" + a + "/search/messages?q=Test")
+                                        .path("items")
+                                        .size()
+                                >= 2
+                        && http.get(GUS, "/v1/orgs/" + b + "/search/messages?q=Test")
+                                        .path("items")
+                                        .size()
+                                > 0);
         bPrefix = http.pages(GUS, "/v1/orgs/" + b + "/members").stream()
                 .filter(m -> id(GUS).equals(m.path("userId").asString("")))
                 .findFirst()

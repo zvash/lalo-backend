@@ -183,6 +183,26 @@ public final class TenantIsolationEngine {
         t.resources().forEach((key, res) -> {
             for (var actor : List.of(GUS, AHMED))
                 add(op, (actor == GUS ? "P4 GUS " : "P5 AHMED ") + key, () -> {
+                    if (res.status == 200) {
+                        var real = w.http.request(op, actor, w.b, Map.of(key, a.get(key)), t.body(), t.query());
+                        var missing = w.http.request(
+                                op, actor, w.b, Map.of(key, UUID.randomUUID().toString()), t.body(), t.query());
+                        var page = real.expect(200);
+                        require(
+                                page.equals(missing.expect(200))
+                                        && real.headers()
+                                                .headerNames()
+                                                .equals(missing.headers().headerNames()),
+                                "filter comparison");
+                        require(
+                                page.path("items").isArray()
+                                        && page.path("items").isEmpty()
+                                        && page.path("people").isEmpty()
+                                        && page.path("nextCursor").isNull(),
+                                "empty filter");
+                        passed(privacy.scan(missing));
+                        return privacy.scan(real);
+                    }
                     var ids = new HashMap<>(b);
                     if (res == Resource.A_GROUP_MEMBER) ids.put("id", actor == GUS ? w.groupB : w.ahmedGroup);
                     if (key.equals("/userIds/0")) ids.put("id", w.groupB);
@@ -193,9 +213,21 @@ public final class TenantIsolationEngine {
                             r, w.http.request(op, actor, w.b, ids, t.body(), t.query()), res.status, res.code);
                 });
         });
-        if (!op.method().equals("GET") || !a.isEmpty()) return;
+        if (!op.method().equals("GET") || !a.isEmpty() && !op.path().endsWith("/search/messages")) return;
         String path = op.path().replace("{orgId}", w.b);
         add(op, "P6 GUS", () -> {
+            if (path.endsWith("/search/messages")) {
+                var result = w.http.send(GUS, "GET", path + "?q=Test", null);
+                var hits = result.expect(200).path("items");
+                require(!hits.isEmpty(), "B search results");
+                for (var hit : hits)
+                    require(
+                            w.resourcesB
+                                    .get(Resource.A_CONVERSATION)
+                                    .equals(hit.path("conversationId").asString("")),
+                            "B conversation");
+                return privacy.scan(result);
+            }
             if (path.endsWith("/search/members")) {
                 var result = w.http.send(GUS, "GET", path + "?q=" + w.bPrefix, null);
                 var hits = result.expect(200).path("items");
@@ -213,7 +245,9 @@ public final class TenantIsolationEngine {
         });
         if (op.has("cursor"))
             add(op, "P7 AHMED", () -> {
-                String sample = path.endsWith("/search/members") ? "&q=Nick" : "";
+                String sample = path.endsWith("/search/members")
+                        ? "&q=Nick"
+                        : path.endsWith("/search/messages") ? "&q=Test" : "";
                 String cursor = w.http.get(AHMED, op.path().replace("{orgId}", w.a) + "?limit=1" + sample)
                         .path("nextCursor")
                         .asString("");

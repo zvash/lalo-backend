@@ -64,6 +64,31 @@ public final class ConversationIsolationEngine {
         return failures;
     }
 
+    public void search(Search c) {
+        var chat = (ChatConversationWorld) w;
+        var path = doc.get(c.key()).path().replace("{orgId}", w.org().toString()) + "?q=\"" + chat.phrase() + "\"";
+        for (var kind : List.of(Kind.DIRECT, Kind.GROUP)) {
+            var id = w.conversation(kind).toString();
+            org.awaitility.Awaitility.await()
+                    .atMost(java.time.Duration.ofSeconds(5))
+                    .pollInterval(java.time.Duration.ofMillis(500))
+                    .until(() -> {
+                        for (var hit : w.http().get(w.participant(kind), path).path("items"))
+                            if (id.equals(hit.at(c.idPointer()).asString(""))) return true;
+                        return false;
+                    });
+            var suffixes = new ArrayList<>(List.of("", "&conversationId=" + id));
+            if (kind == Kind.DIRECT) suffixes.add("&with=" + chat.peer());
+            for (var actor : w.outsiders(kind).values())
+                for (var suffix : suffixes) {
+                    var reply = w.http().send(actor, "GET", path + suffix, null);
+                    var page = reply.expect(200);
+                    require(page.path("items").isArray() && page.path("items").isEmpty(), "hidden search results");
+                    passed(new NoData(w.hiddenValues(kind)).scan(reply));
+                }
+        }
+    }
+
     public void listing(Listing c) {
         var op = doc.get(c.key());
         for (var kind : w.kinds())

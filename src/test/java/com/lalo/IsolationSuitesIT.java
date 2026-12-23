@@ -75,6 +75,7 @@ class IsolationSuitesIT {
                         for (var entry : ConversationIsolationCatalog.CASES) {
                             if (entry instanceof ConversationCase.ById c
                                     && c.kinds().contains(ConversationCase.Kind.GROUP)) passed(engine.byId(c));
+                            if (entry instanceof ConversationCase.Search c) engine.search(c);
                             if (entry instanceof ConversationCase.Listing c) engine.listing(c);
                         }
                     });
@@ -94,6 +95,16 @@ class IsolationSuitesIT {
         Stream<DynamicTest> replay() {
             var engine = new ConversationIsolationEngine(chat, doc);
             return chat.replayScenarios().stream().map(s -> DynamicTest.dynamicTest(s.name(), () -> engine.replay(s)));
+        }
+
+        @TestFactory
+        Stream<DynamicTest> searches() {
+            var engine = new ConversationIsolationEngine(chat, doc);
+            return ConversationIsolationCatalog.CASES.stream()
+                    .filter(ConversationCase.Search.class::isInstance)
+                    .map(ConversationCase.Search.class::cast)
+                    .map(c -> DynamicTest.dynamicTest(
+                            "SRC-07 " + c.key(), () -> engine.unchanged(() -> engine.search(c))));
         }
 
         @TestFactory

@@ -730,6 +730,42 @@
         },
         "type" : "object"
       },
+      "MessageHitResponse" : {
+        "properties" : {
+          "conversationId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "editedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "messageId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "senderId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "seq" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "snippet" : {
+            "description" : "About 120 characters of the message. Parts with match=true hold the search words.",
+            "items" : {
+              "$ref" : "#/components/schemas/TextPartResponse"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "MessagePageResponse" : {
         "properties" : {
           "hasMore" : {
@@ -848,6 +884,26 @@
           "version" : {
             "format" : "int32",
             "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "MessageSearchResponse" : {
+        "properties" : {
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MessageHitResponse"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "people" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SearchPersonResponse"
+            },
+            "type" : "array"
           }
         },
         "type" : "object"
@@ -1023,6 +1079,25 @@
           }
         },
         "required" : [ "name" ],
+        "type" : "object"
+      },
+      "SearchPersonResponse" : {
+        "properties" : {
+          "nickname" : {
+            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "SendMessageRequest" : {
@@ -3841,6 +3916,179 @@
           }
         },
         "summary" : "Find members of this organization",
+        "tags" : [ "search-controller" ],
+        "x-lalo-permission" : "SEARCH_USE"
+      }
+    },
+    "/v1/orgs/{orgId}/search/messages" : {
+      "get" : {
+        "description" : "Finds messages only in the DMs and groups that you are in now, in this organization (SRC-02, SRC-07). Each hit has conversationId and seq. Open it with GET /v1/orgs/{orgId}/conversations/{conversationId}/messages ?afterSeq={seq − 1}. A page can hold fewer items than limit; continue while nextCursor is not null. Requires the SEARCH_USE permission (Owner, Admin, Member).",
+        "operationId" : "searchMessages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Words and \"exact phrases\". Filter words: from:@username, before:YYYY-MM-DD and after:YYYY-MM-DD (UTC days; after includes the day, before excludes it). Up to 200 characters. May be empty when another filter is set.",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "description" : "Sender user ID.",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Only the DM with this user ID.",
+          "in" : "query",
+          "name" : "with",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Only this DM or group.",
+          "in" : "query",
+          "name" : "conversationId",
+          "required" : false,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Messages created before this time.",
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Messages created at or after this time.",
+          "in" : "query",
+          "name" : "after",
+          "required" : false,
+          "schema" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "default" : "relevance",
+            "enum" : [ "relevance", "date" ],
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use nextCursor from the previous page.",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "description" : "Use nextCursor from the previous page.",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MessageSearchResponse"
+                }
+              }
+            },
+            "description" : "Matching messages."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED. Wait before trying again.",
+            "headers" : {
+              "Retry-After" : {
+                "required" : true,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "SEARCH_UNAVAILABLE. Try again after Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "required" : true,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          }
+        },
+        "summary" : "Search messages",
         "tags" : [ "search-controller" ],
         "x-lalo-permission" : "SEARCH_USE"
       }

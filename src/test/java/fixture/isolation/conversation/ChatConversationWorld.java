@@ -74,6 +74,14 @@ public final class ChatConversationWorld implements ConversationWorld {
         return world.http;
     }
 
+    String phrase() {
+        return text;
+    }
+
+    String peer() {
+        return world.id(INES);
+    }
+
     public UUID org() {
         return org;
     }
@@ -102,12 +110,17 @@ public final class ChatConversationWorld implements ConversationWorld {
                     http().send(OLIVIA, "DELETE", base + "/members/" + world.id(MEHMET), null)
                             .expect(204);
                     world.state.holdExit(role == Outsider.REJOINED_BEFORE_CLEANUP);
+                    passedExit(http().send(MEHMET, "GET", base + "/search/messages?q=Test", null));
                     world.state.drain();
                     world.join(OLIVIA, org.toString(), MEHMET, "MEMBER");
                     world.state.drain();
                     rejoined = role;
                 },
                 "CONVERSATION_NOT_FOUND");
+    }
+
+    private void passedExit(IsolationClient.Reply reply) {
+        NoData.passed(new NoData(hiddenValues(Kind.GROUP)).denied(reply, 403, "NOT_A_MEMBER"));
     }
 
     public void finishRejoin() {

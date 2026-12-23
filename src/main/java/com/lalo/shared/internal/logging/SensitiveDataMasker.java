@@ -4,6 +4,7 @@ import java.util.regex.Pattern;
 
 /** Last line of defense for recognizable secrets. Free text and request data must stay out at the source. */
 final class SensitiveDataMasker {
+    private static final Pattern SEARCH = Pattern.compile("(?i)(?:\\bq|%71)=[^&\\s\\\"]*");
     private static final Pattern BEARER = Pattern.compile("(?i)\\bbearer\\s+[a-z0-9._~+/=-]+");
     private static final Pattern JWT = Pattern.compile("eyJ[\\w-]+\\.[\\w-]+\\.[\\w-]*");
     private static final Pattern SECRET_FIELD =
@@ -16,6 +17,7 @@ final class SensitiveDataMasker {
     private SensitiveDataMasker() {}
 
     static String mask(String text) {
+        text = SEARCH.matcher(text).replaceAll("q=[masked]");
         text = CREDENTIALS.matcher(text).replaceAll("://[credentials]@");
         text = BEARER.matcher(text).replaceAll("Bearer [token]");
         text = SECRET_FIELD.matcher(text).replaceAll("$1=[masked]");
