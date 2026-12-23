@@ -15,7 +15,8 @@ class LocalProfileGuardTests {
                 .withProperty("spring.data.redis.host", "::1")
                 .withProperty("spring.data.redis.url", "rediss://user:secret@localhost:6379/0")
                 .withProperty("spring.data.redis.sentinel.nodes", "localhost:26379,127.0.0.1:26380")
-                .withProperty("spring.data.redis.cluster.nodes[0]", "[::1]:6379"));
+                .withProperty("spring.data.redis.cluster.nodes[0]", "[::1]:6379")
+                .withProperty("lalo.search.uris[0]", "http://localhost:9200"));
     }
 
     @ParameterizedTest
@@ -23,6 +24,10 @@ class LocalProfileGuardTests {
         "lalo.identity.events-client.server-url, https://remote.test",
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri, https://remote.test/certs",
         "spring.mail.host, remote.test",
+        "lalo.ops.issuer-uri, https://remote.test/realms/lalo-ops",
+        "lalo.ops.jwk-set-uri, https://remote.test/certs",
+        "lalo.search.uris, 'http://localhost:9200,https://remote.test:9200'",
+        "lalo.search.uris[0], https://user:secret@remote.test:9200",
         "lalo.invitations.link-base, https://remote.test/invite",
         "spring.data.redis.host, remote.test",
         "spring.data.redis.host, redis://localhost",

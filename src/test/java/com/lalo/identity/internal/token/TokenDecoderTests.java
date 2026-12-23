@@ -39,6 +39,27 @@ class TokenDecoderTests {
         assertThat(valid(b -> b.audience(List.of("lalo-web")))).isFalse();
     }
 
+    @Test
+    void operatorTokensNeedTheirOwnAudience() {
+        var token = Jwt.withTokenValue("test")
+                .header("typ", "JWT")
+                .claim("typ", "Bearer")
+                .issuer(ISSUER)
+                .subject("operator")
+                .issuedAt(NOW)
+                .expiresAt(NOW.plusSeconds(300));
+        var validator = TokenDecoderConfiguration.validator(ISSUER, "lalo-ops-api", Clock.fixed(NOW, ZoneOffset.UTC));
+        for (var audience : List.of("lalo-api", "grafana"))
+            assertThat(validator
+                            .validate(token.audience(List.of(audience)).build())
+                            .hasErrors())
+                    .isTrue();
+        assertThat(validator
+                        .validate(token.audience(List.of("lalo-ops-api")).build())
+                        .hasErrors())
+                .isFalse();
+    }
+
     private boolean valid(Consumer<Jwt.Builder> change) {
         var builder = Jwt.withTokenValue("test")
                 .header("typ", "JWT")

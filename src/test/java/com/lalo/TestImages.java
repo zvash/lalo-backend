@@ -9,5 +9,10 @@ public final class TestImages {
     public static final String KEYCLOAK = "quay.io/keycloak/keycloak:26.8";
     public static final String OASDIFF = "tufin/oasdiff:v1.43.0";
 
+    /** Built from dev/opensearch/Dockerfile, which pins the version and adds analysis-icu. */
+    public static final String OPENSEARCH = "lalo-opensearch-test";
+
+    public static final String OPENSEARCH_CONTEXT = "dev/opensearch";
+
     private TestImages() {}
 }

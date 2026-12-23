@@ -10,8 +10,10 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,10 @@ class JdbcMemberDirectory implements MemberDirectory {
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean lockActiveOrganization(OrgId org) {
         return organizations.lockShared(org);
+    }
+
+    public boolean isActiveOrganization(OrgId org) {
+        return organizations.isActive(org);
     }
 
     public boolean isActiveMember(OrgId org, UserId user) {
@@ -73,6 +79,16 @@ class JdbcMemberDirectory implements MemberDirectory {
         return ids.isEmpty() ? Map.of() : memberships.memberNames(org, ids);
     }
 
+    public Optional<DirectoryMember> findActive(OrgId org, UserId user) {
+        return memberships.activeMember(org, user);
+    }
+
+    @Override
+    public List<OrgId> organizations(@Nullable OrgId after, int limit) {
+        return organizations.activeIds(after, limit);
+    }
+
+    @Override
     public Stream<DirectoryMember> streamMembers(OrgId orgId) {
 
         return Stream.of(orgId).flatMap(id -> Stream.iterate(

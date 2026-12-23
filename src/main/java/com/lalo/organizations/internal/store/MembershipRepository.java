@@ -98,14 +98,29 @@ public class MembershipRepository {
             and (?::uuid is null or m.user_id>?) order by m.user_id limit ?
             """)
                 .params(org.value(), after == null ? null : after.value(), after == null ? null : after.value(), limit)
-                .query((rs, n) -> new DirectoryMember(
-                        new UserId(rs.getObject(1, UUID.class)),
-                        rs.getString(2),
-                        rs.getString(3),
-                        rs.getString(4),
-                        MemberRole.valueOf(rs.getString(5)),
-                        rs.getTimestamp(6).toInstant()))
+                .query(MembershipRepository::directoryMember)
                 .list();
+    }
+
+    public Optional<DirectoryMember> activeMember(OrgId org, UserId user) {
+        return jdbc.sql("""
+            select m.user_id,m.username,m.nickname,p.email,m.role,m.joined_at
+            from org.membership m join org.organization o on m.org_id=o.id join org.user_profile p using(user_id)
+            where m.org_id=? and m.user_id=? and o.status='ACTIVE' and m.status='ACTIVE'
+            """)
+                .params(org.value(), user.value())
+                .query(MembershipRepository::directoryMember)
+                .optional();
+    }
+
+    private static DirectoryMember directoryMember(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new DirectoryMember(
+                new UserId(rs.getObject(1, UUID.class)),
+                rs.getString(2),
+                rs.getString(3),
+                rs.getString(4),
+                MemberRole.valueOf(rs.getString(5)),
+                rs.getTimestamp(6).toInstant());
     }
 
     public void insertActive(OrgId org, UserId user, MemberRole role, String username) {

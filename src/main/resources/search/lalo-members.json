@@ -1,0 +1,105 @@
+{
+  "settings": {
+    "index": {
+      "number_of_shards": 2,
+      "number_of_replicas": 1,
+      "refresh_interval": "1s",
+      "analysis": {
+        "normalizer": {
+          "lalo_lowercase": { "type": "custom", "filter": ["lowercase"] }
+        },
+        "char_filter": {
+          "lalo_local_part": { "type": "pattern_replace", "pattern": "@.*$", "replacement": "" }
+        },
+        "tokenizer": {
+          "lalo_name_parts": { "type": "char_group", "tokenize_on_chars": [".", "_", "-"] }
+        },
+        "filter": {
+          "lalo_kaf": { "type": "pattern_replace", "pattern": "ك", "replacement": "ک" },
+          "lalo_prefix": { "type": "edge_ngram", "min_gram": 1, "max_gram": 32, "preserve_original": true }
+        },
+        "analyzer": {
+          "lalo_username_prefix": {
+            "type": "custom",
+            "tokenizer": "keyword",
+            "filter": ["lowercase", "lalo_prefix"]
+          },
+          "lalo_username_part_prefix": {
+            "type": "custom",
+            "tokenizer": "lalo_name_parts",
+            "filter": ["lowercase", "lalo_prefix"]
+          },
+          "lalo_keyword": { "type": "custom", "tokenizer": "keyword", "filter": ["lowercase"] },
+          "lalo_email_prefix": {
+            "type": "custom",
+            "char_filter": ["lalo_local_part"],
+            "tokenizer": "keyword",
+            "filter": ["lowercase", "lalo_prefix"]
+          },
+          "lalo_email_query": {
+            "type": "custom",
+            "char_filter": ["lalo_local_part"],
+            "tokenizer": "keyword",
+            "filter": ["lowercase"]
+          },
+          "lalo_name": {
+            "type": "custom",
+            "char_filter": ["icu_normalizer"],
+            "tokenizer": "icu_tokenizer",
+            "filter": ["icu_folding", "arabic_normalization", "persian_normalization", "lalo_kaf"]
+          },
+          "lalo_name_prefix": {
+            "type": "custom",
+            "char_filter": ["icu_normalizer"],
+            "tokenizer": "icu_tokenizer",
+            "filter": ["icu_folding", "arabic_normalization", "persian_normalization", "lalo_kaf", "lalo_prefix"]
+          }
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "_routing": { "required": true },
+    "properties": {
+      "org_id": { "type": "keyword" },
+      "user_id": { "type": "keyword" },
+      "role": { "type": "keyword" },
+      "username": {
+        "type": "keyword",
+        "normalizer": "lalo_lowercase",
+        "fields": {
+          "prefix": {
+            "type": "text",
+            "analyzer": "lalo_username_prefix",
+            "search_analyzer": "lalo_keyword"
+          },
+          "part": {
+            "type": "text",
+            "analyzer": "lalo_username_part_prefix",
+            "search_analyzer": "lalo_keyword"
+          }
+        }
+      },
+      "nickname": {
+        "type": "text",
+        "analyzer": "lalo_name",
+        "fields": {
+          "prefix": { "type": "text", "analyzer": "lalo_name_prefix", "search_analyzer": "lalo_name" }
+        }
+      },
+      "email": {
+        "type": "keyword",
+        "normalizer": "lalo_lowercase",
+        "fields": {
+          "prefix": {
+            "type": "text",
+            "analyzer": "lalo_email_prefix",
+            "search_analyzer": "lalo_email_query"
+          }
+        }
+      },
+      "joined_at": { "type": "date" }
+    }
+  }
+}

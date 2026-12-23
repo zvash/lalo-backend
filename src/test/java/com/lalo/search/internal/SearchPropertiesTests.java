@@ -1,0 +1,61 @@
+package com.lalo.search.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class SearchPropertiesTests {
+    private static SearchProperties with(String uri, String username, String password) {
+        return new SearchProperties(
+                uri == null ? List.of() : List.of(URI.create(uri)),
+                username,
+                password,
+                null,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(2),
+                Duration.ofSeconds(60),
+                Duration.ofSeconds(5),
+                500,
+                new SearchProperties.Reconciliation(7, Duration.ofMinutes(10)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "http://localhost:9200",
+                "http://127.0.0.1:9200",
+                "https://search.lalo.example",
+                "https://a:9200/"
+            })
+    void accepts(String uri) {
+        assertThat(with(uri, "lalo-search", "secret").toString()).doesNotContain("secret", "search.lalo.example");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "http://search.lalo.example:9200",
+                "https://user:secret@search.lalo.example",
+                "https://search.lalo.example/path",
+                "https://search.lalo.example?x=secret",
+                "search.lalo.example:9200"
+            })
+    void rejectsWithoutLeakingTheValue(String uri) {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> with(uri, null, null))
+                .withMessage("Invalid lalo.search.uris");
+    }
+
+    @Test
+    void needsAnAddressAndCompleteCredentials() {
+        assertThatIllegalArgumentException().isThrownBy(() -> with(null, null, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> with("http://localhost:9200", "lalo-search", null));
+        assertThatIllegalArgumentException().isThrownBy(() -> with("http://localhost:9200", null, "secret"));
+    }
+}

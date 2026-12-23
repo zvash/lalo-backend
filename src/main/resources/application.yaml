@@ -71,8 +71,9 @@ springdoc:
     version: openapi_3_1
   swagger-ui:
     enabled: false
+  # Do not set paths-to-match: springdoc applies it to every group and ignores the paths of the group itself.
+  # OperationsOpenApiConfiguration keeps /ops/v1 out of the public document.
   packages-to-scan: com.lalo
-  paths-to-match: /v1/**
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
   default-produces-media-type: application/json
@@ -93,6 +94,10 @@ logging:
     "[org.springframework.modulith.events.support.CompletionRegisteringAdvisor$CompletionRegisteringMethodInterceptor]": WARN
     org.springframework.jdbc: INFO
     org.postgresql: INFO
+    # Transport diagnostics can include authorization headers and complete bulk documents.
+    org.apache.hc.client5.http.wire: "OFF"
+    org.apache.hc.client5.http.headers: "OFF"
+    org.opensearch.client: WARN
     org.springframework.security: INFO
     org.springframework.web: INFO
     # With static mappings off, this MVC logger would print raw paths for unmatched requests.
@@ -112,6 +117,24 @@ lalo:
     missed-pongs: 2
     slot-refresh-interval: 25s
     gate-ttl: 24h
+  ops:
+    issuer-uri: ${LALO_OPS_ISSUER_URI:}      # public issuer of realm lalo-ops
+    jwk-set-uri: ${LALO_OPS_JWK_SET_URI:}    # internal Keycloak certificate endpoint of realm lalo-ops
+  search:
+    uris: ${LALO_SEARCH_URIS:}
+    connect-timeout: 1s
+    response-timeout: 2s       # one document from a listener
+    admin-timeout: 60s         # batches, index creation, refresh, counts and purges
+    backoff: 5s                # after a failed connection, refuse calls for this long
+    batch-size: 500
+    rebuild:
+      cron: "*/5 * * * * *"    # look for a requested or interrupted rebuild
+      lock-at-most-for: 2m     # extended after every batch
+    reconciliation:
+      cron: "0 43 2 * * *"
+      lock-at-most-for: 5m     # extended after every batch and organization
+      days: 7
+      settle: 10m              # leave recent messages to the listeners
   mail:
     from: ${LALO_MAIL_FROM:}
     message-id-domain: ${LALO_MAIL_MESSAGE_ID_DOMAIN:}

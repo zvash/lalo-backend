@@ -71,6 +71,34 @@ class MemberDirectoryIT {
     }
 
     @Test
+    void currentMemberForTheSearchIndex() {
+        assertThat(directory.findActive(org, user)).isEmpty();
+        rows.put(org, user, ADMIN, ACTIVE);
+        var member = directory.findActive(org, user).orElseThrow();
+        assertThat(member).isEqualTo(directory.streamMembers(org).findFirst().orElseThrow());
+        assertThat(member.role()).isEqualTo(MemberRole.ADMIN);
+        rows.put(org, user, ADMIN, REMOVED);
+        assertThat(directory.findActive(org, user)).isEmpty();
+        rows.put(org, user, ADMIN, ACTIVE);
+        rows.organizationStatus(org, "SUSPENDED");
+        assertThat(directory.findActive(org, user)).isEmpty();
+    }
+
+    @Test
+    void organizationsInIdOrderWithoutInactiveOnes() {
+        var ids = java.util.stream.LongStream.rangeClosed(1, 4)
+                .mapToObj(n -> new OrgId(new UUID(user.value().getMostSignificantBits(), n)))
+                .toList();
+        ids.forEach(id -> rows.put(id, user, OWNER, ACTIVE));
+        rows.organizationStatus(ids.get(2), "SUSPENDED");
+        assertThat(directory.organizations(ids.get(0), 2))
+                .startsWith(ids.get(1))
+                .hasSizeLessThanOrEqualTo(2);
+        assertThat(directory.organizations(ids.get(1), 1)).doesNotContain(ids.get(2));
+        assertThat(directory.organizations(null, 1)).hasSize(1);
+    }
+
+    @Test
     void membershipStartChangesOnRejoin(@Autowired MembershipRepository memberships) {
         var removed = new UserId(UUID.randomUUID());
         var ids = List.of(user, user, removed, new UserId(UUID.randomUUID()));

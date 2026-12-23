@@ -36,6 +36,13 @@ public class EventRows {
                 .single();
     }
 
+    public long countWithStatus(String listenerId, String status) {
+        return jdbc.sql("select count(*) from modulith.event_publication where listener_id = ? and status = ?")
+                .params(listenerId, status)
+                .query(Long.class)
+                .single();
+    }
+
     /** Container reuse keeps rows between runs; tests remove only fixture rows. */
     public int deleteFixtureRows() {
         return jdbc.sql("delete from modulith.event_publication where listener_id like 'fixture.%'")

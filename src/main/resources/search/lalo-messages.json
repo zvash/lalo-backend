@@ -1,0 +1,48 @@
+{
+  "settings": {
+    "index": {
+      "number_of_shards": 6,
+      "number_of_replicas": 1,
+      "refresh_interval": "1s",
+      "analysis": {
+        "filter": {
+          "lalo_kaf": { "type": "pattern_replace", "pattern": "ك", "replacement": "ک" },
+          "lalo_english_possessive": { "type": "stemmer", "language": "possessive_english" },
+          "lalo_english": { "type": "stemmer", "language": "english" }
+        },
+        "analyzer": {
+          "lalo_text": {
+            "type": "custom",
+            "char_filter": ["icu_normalizer"],
+            "tokenizer": "icu_tokenizer",
+            "filter": ["icu_folding", "arabic_normalization", "persian_normalization", "lalo_kaf"]
+          },
+          "lalo_text_english": {
+            "type": "custom",
+            "char_filter": ["icu_normalizer"],
+            "tokenizer": "icu_tokenizer",
+            "filter": ["lalo_english_possessive", "icu_folding", "lalo_english"]
+          }
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "_routing": { "required": true },
+    "properties": {
+      "org_id": { "type": "keyword" },
+      "conversation_id": { "type": "keyword" },
+      "sender_id": { "type": "keyword" },
+      "body": {
+        "type": "text",
+        "analyzer": "lalo_text",
+        "fields": { "en": { "type": "text", "analyzer": "lalo_text_english" } }
+      },
+      "seq": { "type": "long" },
+      "version": { "type": "integer" },
+      "created_at": { "type": "date" },
+      "edited_at": { "type": "date" }
+    }
+  }
+}

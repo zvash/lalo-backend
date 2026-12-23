@@ -196,18 +196,16 @@ class KeycloakRealmIT {
                             .startsWith("http://127.0.0.1:")
                             .doesNotContain("*");
                 }
-                if (realm.equals("lalo")) {
-                    var mapper = c.get("protocolMappers")
-                            .valueStream()
-                            .filter(m -> m.path("protocolMapper").asString().equals("oidc-audience-mapper"))
-                            .findFirst()
-                            .orElseThrow()
-                            .get("config");
-                    assertThat(mapper.get("included.custom.audience").asString())
-                            .isEqualTo("lalo-api");
-                    assertThat(mapper.get("access.token.claim").asString()).isEqualTo("true");
-                    assertThat(mapper.get("id.token.claim").asString()).isEqualTo("false");
-                }
+                var mapper = c.get("protocolMappers")
+                        .valueStream()
+                        .filter(m -> m.path("protocolMapper").asString().equals("oidc-audience-mapper"))
+                        .findFirst()
+                        .orElseThrow()
+                        .get("config");
+                assertThat(mapper.get("included.custom.audience").asString())
+                        .isEqualTo(realm.equals("lalo") ? "lalo-api" : "lalo-ops-api");
+                assertThat(mapper.get("access.token.claim").asString()).isEqualTo("true");
+                assertThat(mapper.get("id.token.claim").asString()).isEqualTo("false");
             }
         }
     }
