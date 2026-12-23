@@ -81,5 +81,5 @@ watch: ## Watch loopback events with make watch USER=ines
 	@test "$(origin USER)" = "command line" || { echo "Usage: make watch USER=ines" >&2; exit 1; }
 	@bash dev/watch.sh
 
-smoke: ## Check F1, F2, F3, F4, F5, F7 and ID-05 against a running stack (TRD 14.10)
+smoke: ## Check F1, F2, F3, F4, F5, F6, F7 and ID-05 against a running stack (TRD 14.10)
 	@$(MVNW) -Psmoke test-compile failsafe:integration-test failsafe:verify

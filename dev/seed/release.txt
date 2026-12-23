@@ -72,7 +72,7 @@ Let's review the release plan.
 The backup is scheduled for 08:00.
 I will check it before we start.
 Support will be online from 08:30.
-I will post updates here.
+I will post the release plan updates here.
 Who will check the first sign-in?
 I will do that at 09:05.
 I will check messages right after.

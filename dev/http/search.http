@@ -1,0 +1,22 @@
+# Fresh small seed. Select Acme Design and keep tokens in private overrides.
+### F3.1 Find the DM peer
+GET {{baseUrl}}/v1/orgs/{{orgId}}/search/members?q=ines
+Authorization: Bearer {{mehmetToken}}
+
+### F6.1–F6.2 Expect two messages
+GET {{baseUrl}}/v1/orgs/{{orgId}}/search/messages?q=%22release%20plan%22%20from%3A%40ines%20after%3A2026-11-01
+Authorization: Bearer {{mehmetToken}}
+
+> {%
+ const hit = response.body.items[0];
+ client.global.set("hitConversation", hit.conversationId);
+ client.global.set("beforeHit", String(hit.seq - 1));
+%}
+
+### F6.3 Open the result
+GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{hitConversation}}/messages?afterSeq={{beforeHit}}
+Authorization: Bearer {{mehmetToken}}
+
+### ORG-07 Owner view
+GET {{baseUrl}}/v1/orgs/{{orgId}}/search/members?q=ines
+Authorization: Bearer {{oliviaToken}}
