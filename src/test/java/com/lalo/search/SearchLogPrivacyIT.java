@@ -62,6 +62,8 @@ class SearchLogPrivacyIT {
                 .isEqualTo(200);
         assertThat(r.get(path + "members?q=CanaryNickname").getStatusCode().value())
                 .isEqualTo(503);
+        assertThat(r.get(path + "members?q[]=CanaryNickname").getStatusCode().value())
+                .isEqualTo(503);
         var log = output.getAll().toLowerCase(Locale.ROOT);
         assertThat(log.contains("canaryword") || log.contains("canaryname") || log.contains("canarynickname"))
                 .isFalse();
