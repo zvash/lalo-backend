@@ -34,8 +34,8 @@ token: ## Print an access token: make token USER=mehmet
 		-d grant_type=password -d client_id=lalo-dev-cli \
 		--data-urlencode username=$(TOKEN_USER) -d password=Local-dev-pass-1 | jq -r .access_token
 
-seed: ## Create the sample organizations and members (TRD 14.8)
-	@dev/seed/seed.sh
+seed: ## Create sample data (large data: make seed SIZE=large)
+	@SIZE="$(SIZE)" dev/seed/seed.sh
 
 reindex: ## Rebuild the search indexes without downtime (one: make reindex INDEX=messages)
 	@bash dev/reindex.sh $(INDEX)
