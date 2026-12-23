@@ -59,3 +59,18 @@ Use the first 2,200 accounts in consecutive groups of 10, 20, through 100 people
 four times. The last account in each group is its creator. Ramp 4,400 sockets over 300 seconds,
 hold for 600 seconds with 10 sends per second and rename one group every five seconds.
 Require more than 99.9% of 660,000 USER copies and HTTP failures below 0.1%.
+
+## Search profiles
+
+Run `make seed SIZE=large` on a disposable local stack, then
+`make load PROFILE=local SCRIPT=search`. The first 50 load accounts share 5 searches
+per second for 60 seconds after a 10-second ramp. Each route must stay below 500 ms at
+p95. Fewer than 1% of HTTP requests may fail. Fewer than 1% of common-word queries
+may be empty. No profile allows 429 responses or dropped iterations.
+
+Inspect with `load/run.sh inspect staging search`. Only P6 runs
+`make load PROFILE=staging SCRIPT=search`. Use the staging controls above with
+500 distinct protected grants and LOAD_ORG for a dataset of the same shape. Each
+account needs conversations and indexed messages. The 120-second ramp leads to
+50 searches per second for 600 seconds with fewer than 0.1% HTTP failures.
+Keep query strings and request bodies out of all logs and traces.

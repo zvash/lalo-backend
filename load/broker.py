@@ -35,7 +35,7 @@ def start(env):
         info = os.fstat(stream.fileno())
         require(info.st_uid == os.getuid() and stat.S_ISREG(info.st_mode) and not info.st_mode & 0o077)
         grants = json.load(stream)
-    require(isinstance(grants, list) and len(grants) == 2500)
+    require(isinstance(grants, list) and len(grants) == (500 if os.environ.get("SCRIPT") == "search" else 2500))
     for grant in grants:
         require(grant["access_token"] and grant["refresh_token"] and float(grant["expires_at"]) > 0)
     for key in ["access_token", "refresh_token"]:

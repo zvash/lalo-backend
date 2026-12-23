@@ -18,3 +18,13 @@ export function token(data, user) {
   if (response.status !== 200) throw Error('Access token unavailable');
   return response.body;
 }
+
+export function largeTokens(issuer, count) {
+  return Array.from({length:count}, (_, index) => {
+    const response = http.post(issuer + '/protocol/openid-connect/token', {
+      client_id:'lalo-dev-cli', grant_type:'password', username:'load-'+String(index+1).padStart(3,'0')+'@load.test', password:'Local-dev-pass-1'
+    });
+    if (response.status !== 200 || !response.json('access_token')) throw Error('Local sign-in failed');
+    return response.json('access_token');
+  });
+}
