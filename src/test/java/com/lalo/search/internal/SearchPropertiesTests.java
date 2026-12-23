@@ -19,6 +19,7 @@ class SearchPropertiesTests {
                 null,
                 Duration.ofSeconds(1),
                 Duration.ofSeconds(2),
+                Duration.ofSeconds(2),
                 Duration.ofSeconds(60),
                 Duration.ofSeconds(5),
                 500,
@@ -50,6 +51,24 @@ class SearchPropertiesTests {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> with(uri, null, null))
                 .withMessage("Invalid lalo.search.uris");
+    }
+
+    @Test
+    void positiveQueryTimeout() {
+        var s = with("http://localhost:9200", null, null);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new SearchProperties(
+                        s.uris(),
+                        null,
+                        null,
+                        null,
+                        s.connectTimeout(),
+                        s.responseTimeout(),
+                        Duration.ZERO,
+                        s.adminTimeout(),
+                        s.backoff(),
+                        s.batchSize(),
+                        s.reconciliation()));
     }
 
     @Test

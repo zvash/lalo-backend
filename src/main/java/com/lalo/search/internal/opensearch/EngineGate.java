@@ -26,7 +26,20 @@ class EngineGate {
     private final AtomicBoolean probing = new AtomicBoolean();
     private volatile @Nullable Instant closedUntil; // null while the engine answers
 
+    enum Mode {
+        INDEXING,
+        QUERIES
+    }
+
+    private final Mode mode;
+
+    @org.springframework.beans.factory.annotation.Autowired
     EngineGate(Clock clock, SearchProperties settings) {
+        this(clock, settings, Mode.INDEXING);
+    }
+
+    EngineGate(Clock clock, SearchProperties settings, Mode mode) {
+        this.mode = mode;
         this.clock = clock;
         this.backoff = settings.backoff();
     }
@@ -35,7 +48,8 @@ class EngineGate {
         var until = closedUntil;
         if (until == null) return answer(call);
         if (clock.instant().isBefore(until) || !probing.compareAndSet(false, true))
-            throw new SearchUnavailableException("The search engine did not answer a moment ago");
+            throw new SearchUnavailableException(
+                    "The search engine did not answer a moment ago", Duration.between(clock.instant(), until));
         try {
             return answer(call);
         } finally {
@@ -50,6 +64,7 @@ class EngineGate {
             return result;
         } catch (OpenSearchException answer) {
             closedUntil = null;
+            if (mode == Mode.QUERIES) throw new SearchUnavailableException("Search is unavailable");
             // The engine answered. Keep its error type only: the reason can quote document text.
             if (answer.status() == 404
                     && "index_not_found_exception".equals(answer.error().type())) throw new MissingIndexException();
@@ -59,8 +74,20 @@ class EngineGate {
             throw new IllegalStateException(
                     "The search engine rejected the request: " + answer.error().type());
         } catch (IOException failure) {
+            if (mode == Mode.QUERIES && isResponseTimeout(failure)) {
+                closedUntil = null;
+                throw new SearchUnavailableException("The search engine answered too slowly");
+            }
             closedUntil = clock.instant().plus(backoff);
-            throw new SearchUnavailableException("The search engine did not answer", failure);
+            throw new SearchUnavailableException("The search engine did not answer", backoff);
         }
+    }
+
+    private static boolean isResponseTimeout(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.apache.hc.client5.http.ConnectTimeoutException) return false;
+            if (cause instanceof java.net.SocketTimeoutException) return true;
+        }
+        return false;
     }
 }

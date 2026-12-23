@@ -66,6 +66,12 @@ class OpenSearchClientConfiguration {
                 .build();
     }
 
+    /** End-user searches (TRD 11.3). The caller waits, so fail fast. */
+    @Bean
+    OpenSearchClient searchQueries(OpenSearchTransport transport, SearchProperties settings) {
+        return client(transport, settings.connectTimeout(), settings.queryTimeout());
+    }
+
     /** One document from a listener. A slow engine must not hold a listener worker (TRD 4.4). */
     @Bean
     OpenSearchClient searchWrites(OpenSearchTransport transport, SearchProperties settings) {
