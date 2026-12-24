@@ -46,7 +46,19 @@
       {
         "name": "lalo-operator"
       }
-    ]
+    ],
+    "client": {
+      "rustfs-console": [
+        {
+          "name": "consoleAdmin",
+          "description": "RustFS policy consoleAdmin"
+        },
+        {
+          "name": "readonly",
+          "description": "RustFS policy readonly"
+        }
+      ]
+    }
   },
   "clients": [
     {
@@ -82,6 +94,49 @@
         "microprofile-jwt"
       ],
       "implicitFlowEnabled": false
+    },
+    {
+      "clientId": "rustfs-console",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "local-rustfs-console",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:9001/rustfs/admin/v3/oidc/callback/default"
+      ],
+      "webOrigins": [
+        "http://localhost:9001"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "rustfs policies",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "usermodel.clientRoleMapping.clientId": "rustfs-console",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "basic",
+        "profile",
+        "email"
+      ],
+      "optionalClientScopes": []
     }
   ],
   "users": [
@@ -96,6 +151,11 @@
       "realmRoles": [
         "lalo-operator"
       ],
+      "clientRoles": {
+        "rustfs-console": [
+          "consoleAdmin"
+        ]
+      },
       "credentials": [
         {
           "type": "password",

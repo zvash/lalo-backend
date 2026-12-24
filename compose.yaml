@@ -26,10 +26,24 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HOSTNAME: http://localhost:8180                      # fixed token issuer
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"                 # containers (RustFS) get token and key URLs on keycloak:8080
     ports: ["8180:8080"]
     volumes:
       - ./dev/keycloak/import:/opt/keycloak/data/import:ro    # realms lalo and lalo-ops with test accounts
       - ./dev/keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
+    healthcheck:                                              # RustFS reads the lalo-ops discovery document at start
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /realms/lalo-ops/.well-known/openid-configuration HTTP/1.0\r\n\r\n' >&3 &&
+          read -r status <&3 && [[ $$status == *" 200 "* ]]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 30s
 
   opensearch:
     build: ./dev/opensearch                                  # OpenSearch 3.6 + analysis-icu plugin
@@ -73,8 +87,44 @@ services:
       opensearch:
         condition: service_healthy
 
+  rustfs:                                                     # S3-compatible object storage, see docs/trd/technology/rustfs.md
+    image: rustfs/rustfs:1.0.7                                # not 1.1.0: its console sign-in through Keycloak fails
+    entrypoint: ["sh", "/init/start.sh"]                      # RustFS plus bucket, policy and access key setup
+    init: true
+    environment:
+      RUSTFS_ACCESS_KEY: lalo-local-admin                     # root account, for setup and emergencies only
+      RUSTFS_SECRET_KEY: local-rustfs-admin
+      RUSTFS_CONSOLE_ENABLE: "true"                           # http://localhost:9001
+      RUSTFS_OBS_LOG_DIRECTORY: ""                            # log to stdout, so "make logs S=rustfs" works
+      # Console sign-in with Keycloak, realm lalo-ops (operators). Never the realm lalo, which anyone can register in.
+      RUSTFS_IDENTITY_OPENID_ENABLE: "on"
+      RUSTFS_IDENTITY_OPENID_DISPLAY_NAME: Keycloak
+      RUSTFS_IDENTITY_OPENID_CONFIG_URL: http://keycloak:8080/realms/lalo-ops/.well-known/openid-configuration  # inside Docker
+      RUSTFS_IDENTITY_OPENID_ISSUER: http://localhost:8180/realms/lalo-ops                                      # as in the tokens
+      RUSTFS_IDENTITY_OPENID_CLIENT_ID: rustfs-console
+      RUSTFS_IDENTITY_OPENID_CLIENT_SECRET: local-rustfs-console
+      RUSTFS_IDENTITY_OPENID_SCOPES: profile,email            # RustFS always adds openid
+      RUSTFS_IDENTITY_OPENID_ROLES_CLAIM: roles               # client roles of rustfs-console = RustFS policy names
+      RUSTFS_IDENTITY_OPENID_REDIRECT_URI: http://localhost:9001/rustfs/admin/v3/oidc/callback/default
+      RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC: "off"
+      RUSTFS_BROWSER_REDIRECT_URL: http://localhost:9001
+      RUSTFS_OUTBOUND_ALLOW_ORIGINS: http://keycloak:8080
+      RUSTFS_IDENTITY_OPENID_ALLOW_INSECURE_TRANSPORT: "true" # plain HTTP to Keycloak, local only
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]     # 9000 S3 API, 9001 console
+    volumes:
+      - rustfs-data:/data
+      - ./dev/rustfs:/init:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/rustfs-init-done && curl -sf http://localhost:9000/health/ready"]
+      interval: 5s
+      retries: 20
+
   # Optional services with the profiles "observability" and "edge" follow in the real file.
 
 volumes:
   pg-data:
   os-data:
+  rustfs-data:
