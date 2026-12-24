@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "names": [
+    {"username": "maria", "nickname": "Maria"},
+    {"username": "mohammad", "nickname": "Mohammad", "typo": "Mohamad"},
+    {"username": "maryam", "nickname": "مریم"},
+    {"username": "muller", "nickname": "Müller"},
+    {"username": "sami", "nickname": "سامي"},
+    {"username": "nico", "nickname": "Nicolás"},
+    {"username": "dana", "nickname": "Dana"},
+    {"username": "jose", "nickname": "José"}
+  ],
+  "templates": [
+    "Can you check the {noun} before {day}?",
+    "I moved the {noun} to the {place}.",
+    "The team needs the {noun} by {day}.",
+    "Please check the {place} today.",
+    "I shared the {noun} with the team today.",
+    "Let's discuss the {noun} on {day}."
+  ],
+  "nouns": ["budget", "checklist", "roadmap", "report", "proposal", "schedule", "mockup"],
+  "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+  "places": ["shared folder", "project board", "team channel", "design folder"],
+  "persian": ["لطفاً برنامه انتشار را بررسی کن.", "جلسه امروز چه ساعتی است؟", "گزارش آماده شد."],
+  "arabic": ["هل الخطة جاهزة؟", "أرسلت التقرير إلى الفريق.", "شكراً على المساعدة."],
+  "common": ["team", "check", "today"],
+  "phrases": [
+    {"text": "release plan", "rate": 0.005},
+    {"text": "budget review", "rate": 0.01},
+    {"text": "deployment checklist", "rate": 0.002}
+  ]
+}

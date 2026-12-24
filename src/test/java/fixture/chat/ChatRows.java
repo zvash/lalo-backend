@@ -17,8 +17,11 @@ public class ChatRows {
     }
 
     public ConversationId direct(OrgId org, UserId user, Integer seconds) {
+        return direct(org, user, seconds, UUID.randomUUID());
+    }
+
+    public ConversationId direct(OrgId org, UserId user, Integer seconds, UUID peer) {
         var id = UUID.randomUUID();
-        var peer = UUID.randomUUID();
         jdbc.sql("""
             insert into chat.conversation(id,org_id,kind,created_by,member_count,user_low,user_high,last_message_at)
             values (:id,:org,'DIRECT',:user,2,least(:user,:peer),greatest(:user,:peer),

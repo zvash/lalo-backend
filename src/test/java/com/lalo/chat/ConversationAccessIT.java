@@ -43,6 +43,22 @@ class ConversationAccessIT {
         memberships.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
     }
 
+    @Test
+    @DisplayName("CHT-12 Scoped DM lookup survives peer exit")
+    void directLookup(@Autowired MembershipRows memberships) {
+        var peer = new UserId(UUID.randomUUID());
+        memberships.put(org, peer, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        var id = rows.direct(org, user, 1, peer.value());
+        assertThat(access.directConversationId(org, user, peer)).contains(id);
+        assertThat(access.directConversationId(org, peer, user)).contains(id);
+        assertThat(access.directConversationId(other, user, peer)).isEmpty();
+        assertThat(access.directConversationId(org, user, user)).isEmpty();
+        assertThat(access.directConversationId(org, new UserId(UUID.randomUUID()), peer))
+                .isEmpty();
+        memberships.put(org, peer, OrganizationRole.MEMBER, MembershipStatus.LEFT);
+        assertThat(access.directConversationId(org, user, peer)).contains(id);
+    }
+
     @AfterEach
     void cleanup() {
         rows.clear(org);

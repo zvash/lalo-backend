@@ -29,6 +29,16 @@ class IsolationCatalogTests {
     }
 
     @Test
+    void requiresQuerySample() throws Exception {
+        String key = "GET /v1/orgs/{orgId}/search/members";
+        var contract = ApiDocument.contract();
+        var issue = key + ": missing query sample for q";
+        assertThat(IsolationCatalog.of(tenant(key)).findings(contract)).contains(issue);
+        assertThat(IsolationCatalog.of(tenant(key).query(Map.of("q", "a"))).findings(contract))
+                .doesNotContain(issue);
+    }
+
+    @Test
     void requiresMappedBodyUuid() throws Exception {
         var contract = ApiDocument.contract();
         var key = "POST /v1/orgs/{orgId}/conversations/direct";

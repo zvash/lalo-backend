@@ -23,11 +23,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
             // Keep Tomcat's 100th request from adding Connection: close to just one reply in a pair.
             "server.tomcat.max-keep-alive-requests=-1",
             "springdoc.api-docs.enabled=true",
+            "lalo.search.indexing.enabled=true",
             "springdoc.packages-to-scan=com.lalo,fixture.isolation.leaky",
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/",
             "lalo.events.resubmission.cron=-"
         })
 @Import({
+    OpenSearchTestConfiguration.class,
     IsolatedPostgresTestConfiguration.class,
     IsolatedValkeyTestConfiguration.class,
     MailTestConfiguration.class,
@@ -93,6 +95,7 @@ class TenantIsolationNegativeIT {
             @Autowired ControlledMailSender mail,
             @Autowired org.springframework.data.redis.core.StringRedisTemplate redis) {
         var world = new TenantWorld(http, new StateDigest(db, mail));
+        world.awaitSearch();
         var engine = new TenantIsolationEngine(world, doc, redis);
         engine.profileEdit(CASES);
         var failures = new TreeMap<String, List<String>>();

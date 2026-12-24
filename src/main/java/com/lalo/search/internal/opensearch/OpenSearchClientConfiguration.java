@@ -16,6 +16,7 @@ import org.opensearch.client.transport.OpenSearchTransport;
 import org.opensearch.client.transport.httpclient5.ApacheHttpClient5Options;
 import org.opensearch.client.transport.httpclient5.ApacheHttpClient5TransportBuilder;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
@@ -28,6 +29,10 @@ class OpenSearchClientConfiguration {
 
     @Bean(destroyMethod = "close")
     OpenSearchTransport openSearchTransport(SearchProperties settings, ObjectProvider<SslBundles> bundles) {
+        return buildTransport(settings, bundles);
+    }
+
+    private static OpenSearchTransport buildTransport(SearchProperties settings, ObjectProvider<SslBundles> bundles) {
         var hosts = settings.uris().stream()
                 .map(uri -> new HttpHost(uri.getScheme(), uri.getHost(), uri.getPort()))
                 .toArray(HttpHost[]::new);
@@ -66,15 +71,30 @@ class OpenSearchClientConfiguration {
                 .build();
     }
 
+    // A burst of slow searches must not consume the connection slots for indexing.
+    @Bean(destroyMethod = "close")
+    OpenSearchTransport queryTransport(SearchProperties settings, ObjectProvider<SslBundles> bundles) {
+        return buildTransport(settings, bundles);
+    }
+
+    /** End-user searches (TRD 11.3). The caller waits, so fail fast. */
+    @Bean
+    OpenSearchClient searchQueries(
+            @Qualifier("queryTransport") OpenSearchTransport transport, SearchProperties settings) {
+        return client(transport, settings.connectTimeout(), settings.queryTimeout());
+    }
+
     /** One document from a listener. A slow engine must not hold a listener worker (TRD 4.4). */
     @Bean
-    OpenSearchClient searchWrites(OpenSearchTransport transport, SearchProperties settings) {
+    OpenSearchClient searchWrites(
+            @Qualifier("openSearchTransport") OpenSearchTransport transport, SearchProperties settings) {
         return client(transport, settings.connectTimeout(), settings.responseTimeout());
     }
 
     /** Batches, index creation, refresh, counts and delete by query. */
     @Bean
-    OpenSearchClient searchAdministration(OpenSearchTransport transport, SearchProperties settings) {
+    OpenSearchClient searchAdministration(
+            @Qualifier("openSearchTransport") OpenSearchTransport transport, SearchProperties settings) {
         return client(transport, settings.connectTimeout(), settings.adminTimeout());
     }
 

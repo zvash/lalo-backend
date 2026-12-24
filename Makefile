@@ -34,8 +34,8 @@ token: ## Print an access token: make token USER=mehmet
 		-d grant_type=password -d client_id=lalo-dev-cli \
 		--data-urlencode username=$(TOKEN_USER) -d password=Local-dev-pass-1 | jq -r .access_token
 
-seed: ## Create the sample organizations and members (TRD 14.8)
-	@dev/seed/seed.sh
+seed: ## Create sample data (large data: make seed SIZE=large)
+	@SIZE="$(SIZE)" dev/seed/seed.sh
 
 reindex: ## Rebuild the search indexes without downtime (one: make reindex INDEX=messages)
 	@bash dev/reindex.sh $(INDEX)
@@ -74,12 +74,12 @@ isolation: ## Run tenant and conversation isolation checks
 	$(MVNW) verify -Dgroups=isolation -DfailIfNoTests=true
 	@bash dev/isolation/check-reports.sh target/isolation-start
 
-load: ## Run k6 with SCRIPT=dm (default) or SCRIPT=group. Reserve staging for P6.
+load: ## Run k6 with SCRIPT=dm (default), SCRIPT=group or make load PROFILE=local SCRIPT=search. Staging is P6 only.
 	@load/run.sh "$$PROFILE" "$${SCRIPT:-dm}"
 
 watch: ## Watch loopback events with make watch USER=ines
 	@test "$(origin USER)" = "command line" || { echo "Usage: make watch USER=ines" >&2; exit 1; }
 	@bash dev/watch.sh
 
-smoke: ## Check F1, F2, F3, F4, F5, F7 and ID-05 against a running stack (TRD 14.10)
+smoke: ## Check F1, F2, F3, F4, F5, F6, F7 and ID-05 against a running stack (TRD 14.10)
 	@$(MVNW) -Psmoke test-compile failsafe:integration-test failsafe:verify

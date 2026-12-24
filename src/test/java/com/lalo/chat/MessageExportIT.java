@@ -95,14 +95,18 @@ class MessageExportIT extends SendFixture {
     @Test
     @DisplayName("TRD 7.4: a page of one organization reads its index range, not the partitions")
     void messageIndexServesAPage() {
+        // A sort can be cheaper for a missing tenant. Exercise a range that spans several pages.
+        new ChatRows(db).messages(org, new ConversationId(dm), a.user, 5000);
+        owner.sql("analyze chat.message").update();
         new OwnerJdbc(db).rollback(owner -> {
             owner.sql("set local enable_seqscan = off").update();
-            var plan = String.join("\n", owner.sql("""
+            var plan = String.join(
+                    "\n", owner.sql("""
                             explain (costs off) select id from chat.message
-                             where org_id = '00000000-0000-4000-8000-000000000001' and kind = 'USER'
+                             where org_id = ? and kind = 'USER'
                                and (created_at, id) > (now() - interval '1 day', '00000000-0000-4000-8000-000000000002')
                              order by created_at, id limit 500
-                            """).query(String.class).list());
+                            """).param(org.value()).query(String.class).list());
             assertThat(plan)
                     .contains("Merge Append", "org_id_created_at_id_idx")
                     .doesNotContain("Seq Scan", "Sort  ");

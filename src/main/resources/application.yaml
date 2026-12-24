@@ -123,6 +123,7 @@ lalo:
   search:
     uris: ${LALO_SEARCH_URIS:}
     connect-timeout: 1s
+    query-timeout: 2s
     response-timeout: 2s       # one document from a listener
     admin-timeout: 60s         # batches, index creation, refresh, counts and purges
     backoff: 5s                # after a failed connection, refuse calls for this long

@@ -29,6 +29,16 @@ public record IsolationCatalog(List<IsolationCase> cases) {
                         && !(entry instanceof Token && p.name().equals("token")))
                     issues.add(key + ": add a resource kind or a token case.");
             if (entry instanceof Tenant t) {
+                for (var parameter : op.parameters())
+                    if (parameter.in().equals("query")
+                            && parameter.required()
+                            && !t.resources().containsKey(parameter.name())
+                            && t.query().getOrDefault(parameter.name(), "").isBlank())
+                        issues.add(key + ": missing query sample for " + parameter.name());
+                for (var name : t.query().keySet())
+                    if (op.parameters().stream()
+                            .noneMatch(p -> p.in().equals("query") && p.name().equals(name)))
+                        issues.add(key + ": unknown query sample.");
                 var names = new HashSet<String>();
                 for (var p : op.resources()) {
                     if (!names.add(p.name()) || !t.resources().containsKey(p.name()))

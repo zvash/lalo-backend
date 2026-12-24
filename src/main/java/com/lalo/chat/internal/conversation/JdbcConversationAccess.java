@@ -28,6 +28,12 @@ class JdbcConversationAccess implements ConversationAccess {
     }
 
     @Override
+    public java.util.Optional<ConversationId> directConversationId(OrgId org, UserId user, UserId other) {
+        scope.enter(org);
+        return members.directConversationId(org, user, other);
+    }
+
+    @Override
     public boolean isParticipant(OrgId org, UserId user, ConversationId id) {
         scope.enter(org);
         return members.isParticipant(org, user, id);

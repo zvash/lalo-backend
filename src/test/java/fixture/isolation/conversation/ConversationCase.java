@@ -22,6 +22,8 @@ public sealed interface ConversationCase {
 
     record ById(String key, Set<Kind> kinds, Object body) implements ConversationCase {}
 
+    record Search(String key, String idPointer) implements ConversationCase {}
+
     record Listing(String key, String idPointer) implements ConversationCase {}
 
     record NoConversation(String key, String reason) implements ConversationCase {}
@@ -50,8 +52,15 @@ public sealed interface ConversationCase {
                                     && (byPath || op.has("conversationId"))
                                     && (!op.bodyRequired() && c.body() == null
                                             || c.body() != null && doc.valid(op, c.body()));
+                        case Search c ->
+                            op.method().equals("GET")
+                                    && !Arrays.asList(op.path().split("/")).contains("conversations")
+                                    && op.parameters().stream()
+                                            .anyMatch(p -> p.name().equals("conversationId") && p.in().equals("query"))
+                                    && c.idPointer().equals("/conversationId");
                         case Listing c ->
                             !byPath
+                                    && !op.has("conversationId")
                                     && c.idPointer().startsWith("/")
                                     && op.method().equals("GET");
                         case NoConversation c ->

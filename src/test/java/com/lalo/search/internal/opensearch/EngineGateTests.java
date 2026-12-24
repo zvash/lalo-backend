@@ -29,10 +29,58 @@ class EngineGateTests {
                 null,
                 Duration.ofSeconds(1),
                 Duration.ofSeconds(2),
+                Duration.ofSeconds(2),
                 Duration.ofSeconds(60),
                 Duration.ofSeconds(5),
                 500,
                 new SearchProperties.Reconciliation(7, Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void queryBackoff() {
+        var queries = new EngineGate(clock, settings(), EngineGate.Mode.QUERIES);
+        assertThatThrownBy(() -> queries.call(this::broken)).isInstanceOf(SearchUnavailableException.class);
+        clock.advance(Duration.ofMillis(3900));
+        assertThatThrownBy(() -> queries.call(this::broken))
+                .isInstanceOfSatisfying(SearchUnavailableException.class, e -> assertThat(e.retryAfter())
+                        .isEqualTo(Duration.ofSeconds(2)));
+        assertThat(calls).hasValue(1);
+        assertThat(gate.call(() -> true)).isTrue();
+    }
+
+    @Test
+    void slowReplyFailsAlone() throws Exception {
+        try (var socket = new java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+            var s = settings();
+            var local = new SearchProperties(
+                    List.of(URI.create("http://127.0.0.1:" + socket.getLocalPort())),
+                    null,
+                    null,
+                    null,
+                    s.connectTimeout(),
+                    s.responseTimeout(),
+                    Duration.ofMillis(200),
+                    s.adminTimeout(),
+                    s.backoff(),
+                    s.batchSize(),
+                    s.reconciliation());
+            var configuration = new OpenSearchClientConfiguration();
+            var queries = new EngineGate(clock, local, EngineGate.Mode.QUERIES);
+            try (var transport = configuration.openSearchTransport(local, null)) {
+                var client = configuration.searchQueries(transport, local);
+                var accept = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                    try {
+                        return socket.accept();
+                    } catch (IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                });
+                assertThatThrownBy(() -> queries.call(() -> client.info()))
+                        .isInstanceOf(SearchUnavailableException.class);
+                accept.get(2, java.util.concurrent.TimeUnit.SECONDS).close();
+                assertThat(queries.call(() -> true)).isTrue();
+            }
+        }
     }
 
     private String broken() throws IOException {

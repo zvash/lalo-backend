@@ -26,10 +26,12 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
             // Keep Tomcat's 100th request from adding Connection: close to just one reply in a pair.
             "server.tomcat.max-keep-alive-requests=-1",
             "springdoc.api-docs.enabled=true",
+            "lalo.search.indexing.enabled=true",
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/",
             "lalo.events.resubmission.cron=-"
         })
 @Import({
+    OpenSearchTestConfiguration.class,
     IsolatedPostgresTestConfiguration.class,
     IsolatedValkeyTestConfiguration.class,
     MailTestConfiguration.class,
@@ -73,6 +75,7 @@ class IsolationSuitesIT {
                         for (var entry : ConversationIsolationCatalog.CASES) {
                             if (entry instanceof ConversationCase.ById c
                                     && c.kinds().contains(ConversationCase.Kind.GROUP)) passed(engine.byId(c));
+                            if (entry instanceof ConversationCase.Search c) engine.search(c);
                             if (entry instanceof ConversationCase.Listing c) engine.listing(c);
                         }
                     });
@@ -92,6 +95,16 @@ class IsolationSuitesIT {
         Stream<DynamicTest> replay() {
             var engine = new ConversationIsolationEngine(chat, doc);
             return chat.replayScenarios().stream().map(s -> DynamicTest.dynamicTest(s.name(), () -> engine.replay(s)));
+        }
+
+        @TestFactory
+        Stream<DynamicTest> searches() {
+            var engine = new ConversationIsolationEngine(chat, doc);
+            return ConversationIsolationCatalog.CASES.stream()
+                    .filter(ConversationCase.Search.class::isInstance)
+                    .map(ConversationCase.Search.class::cast)
+                    .map(c -> DynamicTest.dynamicTest(
+                            "SRC-07 " + c.key(), () -> engine.unchanged(() -> engine.search(c))));
         }
 
         @TestFactory
@@ -147,6 +160,7 @@ class IsolationSuitesIT {
         var http = new IsolationClient(port, TokenSource.keycloak());
         doc = ApiDocument.parse(http.get(null, "/v3/api-docs").toString());
         world = new TenantWorld(http, new StateDigest(db, mail));
+        world.awaitSearch();
     }
 
     @Nested

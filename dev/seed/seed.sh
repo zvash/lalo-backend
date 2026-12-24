@@ -5,12 +5,25 @@ API=${API:-http://localhost:8080}
 KEYCLOAK=${KEYCLOAK:-http://localhost:8180}
 MAILPIT=${MAILPIT:-http://localhost:8025}
 MANAGEMENT=${MANAGEMENT:-${API%:*}:8081}
-for url in "$API" "$KEYCLOAK" "$MAILPIT" "$MANAGEMENT"; do
+SEARCH=${SEARCH:-http://localhost:9200}
+case ${SIZE:-} in
+  ""|large) ;;
+  *) echo "Use SIZE=large or leave SIZE empty." >&2; exit 2 ;;
+esac
+export API KEYCLOAK MAILPIT MANAGEMENT SEARCH
+for url in "$API" "$KEYCLOAK" "$MAILPIT" "$MANAGEMENT" "$SEARCH"; do
   [[ "$url" =~ ^http://(localhost|127\.0\.0\.1):[1-9][0-9]{0,4}$ ]] ||
     { echo "seed.sh works only with the local stack." >&2; exit 2; }
 done
 
 fail() { echo "$1" >&2; exit 1; }
+if [[ ${SIZE:-} == large ]]; then
+  # The regular seed reports sample names. Keep the large run to counts only.
+  SIZE="" bash "${BASH_SOURCE[0]}" >/dev/null 2>&1 || fail "Sample setup failed. Check the local stack."
+  seed_dir=$(dirname "${BASH_SOURCE[0]}")
+  exec python3 -B "$seed_dir/large.py"
+fi
+
 local_curl() { curl -q --noproxy '*' -s --max-time 15 "$@"; }
 local_curl -f "$MANAGEMENT/actuator/health" >/dev/null || fail "Start the backend first with make run."
 # Compose may report a running container while Keycloak is still importing the realm.

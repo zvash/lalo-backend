@@ -168,11 +168,26 @@ public final class SmokeChecks implements AutoCloseable {
                                 && "MEMBER".equals(row.at("/details/role").asString(""))),
                 "Owner member list");
         output.accept("PASS F2.5 ORG-05 active membership");
-        output.accept("SKIP F2.6 member search (milestone 17)");
-        direct(owner, guest, org);
+        step = "F2.6";
+        var members = "orgs/" + org + "/search/members?q=";
+        var guestView =
+                search(members + "own", guest.token, items -> items.size() == 1).get(0);
+        check(
+                guestView.get("userId").equals(owner.profile.get("userId"))
+                        && !guestView.has("email")
+                        && !guestView.path("highlights").has("email"),
+                "Member visibility");
+        var ownerView =
+                search(members + "gue", owner.token, items -> items.size() == 1).get(0);
+        check(
+                ownerView.get("userId").equals(guest.profile.get("userId"))
+                        && guest.email.equals(ownerView.path("email").asString("")),
+                "Owner visibility");
+        output.accept("PASS F2.6 SRC-01 ORG-07 member search");
+        var dm = direct(owner, guest, org, nickname);
         var member = join(owner, org, "n1", "MEMBER");
         var admin = join(owner, org, "n2", "ADMIN");
-        groups(org, guest, member, owner, admin);
+        groups(org, guest, member, owner, admin, dm);
     }
 
     private Account join(Account owner, String org, String prefix, String role) {
@@ -214,7 +229,7 @@ public final class SmokeChecks implements AutoCloseable {
                 "New creator");
     }
 
-    private void groups(String org, Account creator, Account member, Account owner, Account admin) {
+    private void groups(String org, Account creator, Account member, Account owner, Account admin, JsonNode dm) {
         step = "F4.1–F4.3";
         String base = "orgs/" + org, list = base + "/conversations";
         var first = owner.profile.get("userId");
@@ -255,6 +270,46 @@ public final class SmokeChecks implements AutoCloseable {
                                         .at("/message/id")),
                         "Group message");
             output.accept("PASS F4.4 CHT-05 group message on all devices");
+            step = "F6.1–F6.3";
+            var expected = new HashSet<JsonNode>();
+            for (var conversation : List.of(dm, group)) {
+                var sent = api.write(
+                        "POST",
+                        list + "/" + conversation.asString() + "/messages",
+                        creator.token,
+                        Map.of("text", "Check the release plan", "clientMessageId", UUID.randomUUID()),
+                        201);
+                expected.add(sent.get("id"));
+                for (var device : conversation.equals(dm) ? List.of(s, echo, i) : initial)
+                    check(
+                            sent.get("id")
+                                    .equals(device.next("message.created", deadline())
+                                            .at("/message/id")),
+                            "Message push");
+            }
+            var path =
+                    base + "/search/messages?q=" + encode("\"release plan\" from:@guest-" + run + " after:2026-11-01");
+            var hits = search(path, owner.token, items -> items.size() == 2);
+            for (var hit : hits) {
+                check(
+                        expected.remove(hit.get("messageId"))
+                                && creator.profile.get("userId").equals(hit.get("senderId"))
+                                && hit.get("snippet").valueStream().anyMatch(part -> part.path("match")
+                                        .asBoolean()),
+                        "Search scope");
+            }
+            var firstHit = hits.get(0);
+            check(
+                    firstHit.get("messageId")
+                            .equals(api.get(
+                                            list + "/"
+                                                    + firstHit.get("conversationId")
+                                                            .asString() + "/messages?afterSeq="
+                                                    + (firstHit.get("seq").asLong() - 1),
+                                            owner.token)
+                                    .at("/items/0/id")),
+                    "Open result");
+            output.accept("PASS F6.1–F6.3 SRC-02 SRC-04 SRC-09 search and open");
             step = "F4.5–F4.7";
             api.call(url + "/members", member.token, Map.of("userIds", List.of(admin.profile.get("userId"))), 200);
             check(group.equals(a.next("conversation.joined", deadline()).get("conversationId")), "Joined group");
@@ -288,6 +343,9 @@ public final class SmokeChecks implements AutoCloseable {
             }
             api.call(url, owner.token, null, 404);
             output.accept("PASS F5.1–F5.2 GRP-07 GRP-08 conversation.left within 10 s");
+            var remaining = api.get(path, owner.token).path("items");
+            check(remaining.size() == 1 && dm.equals(remaining.at("/0/conversationId")), "Search after group removal");
+            output.accept("PASS SRC-07 a removed person no longer finds group messages");
             step = "F5.3";
             check(
                     "REMOVED_BY_CREATOR"
@@ -329,6 +387,13 @@ public final class SmokeChecks implements AutoCloseable {
             String reserved = api.get(base, member.token).get("username").asString();
             api.write("DELETE", base + "/members/" + second.asString(), admin.token, Map.of(), 204);
             check(
+                    api.get(base + "/search/members?q=" + encode(reserved), admin.token)
+                            .get("items")
+                            .valueStream()
+                            .noneMatch(hit -> second.equals(hit.get("userId"))),
+                    "Search after organization removal");
+            output.accept("PASS F7.6 member search after removal");
+            check(
                     "USERNAME_TAKEN"
                             .equals(api.write(
                                             "PATCH",
@@ -360,7 +425,6 @@ public final class SmokeChecks implements AutoCloseable {
             api.call(solo, owner.token, null, 404);
             m.quiet(System.nanoTime() + 1_000_000_000L);
             output.accept("PASS F7.5 GRP-14 GRP-10 GRP-24 cleanup, handover and closure");
-            output.accept("SKIP F7.6 member search (milestone 17)");
         }
     }
 
@@ -372,18 +436,27 @@ public final class SmokeChecks implements AutoCloseable {
                         .asString());
     }
 
-    private void direct(Account owner, Account guest, String org) {
+    private static String encode(String text) {
+        return java.net.URLEncoder.encode(text, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private JsonNode search(String path, String token, java.util.function.Predicate<JsonNode> ready) {
+        return org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(8))
+                .pollDelay(java.time.Duration.ZERO)
+                .pollInterval((count, previous) -> java.time.Duration.ofMillis(
+                        250L * new int[] {1, 1, 2, 3, 5, 8, 13, 21}[Math.min(7, count - 1)]))
+                .until(() -> api.get(path, token).get("items"), ready::test);
+    }
+
+    private JsonNode direct(Account owner, Account guest, String org, String nickname) {
         step = "F3.1";
-        output.accept("SKIP F3.1 member search (milestone 17)");
         String base = "orgs/" + org;
-        var member = api.get(base + "/members?status=ACTIVE", owner.token)
-                .get("items")
-                .valueStream()
-                .filter(row -> row.get("userId").equals(guest.profile.get("userId")))
-                .findFirst()
-                .orElseThrow();
+        var member = search(base + "/search/members?q=" + encode(nickname), owner.token, items -> items.size() == 1)
+                .get(0);
+        check(member.get("userId").equals(guest.profile.get("userId")), "DM peer");
         identity(member);
-        output.accept("PASS F3.1 member list");
+        output.accept("PASS F3.1 SRC-01 nickname search");
         step = "F3.2";
         var list = base + "/conversations";
         var peer = Map.of("userId", member.get("userId"));
@@ -430,6 +503,7 @@ public final class SmokeChecks implements AutoCloseable {
             receiver.quiet(quiet);
             output.accept("PASS F3.6 CHT-11");
         }
+        return id;
     }
 
     private void reset(Account owner) {

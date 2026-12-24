@@ -24,7 +24,10 @@ import org.springframework.context.annotation.Import;
             "lalo.search.indexing.enabled=true",
             "lalo.api.problem-type-base=https://docs.lalo.example/errors/"
         })
+@org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
+        types = com.lalo.chat.internal.group.OrganizationExits.class)
 @Import({
+    com.lalo.chat.ExitCleanupHold.class,
     IsolatedPostgresTestConfiguration.class,
     ValkeyTestConfiguration.class,
     OpenSearchTestConfiguration.class,

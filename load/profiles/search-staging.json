@@ -1,0 +1,1 @@
+{ "accounts": 500, "ramp": 120, "hold": 600, "rate": 50, "vus": 100, "maxVus": 400, "httpFailure": 0.001, "p95": 500 }

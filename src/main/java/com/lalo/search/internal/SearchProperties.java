@@ -16,6 +16,7 @@ public record SearchProperties(
         @Nullable String sslBundle,
         Duration connectTimeout,
         Duration responseTimeout,
+        Duration queryTimeout,
         Duration adminTimeout,
         Duration backoff,
         int batchSize,
@@ -36,8 +37,10 @@ public record SearchProperties(
             throw new IllegalArgumentException("Invalid lalo.search.uris");
         if ((username == null) != (password == null))
             throw new IllegalArgumentException("Set both lalo.search.username and lalo.search.password or neither");
-        if (!connectTimeout.isPositive() || !responseTimeout.isPositive() || !adminTimeout.isPositive())
-            throw new IllegalArgumentException("Invalid lalo.search timeouts");
+        if (!connectTimeout.isPositive()
+                || !responseTimeout.isPositive()
+                || !queryTimeout.isPositive()
+                || !adminTimeout.isPositive()) throw new IllegalArgumentException("Invalid lalo.search timeouts");
         if (backoff.isNegative() || batchSize < 1 || batchSize > 1_000)
             throw new IllegalArgumentException("Invalid lalo.search.backoff or lalo.search.batch-size");
     }

@@ -76,13 +76,22 @@ public class IsolationClient {
     }
 
     public Reply request(Operation op, Actor actor, String org, Map<String, String> ids, Object body) {
+        return request(op, actor, org, ids, body, Map.of());
+    }
+
+    public Reply request(
+            Operation op, Actor actor, String org, Map<String, String> ids, Object body, Map<String, String> query) {
         String path = op.path().replace("{orgId}", org);
         for (var p : op.resources()) {
+            if (p.in().equals("query") && !p.required() && !ids.containsKey(p.name())) continue;
             String id = Objects.requireNonNull(ids.get(p.name()));
             path = p.in().equals("path")
                     ? path.replace("{" + p.name() + "}", id)
                     : path + (path.contains("?") ? "&" : "?") + p.name() + "=" + id;
         }
+        for (var sample : query.entrySet())
+            path += (path.contains("?") ? "&" : "?") + sample.getKey() + "="
+                    + java.net.URLEncoder.encode(sample.getValue(), java.nio.charset.StandardCharsets.UTF_8);
         for (var entry : ids.entrySet()) {
             if (entry.getKey().startsWith("/")) {
                 var copy = (tools.jackson.databind.node.ObjectNode)
