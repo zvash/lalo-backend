@@ -50,6 +50,7 @@ tools: ## Start OpenSearch Dashboards on http://localhost:5601
 	docker compose --profile tools up -d --wait opensearch-dashboards
 
 test: ## Run unit and architecture tests without Docker
+	bash dev/check-names.sh
 	$(MVNW) test
 
 verify: ## Run all tests, including OpenAPI drift and compatibility checks
