@@ -1,23 +1,23 @@
 # Local development only. These passwords are not secrets. Never use them anywhere else.
-name: lalo
+name: comms
 
 services:
   postgres:
     image: postgres:18
     environment:
-      POSTGRES_DB: lalo
+      POSTGRES_DB: comms
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: local-postgres
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql
-      - ./dev/postgres/init:/docker-entrypoint-initdb.d:ro    # roles lalo_owner and lalo_app, extension citext
+      - ./dev/postgres/init:/docker-entrypoint-initdb.d:ro    # roles comms_owner and comms_app, extension citext
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d lalo"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d comms"]
       interval: 5s
       retries: 20
     labels:
-      org.springframework.boot.ignore: "true"                 # the app connects as lalo_app (14.7), not as postgres
+      org.springframework.boot.ignore: "true"                 # the app connects as comms_app (14.7), not as postgres
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8
@@ -29,16 +29,16 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"                 # containers (RustFS) get token and key URLs on keycloak:8080
     ports: ["127.0.0.1:8180:8080"]
     volumes:
-      - ./dev/keycloak/import:/opt/keycloak/data/import:ro    # realms lalo and lalo-ops with test accounts
+      - ./dev/keycloak/import:/opt/keycloak/data/import:ro    # realms comms and comms-ops with test accounts
       - ./dev/keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
-    healthcheck:                                              # RustFS reads the lalo-ops discovery document at start
+    healthcheck:                                              # RustFS reads the comms-ops discovery document at start
       test:
         - CMD
         - bash
         - -c
         - >-
           exec 3<>/dev/tcp/127.0.0.1/8080 &&
-          printf 'GET /realms/lalo-ops/.well-known/openid-configuration HTTP/1.0\r\n\r\n' >&3 &&
+          printf 'GET /realms/comms-ops/.well-known/openid-configuration HTTP/1.0\r\n\r\n' >&3 &&
           read -r status <&3 && [[ $$status == *" 200 "* ]]
       interval: 5s
       timeout: 5s
@@ -52,7 +52,7 @@ services:
       DISABLE_SECURITY_PLUGIN: "true"
       DISABLE_INSTALL_DEMO_CONFIG: "true"
       OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
-      action.auto_create_index: "-lalo-*,+*"                  # only the backend creates lalo indexes (TRD 11.5)
+      action.auto_create_index: "-comms-*,+*"                  # only the backend creates comms indexes (TRD 11.5)
     ports: ["127.0.0.1:9200:9200"]
     volumes:
       - os-data:/usr/share/opensearch/data
@@ -92,15 +92,15 @@ services:
     entrypoint: ["sh", "/init/start.sh"]                      # RustFS plus bucket, policy and access key setup
     init: true
     environment:
-      RUSTFS_ACCESS_KEY: lalo-local-admin                     # root account, for setup and emergencies only
+      RUSTFS_ACCESS_KEY: comms-local-admin                     # root account, for setup and emergencies only
       RUSTFS_SECRET_KEY: local-rustfs-admin
       RUSTFS_CONSOLE_ENABLE: "true"                           # http://localhost:9001
       RUSTFS_OBS_LOG_DIRECTORY: ""                            # log to stdout, so "make logs S=rustfs" works
-      # Console sign-in with Keycloak, realm lalo-ops (operators). Never the realm lalo, which anyone can register in.
+      # Console sign-in with Keycloak, realm comms-ops (operators). Never the realm comms, which anyone can register in.
       RUSTFS_IDENTITY_OPENID_ENABLE: "on"
       RUSTFS_IDENTITY_OPENID_DISPLAY_NAME: Keycloak
-      RUSTFS_IDENTITY_OPENID_CONFIG_URL: http://keycloak:8080/realms/lalo-ops/.well-known/openid-configuration  # inside Docker
-      RUSTFS_IDENTITY_OPENID_ISSUER: http://localhost:8180/realms/lalo-ops                                      # as in the tokens
+      RUSTFS_IDENTITY_OPENID_CONFIG_URL: http://keycloak:8080/realms/comms-ops/.well-known/openid-configuration  # inside Docker
+      RUSTFS_IDENTITY_OPENID_ISSUER: http://localhost:8180/realms/comms-ops                                      # as in the tokens
       RUSTFS_IDENTITY_OPENID_CLIENT_ID: rustfs-console
       RUSTFS_IDENTITY_OPENID_CLIENT_SECRET: local-rustfs-console
       RUSTFS_IDENTITY_OPENID_SCOPES: profile,email            # RustFS always adds openid

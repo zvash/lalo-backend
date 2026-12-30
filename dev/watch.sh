@@ -10,8 +10,8 @@ done
 name=$USER
 [[ $name == *@* ]] || name="$name@acme.test"
 local_request() { curl -q --noproxy '*' -sf --max-time 10 "$@"; }
-token=$(local_request "$issuer/realms/lalo/protocol/openid-connect/token" -d grant_type=password \
-  -d client_id=lalo-dev-cli --data-urlencode "username=$name" -d password=Local-dev-pass-1 |
+token=$(local_request "$issuer/realms/comms/protocol/openid-connect/token" -d grant_type=password \
+  -d client_id=comms-dev-cli --data-urlencode "username=$name" -d password=Local-dev-pass-1 |
   jq -er '.access_token | select(type=="string" and length>0)' 2>/dev/null) || fail "Sign-in failed."
 ticket=$(local_request -X POST -H "Authorization: Bearer $token" "$api/v1/realtime/tickets" |
   jq -er '.ticket | select(test("^[A-Za-z0-9_-]{43}$"))' 2>/dev/null) || fail "Ticket request failed."

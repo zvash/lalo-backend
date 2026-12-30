@@ -1,0 +1,43 @@
+package comms.identity.internal.access;
+
+import comms.identity.AccessPolicy;
+import comms.identity.Permission;
+import comms.identity.internal.IdentityErrorCode;
+import comms.identity.spi.MembershipProvider;
+import comms.identity.spi.MembershipStatus;
+import comms.shared.ApiException;
+import comms.shared.CommonErrorCode;
+import comms.shared.OrgId;
+import comms.shared.UserId;
+import java.util.Optional;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+
+@Service
+class MembershipAccessPolicy implements AccessPolicy {
+    private final MembershipProvider provider;
+
+    MembershipAccessPolicy(ObjectProvider<MembershipProvider> providers) {
+        var beans = providers.stream().toList();
+        if (beans.size() > 1) throw new IllegalStateException("Multiple membership providers");
+        if (beans.isEmpty()) {
+            LoggerFactory.getLogger(getClass())
+                    .info("No membership provider is configured. All organizations are hidden.");
+            provider = (org, user) -> Optional.empty();
+        } else provider = beans.getFirst();
+    }
+
+    @Override
+    public boolean allows(UserId userId, OrgId orgId, Permission permission) {
+        var membership = provider.find(orgId, userId)
+                .orElseThrow(() -> new ApiException(IdentityErrorCode.ORGANIZATION_NOT_FOUND));
+        if (membership.status() != MembershipStatus.ACTIVE) throw new ApiException(IdentityErrorCode.NOT_A_MEMBER);
+        return RolePermissions.grants(membership.role(), permission);
+    }
+
+    @Override
+    public void check(UserId userId, OrgId orgId, Permission permission) {
+        if (!allows(userId, orgId, permission)) throw new ApiException(CommonErrorCode.FORBIDDEN);
+    }
+}

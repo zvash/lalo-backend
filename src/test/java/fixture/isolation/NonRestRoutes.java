@@ -7,7 +7,7 @@ final class NonRestRoutes {
 
     static final Map<String, Route> ROUTES = Map.of(
             "GET /v1/realtime",
-            new Route("ADR-010 WebSocket upgrade with a one-time ticket", "com.lalo.RealtimeIsolationIT"));
+            new Route("ADR-010 WebSocket upgrade with a one-time ticket", "comms.RealtimeIsolationIT"));
 
     private NonRestRoutes() {}
 }

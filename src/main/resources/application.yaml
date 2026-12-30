@@ -33,7 +33,7 @@ spring:
   main:
     banner-mode: "off"
   application:
-    name: lalo-backend
+    name: comms-backend
   datasource:
     hikari:
       maximum-pool-size: 6  # TRD 4.4, two listener workers per instance
@@ -73,7 +73,7 @@ springdoc:
     enabled: false
   # Do not set paths-to-match: springdoc applies it to every group and ignores the paths of the group itself.
   # OperationsOpenApiConfiguration keeps /ops/v1 out of the public document.
-  packages-to-scan: com.lalo
+  packages-to-scan: comms
   writer-with-order-by-keys: true
   writer-with-default-pretty-printer: true
   default-produces-media-type: application/json
@@ -85,9 +85,9 @@ logging:
       console: logstash
       file: logstash
     json:
-      customizer: com.lalo.shared.internal.logging.LogMaskingCustomizer
+      customizer: comms.shared.internal.logging.LogMaskingCustomizer
       stacktrace:
-        printer: com.lalo.shared.internal.logging.SafeStackTracePrinter
+        printer: comms.shared.internal.logging.SafeStackTracePrinter
   level:
     org.springframework.modulith.events.core.DefaultEventPublicationRegistry: WARN
     # Modulith 2.2 includes the exception message at INFO. The async handler logs safe frames.
@@ -103,7 +103,7 @@ logging:
     # With static mappings off, this MVC logger would print raw paths for unmatched requests.
     org.springframework.web.servlet.PageNotFound: "OFF"
 
-lalo:
+comms:
   chat:
     groups:
       max-members: 100 # Review ADR-006 and ADR-019 and load test before raising.
@@ -118,10 +118,10 @@ lalo:
     slot-refresh-interval: 25s
     gate-ttl: 24h
   ops:
-    issuer-uri: ${LALO_OPS_ISSUER_URI:}      # public issuer of realm lalo-ops
-    jwk-set-uri: ${LALO_OPS_JWK_SET_URI:}    # internal Keycloak certificate endpoint of realm lalo-ops
+    issuer-uri: ${COMMS_OPS_ISSUER_URI:}      # public issuer of realm comms-ops
+    jwk-set-uri: ${COMMS_OPS_JWK_SET_URI:}    # internal Keycloak certificate endpoint of realm comms-ops
   search:
-    uris: ${LALO_SEARCH_URIS:}
+    uris: ${COMMS_SEARCH_URIS:}
     connect-timeout: 1s
     query-timeout: 2s
     response-timeout: 2s       # one document from a listener
@@ -137,16 +137,16 @@ lalo:
       days: 7
       settle: 10m              # leave recent messages to the listeners
   mail:
-    from: ${LALO_MAIL_FROM:}
-    message-id-domain: ${LALO_MAIL_MESSAGE_ID_DOMAIN:}
+    from: ${COMMS_MAIL_FROM:}
+    message-id-domain: ${COMMS_MAIL_MESSAGE_ID_DOMAIN:}
   invitations:
-    link-base: ${LALO_INVITATIONS_LINK_BASE:}
+    link-base: ${COMMS_INVITATIONS_LINK_BASE:}
   organizations:
     max-invitations-per-day: 500  # ORG-16, operators can change it
     max-members: 10000  # ORG-16, operators can change it
   identity:
     events-client:
-      client-id: lalo-backend-events
+      client-id: comms-backend-events
   audit:
     import:
       cron: "0 * * * * *"
@@ -181,8 +181,8 @@ lalo:
     lock-timeout: 60s
   api:
     max-request-body: 64KB
-    # Set LALO_API_PROBLEM_TYPE_BASE to the deployment's stable HTTPS documentation URL.
-    problem-type-base: ${LALO_API_PROBLEM_TYPE_BASE:https://localhost/errors/}
+    # Set COMMS_API_PROBLEM_TYPE_BASE to the deployment's stable HTTPS documentation URL.
+    problem-type-base: ${COMMS_API_PROBLEM_TYPE_BASE:https://localhost/errors/}
 
 management:
   health:

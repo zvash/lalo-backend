@@ -3,7 +3,7 @@ package fixture.keycloak;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.lalo.TestImages;
+import comms.TestImages;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -37,14 +37,14 @@ public final class DevKeycloak {
                         MountableFile.forHostPath("dev/keycloak/password-blacklists/"),
                         "/opt/keycloak/data/password-blacklists/")
                 .withExposedPorts(8080)
-                .waitingFor(Wait.forHttp("/realms/lalo/.well-known/openid-configuration")
+                .waitingFor(Wait.forHttp("/realms/comms/.well-known/openid-configuration")
                         .forStatusCode(200)
                         .withStartupTimeout(Duration.ofMinutes(3)));
     }
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final String CLI = "lalo-dev-cli";
+    private static final String CLI = "comms-dev-cli";
 
     private DevKeycloak() {}
 
@@ -54,7 +54,7 @@ public final class DevKeycloak {
 
     public static void registerUserRealm(DynamicPropertyRegistry registry) {
         CONTAINER.start();
-        String issuer = baseUrl() + "/realms/lalo";
+        String issuer = baseUrl() + "/realms/comms";
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", () -> issuer);
         registry.add(
                 "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
@@ -79,7 +79,7 @@ public final class DevKeycloak {
     }
 
     public static JsonNode passwordGrant(String email, String password, int status) throws Exception {
-        return passwordGrant("lalo", email, password, "openid", status);
+        return passwordGrant("comms", email, password, "openid", status);
     }
 
     public static JsonNode passwordGrant(String realm, String email, String password, String scope, int status)
@@ -103,14 +103,14 @@ public final class DevKeycloak {
 
     public static JsonNode refresh(String token, int status) throws Exception {
         return form(
-                "lalo",
+                "comms",
                 "token",
                 Map.of("client_id", CLI, "grant_type", "refresh_token", "refresh_token", token),
                 status);
     }
 
     public static void logout(String token) throws Exception {
-        form("lalo", "logout", Map.of("client_id", CLI, "refresh_token", token), 204);
+        form("comms", "logout", Map.of("client_id", CLI, "refresh_token", token), 204);
     }
 
     private static HttpRequest.Builder admin(String path) throws Exception {
@@ -145,7 +145,7 @@ public final class DevKeycloak {
                 "lastName",
                 "User");
         var response =
-                send(admin("lalo/users").POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(user))));
+                send(admin("comms/users").POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(user))));
         assertThat(response.statusCode()).isEqualTo(status);
         String location = response.headers().firstValue("Location").orElse("");
         return location.substring(location.lastIndexOf('/') + 1);
@@ -153,9 +153,9 @@ public final class DevKeycloak {
 
     public static String eventsSecret() {
         try {
-            for (var client : JSON.readTree(Files.readString(Path.of("dev/keycloak/import/lalo-realm.json")))
+            for (var client : JSON.readTree(Files.readString(Path.of("dev/keycloak/import/comms-realm.json")))
                     .get("clients")) {
-                if (client.get("clientId").asString().equals("lalo-backend-events"))
+                if (client.get("clientId").asString().equals("comms-backend-events"))
                     return client.get("secret").asString();
             }
             throw new IllegalStateException("Missing event client");
@@ -166,11 +166,11 @@ public final class DevKeycloak {
 
     public static String eventsToken() throws Exception {
         return form(
-                        "lalo",
+                        "comms",
                         "token",
                         Map.of(
                                 "client_id",
-                                "lalo-backend-events",
+                                "comms-backend-events",
                                 "client_secret",
                                 eventsSecret(),
                                 "grant_type",
@@ -181,7 +181,7 @@ public final class DevKeycloak {
     }
 
     public static int eventAccess(String token, String path, String method) throws Exception {
-        return send(HttpRequest.newBuilder(URI.create(baseUrl() + "/admin/realms/lalo/" + path))
+        return send(HttpRequest.newBuilder(URI.create(baseUrl() + "/admin/realms/comms/" + path))
                         .header("Authorization", "Bearer " + token)
                         .header("Content-Type", "application/json")
                         .method(method, HttpRequest.BodyPublishers.ofString("{}")))
@@ -191,7 +191,7 @@ public final class DevKeycloak {
     public static void changeOwnPassword(String email, String current, String updated) throws Exception {
         var cookies = new LinkedHashMap<String, String>();
         var page = send(HttpRequest.newBuilder(URI.create(baseUrl()
-                + "/realms/lalo/protocol/openid-connect/auth?client_id=lalo-web&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&response_type=code&scope=openid&kc_action=UPDATE_PASSWORD&code_challenge_method=S256&code_challenge="
+                + "/realms/comms/protocol/openid-connect/auth?client_id=comms-web&redirect_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fcallback&response_type=code&scope=openid&kc_action=UPDATE_PASSWORD&code_challenge_method=S256&code_challenge="
                 + "a".repeat(43))));
         remember(page, cookies);
         page = submit(
@@ -199,7 +199,7 @@ public final class DevKeycloak {
                 cookies,
                 "username=" + URLEncoder.encode(email, UTF_8) + "&password=" + URLEncoder.encode(current, UTF_8));
         var next = page.headers().firstValue("location").orElseThrow();
-        assertThat(next.startsWith(baseUrl() + "/realms/lalo/login-actions/required-action"))
+        assertThat(next.startsWith(baseUrl() + "/realms/comms/login-actions/required-action"))
                 .isTrue();
         page = send(HttpRequest.newBuilder(URI.create(next)).header("Cookie", String.join("; ", cookies.values())));
         remember(page, cookies);
@@ -213,7 +213,7 @@ public final class DevKeycloak {
         var action = Pattern.compile("<form[^>]*action=\"([^\"]+)").matcher(page.body());
         assertThat(action.find()).isTrue();
         var url = action.group(1).replace("&amp;", "&");
-        assertThat(url.startsWith(baseUrl() + "/realms/lalo/login-actions/")).isTrue();
+        assertThat(url.startsWith(baseUrl() + "/realms/comms/login-actions/")).isTrue();
         var response = send(HttpRequest.newBuilder(URI.create(url))
                 .header("Cookie", String.join("; ", cookies.values()))
                 .header("Origin", baseUrl())
@@ -232,7 +232,7 @@ public final class DevKeycloak {
 
     public static String resetPassword(String id, String password, int status) throws Exception {
         var credential = Map.of("type", "password", "value", password, "temporary", false);
-        var response = send(admin("lalo/users/" + id + "/reset-password")
+        var response = send(admin("comms/users/" + id + "/reset-password")
                 .PUT(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(credential))));
         assertThat(response.statusCode()).isEqualTo(status);
         return response.body();

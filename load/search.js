@@ -6,11 +6,11 @@ import { largeTokens, token } from './lib/tokens.js';
 
 const profile = __ENV.PROFILE || 'local';
 if (!['local', 'staging'].includes(profile)) throw Error('Invalid profile');
-const common = new Counter('lalo_common');
+const common = new Counter('comms_common');
 const p = JSON.parse(open('./profiles/search-' + profile + '.json'));
 const words = JSON.parse(open('./search-words.json'));
-const limited = new Counter('lalo_limited');
-const emptyCommon = new Counter('lalo_empty_common');
+const limited = new Counter('comms_limited');
+const emptyCommon = new Counter('comms_empty_common');
 
 export const options = {
   maxRedirects: 0, setupTimeout: '10m',
@@ -21,7 +21,7 @@ export const options = {
   thresholds: {
     'http_req_duration{name:search-messages}': ['p(95)<' + p.p95],
     'http_req_duration{name:search-members}': ['p(95)<' + p.p95],
-    http_req_failed: ['rate<' + p.httpFailure], lalo_limited: ['count==0'], dropped_iterations: ['count==0']
+    http_req_failed: ['rate<' + p.httpFailure], comms_limited: ['count==0'], dropped_iterations: ['count==0']
   }
 };
 
@@ -87,7 +87,7 @@ export function search(data) {
 export function handleSummary(data) {
   const metrics = {};
   for (const [name, metric] of Object.entries(data.metrics)) {
-    if (name.startsWith('lalo_') || name.startsWith('http_req_duration{name:search-') ||
+    if (name.startsWith('comms_') || name.startsWith('http_req_duration{name:search-') ||
         ['http_req_failed','dropped_iterations'].includes(name)) metrics[name] = metric.values;
   }
   return {stdout:JSON.stringify(metrics)+'\n'};

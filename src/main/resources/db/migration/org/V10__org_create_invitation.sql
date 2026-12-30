@@ -40,7 +40,7 @@ CREATE UNIQUE INDEX invitation_pending_email_key ON org.invitation (org_id, emai
 -- List pages, newest first (Q12), and the daily count (Q7).
 CREATE INDEX invitation_org_id_created_at_idx ON org.invitation (org_id, created_at DESC, id DESC);
 
-GRANT SELECT, INSERT, UPDATE ON org.invitation TO lalo_app;   -- no DELETE until the milestone 20 purge
+GRANT SELECT, INSERT, UPDATE ON org.invitation TO comms_app;   -- no DELETE until the milestone 20 purge
 
 COMMENT ON TABLE org.invitation IS 'Offers of organization membership.';
 COMMENT ON COLUMN org.invitation.id IS 'Invitation ID.';

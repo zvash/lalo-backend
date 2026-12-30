@@ -1,6 +1,6 @@
 package fixture.arch.bad.chat.internal;
 
-import com.lalo.identity.events.AccountProvisioned;
+import comms.identity.events.AccountProvisioned;
 import fixture.arch.bad.chat.events.MessageSent;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;

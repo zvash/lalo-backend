@@ -12,8 +12,8 @@ const p = JSON.parse(open('./profiles/'+profile+'.json'));
 const start = p.ramp + p.settle;
 const duration = start + p.hold + p.drain;
 const total = p.rate * p.hold;
-const sent = new Counter('lalo_sent');
-const limited = new Counter('lalo_limited');
+const sent = new Counter('comms_sent');
+const limited = new Counter('comms_limited');
 export const options = {
   maxRedirects:0, setupTimeout:'10m', systemTags:['status','method','scenario','expected_response'],
   scenarios:{
@@ -22,10 +22,10 @@ export const options = {
       startTime:start+'s',preAllocatedVUs:p.senderVus}
   },
   thresholds:{
-    lalo_delivery_ms:['p(95)<500'], ws_connecting:["p(95)<1000"], lalo_connect_ms:['p(95)<1000'],
+    comms_delivery_ms:['p(95)<500'], ws_connecting:["p(95)<1000"], comms_connect_ms:['p(95)<1000'],
     http_req_failed:['rate<'+p.httpFailure], dropped_iterations:['count==0'],
-    lalo_wrong_recipient:['count==0'], lalo_limited:['count==0'], lalo_held:['count=='+p.connections],
-    lalo_sent:['count=='+total], lalo_unique_copies:['count>'+total*2*p.devices*p.receipt]
+    comms_wrong_recipient:['count==0'], comms_limited:['count==0'], comms_held:['count=='+p.connections],
+    comms_sent:['count=='+total], comms_unique_copies:['count>'+total*2*p.devices*p.receipt]
   }
 };
 
@@ -71,9 +71,9 @@ export function send(data) {
 }
 
 export function handleSummary(data) {
-  const metrics = {lalo_expected_copies:{count:total*2*p.devices}};
+  const metrics = {comms_expected_copies:{count:total*2*p.devices}};
   for (const [name,metric] of Object.entries(data.metrics)) {
-    if (name.startsWith('lalo_') || ['http_req_failed','dropped_iterations','ws_connecting'].includes(name))
+    if (name.startsWith('comms_') || ['http_req_failed','dropped_iterations','ws_connecting'].includes(name))
       metrics[name]=metric.values;
   }
   return {stdout:JSON.stringify(metrics)+'\n'};

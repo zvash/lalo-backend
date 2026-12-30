@@ -9,7 +9,7 @@ CREATE TABLE iam.keycloak_event_cursor
     CONSTRAINT keycloak_event_cursor_source_check CHECK (source IN ('user-events', 'admin-events'))
 );
 
-GRANT SELECT, INSERT, UPDATE ON iam.keycloak_event_cursor TO lalo_app;
+GRANT SELECT, INSERT, UPDATE ON iam.keycloak_event_cursor TO comms_app;
 
 COMMENT ON TABLE iam.keycloak_event_cursor IS 'Last complete scan of each Keycloak security event stream.';
 COMMENT ON COLUMN iam.keycloak_event_cursor.id IS 'UUIDv7 of the checkpoint.';

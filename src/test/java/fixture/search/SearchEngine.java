@@ -1,7 +1,7 @@
 package fixture.search;
 
-import com.lalo.shared.OrgId;
-import com.lalo.shared.UserId;
+import comms.shared.OrgId;
+import comms.shared.UserId;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;

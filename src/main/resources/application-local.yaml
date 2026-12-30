@@ -1,7 +1,7 @@
-lalo:
+comms:
   mail:
-    from: "Lalo <no-reply@lalo.test>"
-    message-id-domain: lalo.test
+    from: "Lalo <no-reply@app.test>"
+    message-id-domain: app.test
   invitations:
     link-base: http://127.0.0.1:3000/invite
   identity:
@@ -9,12 +9,12 @@ lalo:
       server-url: http://localhost:8180
       client-secret: local-backend-events
   ops:
-    issuer-uri: http://localhost:8180/realms/lalo-ops
-    jwk-set-uri: http://localhost:8180/realms/lalo-ops/protocol/openid-connect/certs
+    issuer-uri: http://localhost:8180/realms/comms-ops
+    jwk-set-uri: http://localhost:8180/realms/comms-ops/protocol/openid-connect/certs
   search:
     uris: http://localhost:9200
   api:
-    problem-type-base: https://docs.lalo.example/errors/
+    problem-type-base: https://docs.app.example/errors/
   realtime:
     allowed-origins:
       - http://127.0.0.1:3000
@@ -42,13 +42,13 @@ spring:
       file: compose.yaml
       lifecycle-management: start-only
   datasource:
-    url: jdbc:postgresql://localhost:5432/lalo
-    username: lalo_app
+    url: jdbc:postgresql://localhost:5432/comms
+    username: comms_app
     password: local-app
   flyway:
     enabled: true
-    url: jdbc:postgresql://localhost:5432/lalo
-    user: lalo_owner
+    url: jdbc:postgresql://localhost:5432/comms
+    user: comms_owner
     password: local-owner
     default-schema: platform
   data:
@@ -59,8 +59,8 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: http://localhost:8180/realms/lalo
-          jwk-set-uri: http://localhost:8180/realms/lalo/protocol/openid-connect/certs
+          issuer-uri: http://localhost:8180/realms/comms
+          jwk-set-uri: http://localhost:8180/realms/comms/protocol/openid-connect/certs
   mail:
     host: localhost
     port: 1025
@@ -84,6 +84,6 @@ management:
 logging:
   structured:
     format:
-      console: com.lalo.shared.internal.logging.LocalLogFormatter
+      console: comms.shared.internal.logging.LocalLogFormatter
   level:
-    com.lalo: debug
+    comms: debug

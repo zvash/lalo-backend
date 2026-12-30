@@ -11,9 +11,9 @@ until curl -sf http://localhost:9000/health/ready >/dev/null; do
 done
 
 rc alias set local http://localhost:9000 "$RUSTFS_ACCESS_KEY" "$RUSTFS_SECRET_KEY"
-rc bucket create local/lalo-files --ignore-existing
-rc admin policy create local/ lalo-files-rw /init/lalo-files-policy.json
-rc admin user add local/ lalo-backend local-rustfs-backend
-rc admin policy attach local/ lalo-files-rw --user lalo-backend
+rc bucket create local/comms-files --ignore-existing
+rc admin policy create local/ comms-files-rw /init/comms-files-policy.json
+rc admin user add local/ comms-backend local-rustfs-backend
+rc admin policy attach local/ comms-files-rw --user comms-backend
 
 touch /tmp/rustfs-init-done

@@ -30,11 +30,11 @@ CREATE UNIQUE INDEX security_audit_log_source_event_key
 COMMENT ON TABLE iam.security_audit_log IS 'Append-only security history for accounts and organizations.';
 COMMENT ON COLUMN iam.security_audit_log.id IS 'UUIDv7 of this entry.';
 COMMENT ON COLUMN iam.security_audit_log.occurred_at IS 'Transaction time or the original Keycloak event time. Determines the UTC partition.';
-COMMENT ON COLUMN iam.security_audit_log.actor_user_id IS 'Lalo account that acted, when known.';
+COMMENT ON COLUMN iam.security_audit_log.actor_user_id IS 'Account that acted, when known.';
 COMMENT ON COLUMN iam.security_audit_log.org_id IS 'Organization allowed to read this entry. Global entries have no organization.';
 COMMENT ON COLUMN iam.security_audit_log.action IS 'Stable security action code.';
 COMMENT ON COLUMN iam.security_audit_log.target_type IS 'Kind of resource affected, when identified.';
-COMMENT ON COLUMN iam.security_audit_log.target_id IS 'UUID of the affected Lalo resource.';
+COMMENT ON COLUMN iam.security_audit_log.target_id IS 'UUID of the affected resource.';
 COMMENT ON COLUMN iam.security_audit_log.details IS 'Approved identifiers and codes for the action.';
 COMMENT ON COLUMN iam.security_audit_log.source_event_id IS 'Keycloak realm, stream and event ID for deduplication. Empty for local actions.';
 COMMENT ON CONSTRAINT security_audit_log_id_nn ON iam.security_audit_log IS 'Require an entry ID.';
@@ -190,7 +190,7 @@ BEGIN
 END
 $$;
 
-GRANT SELECT, INSERT ON iam.security_audit_log TO lalo_app;    -- no UPDATE, DELETE, TRUNCATE (TRD 7.2)
+GRANT SELECT, INSERT ON iam.security_audit_log TO comms_app;    -- no UPDATE, DELETE, TRUNCATE (TRD 7.2)
 REVOKE ALL ON FUNCTION iam.create_security_audit_partition(date),
                        iam.copy_security_audit_comments(regclass),
                        iam.check_security_audit_partition(regclass, date),
@@ -198,6 +198,6 @@ REVOKE ALL ON FUNCTION iam.create_security_audit_partition(date),
                        iam.drop_security_audit_partitions_before(timestamptz),
                        iam.drop_expired_security_audit_partitions() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION iam.ensure_security_audit_partitions(),
-                          iam.drop_expired_security_audit_partitions() TO lalo_app;
+                          iam.drop_expired_security_audit_partitions() TO comms_app;
 SELECT iam.ensure_security_audit_partitions();
 

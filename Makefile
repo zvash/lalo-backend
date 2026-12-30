@@ -1,4 +1,4 @@
-# Lalo local development (TRD 14.10). Recipe lines must start with a TAB.
+# Local development (TRD 14.10). Recipe lines must start with a TAB.
 .DEFAULT_GOAL := help
 MVNW := ./mvnw
 
@@ -30,8 +30,8 @@ logs: ## Follow the logs (all services, or: make logs S=keycloak)
 
 token: ## Print an access token: make token USER=mehmet
 	@test "$(origin USER)" = "command line" || { echo "Usage: make token USER=<name>" >&2; exit 1; }
-	@curl -sf http://localhost:8180/realms/lalo/protocol/openid-connect/token \
-		-d grant_type=password -d client_id=lalo-dev-cli \
+	@curl -sf http://localhost:8180/realms/comms/protocol/openid-connect/token \
+		-d grant_type=password -d client_id=comms-dev-cli \
 		--data-urlencode username=$(TOKEN_USER) -d password=Local-dev-pass-1 | jq -r .access_token
 
 seed: ## Create sample data (large data: make seed SIZE=large)
@@ -57,7 +57,7 @@ it: ## Run one integration test class with make it T=DatabaseSetupIT
 	$(MVNW) verify -Dit.test="$(strip $(T))" -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
 
 openapi: ## Regenerate api/openapi.json without changing the released contract
-	$(MVNW) verify -Dit.test=OpenApiContractIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dlalo.openapi.update=true
+	$(MVNW) verify -Dit.test=OpenApiContractIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dcomms.openapi.update=true
 
 test-ps: ## List the Testcontainers containers (not the compose ones)
 	docker ps -a --filter label=org.testcontainers=true

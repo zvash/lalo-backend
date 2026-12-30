@@ -93,7 +93,7 @@ class Account:
         with self.lock:
             if old == self.token:
                 realm, client, password = ("master", "admin-cli", ADMIN_PASSWORD) if admin else (
-                    "lalo", "lalo-dev-cli", PASSWORD)
+                    "comms", "comms-dev-cli", PASSWORD)
                 data = dict(client_id=client, username=self.email, password=password, grant_type="password")
                 result = request(KEYCLOAK, f"/realms/{realm}/protocol/openid-connect/token", "POST", data, form=True)
                 self.token = checked(result, "Sign-in")["access_token"]
@@ -101,7 +101,7 @@ class Account:
 
     def call(self, path, method="GET", data=None, idempotent=False, admin=False):
         key = str(uuid.uuid4()) if idempotent else None
-        base, prefix = (KEYCLOAK, "/admin/realms/lalo/") if admin else (API, "/v1/")
+        base, prefix = (KEYCLOAK, "/admin/realms/comms/") if admin else (API, "/v1/")
         token = self.token or self.login("", admin)
         for _ in range(2):
             result = request(base, prefix + path, method, data, token, key)
@@ -264,7 +264,7 @@ def ensure_dms(org, people):
 
 
 def metric(name):
-    result = checked(request(MANAGEMENT, "/actuator/metrics/lalo.events." + name), "Listener metrics")
+    result = checked(request(MANAGEMENT, "/actuator/metrics/comms.events." + name), "Listener metrics")
     value = result["measurements"][0]["value"]
     if not math.isfinite(value):
         raise SeedError("Invalid listener metric.")
@@ -367,7 +367,7 @@ def send(org, conversations, words):
 
 
 def wait_until_indexed(org, total):
-    path = "/lalo-messages/_count?routing=" + org
+    path = "/comms-messages/_count?routing=" + org
     body = {"query": {"term": {"org_id": org}}}
     deadline = time.monotonic() + 600
     while True:

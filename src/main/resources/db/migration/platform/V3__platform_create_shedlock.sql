@@ -8,7 +8,7 @@ CREATE TABLE platform.shedlock
     CONSTRAINT shedlock_pkey PRIMARY KEY (name)
 );
 
-GRANT SELECT, INSERT, UPDATE ON platform.shedlock TO lalo_app;
+GRANT SELECT, INSERT, UPDATE ON platform.shedlock TO comms_app;
 
 COMMENT ON TABLE platform.shedlock IS
     'Stores one lease per lock name so instances can coordinate scheduled jobs.';

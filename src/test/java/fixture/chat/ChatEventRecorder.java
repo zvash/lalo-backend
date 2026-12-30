@@ -1,8 +1,8 @@
 package fixture.chat;
 
-import com.lalo.chat.events.*;
-import com.lalo.chat.events.ConversationCreated;
-import com.lalo.shared.OrgId;
+import comms.chat.events.*;
+import comms.chat.events.ConversationCreated;
+import comms.shared.OrgId;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import org.springframework.context.event.EventListener;

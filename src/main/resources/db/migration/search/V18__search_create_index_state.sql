@@ -16,13 +16,13 @@ CREATE TABLE search.index_state
 );
 
 INSERT INTO search.index_state (index_name, alias)
-VALUES ('members', 'lalo-members'), ('messages', 'lalo-messages');
+VALUES ('members', 'comms-members'), ('messages', 'comms-messages');
 
 -- Orders the writes of member documents, which have no version of their own.
 CREATE SEQUENCE search.document_version AS BIGINT;
 
-GRANT SELECT, UPDATE ON search.index_state TO lalo_app;
-GRANT USAGE ON SEQUENCE search.document_version TO lalo_app;
+GRANT SELECT, UPDATE ON search.index_state TO comms_app;
+GRANT USAGE ON SEQUENCE search.document_version TO comms_app;
 
 COMMENT ON TABLE search.index_state IS 'Published version and rebuild progress of each search index.';
 COMMENT ON COLUMN search.index_state.index_name IS 'Name of the index in the operations API: members or messages.';

@@ -1,6 +1,6 @@
 package fixture.arch.bad.organizations.internal.store;
 
-import com.lalo.shared.NotTenantScoped;
+import comms.shared.NotTenantScoped;
 
 interface MembershipRepository {
     @NotTenantScoped(reason = " ")

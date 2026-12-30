@@ -31,11 +31,11 @@ CREATE TABLE chat.message
 ) PARTITION BY HASH (conversation_id);
 
 ALTER TABLE chat.message ENABLE ROW LEVEL SECURITY;
-CREATE POLICY message_org_isolation ON chat.message FOR ALL TO lalo_app
-    USING (org_id = nullif(current_setting('lalo.org_id', true), '')::uuid)
-    WITH CHECK (org_id = nullif(current_setting('lalo.org_id', true), '')::uuid);
+CREATE POLICY message_org_isolation ON chat.message FOR ALL TO comms_app
+    USING (org_id = nullif(current_setting('comms.org_id', true), '')::uuid)
+    WITH CHECK (org_id = nullif(current_setting('comms.org_id', true), '')::uuid);
 
-GRANT SELECT, INSERT, UPDATE ON chat.message TO lalo_app;
+GRANT SELECT, INSERT, UPDATE ON chat.message TO comms_app;
 
 COMMENT ON TABLE chat.message IS 'Stores user and system messages in conversation order.';
 COMMENT ON COLUMN chat.message.conversation_id IS 'Conversation containing the message and hash partition key.';
@@ -74,7 +74,7 @@ COMMENT ON INDEX chat.message_pkey IS 'Reads conversation history in sequence or
 COMMENT ON INDEX chat.message_conversation_id_id_key IS 'Finds a message by conversation and message ID.';
 COMMENT ON INDEX chat.message_client_msg_key IS 'Finds a repeated send by conversation, sender and client ID.';
 COMMENT ON POLICY message_org_isolation ON chat.message IS
-    'Limits reads and writes to the organization in lalo.org_id. An empty scope allows no rows.';
+    'Limits reads and writes to the organization in comms.org_id. An empty scope allows no rows.';
 
 -- Match child keys and indexes by parent ID and inherited checks by name.
 DO $$

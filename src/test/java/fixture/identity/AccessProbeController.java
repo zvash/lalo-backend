@@ -1,8 +1,8 @@
 package fixture.identity;
 
-import com.lalo.identity.*;
-import com.lalo.identity.RequiresPermission;
-import com.lalo.shared.*;
+import comms.identity.*;
+import comms.identity.RequiresPermission;
+import comms.shared.*;
 import java.net.URI;
 import java.util.Map;
 import java.util.UUID;

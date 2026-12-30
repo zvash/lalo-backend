@@ -22,7 +22,7 @@ CREATE TABLE org.membership
 -- the member list (prefix scan) and the owner and member counts under the organization lock.
 CREATE INDEX membership_user_id_status_idx ON org.membership (user_id, status);
 
-GRANT SELECT, INSERT, UPDATE ON org.membership TO lalo_app;   -- no DELETE until ORG-13 and USR-06
+GRANT SELECT, INSERT, UPDATE ON org.membership TO comms_app;   -- no DELETE until ORG-13 and USR-06
 
 COMMENT ON TABLE org.membership IS 'Stores one row per membership.';
 COMMENT ON COLUMN org.membership.org_id IS 'Organization the user joined.';

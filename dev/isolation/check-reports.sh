@@ -18,12 +18,12 @@ check_report() {
   fi
 }
 
-for class in fixture.isolation.IsolationCatalogTests com.lalo.TenantIsolationCatalogTests; do
+for class in fixture.isolation.IsolationCatalogTests comms.TenantIsolationCatalogTests; do
   check_report "$unit/TEST-$class.xml" "$class"
 done
-for class in com.lalo.TenantIsolationNegativeIT com.lalo.ConversationIsolationEngineIT com.lalo.RealtimeIsolationIT com.lalo.chat.GroupRealtimeIsolationIT; do
+for class in comms.TenantIsolationNegativeIT comms.ConversationIsolationEngineIT comms.RealtimeIsolationIT comms.chat.GroupRealtimeIsolationIT; do
   check_report "$integration/TEST-$class.xml" "$class"
 done
 for suite in TenantIsolation ConversationIsolation; do
-  check_report "$integration/TEST-com.lalo.IsolationSuitesIT.xml" "com.lalo.IsolationSuitesIT\$$suite"
+  check_report "$integration/TEST-comms.IsolationSuitesIT.xml" "comms.IsolationSuitesIT\$$suite"
 done

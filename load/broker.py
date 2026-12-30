@@ -23,8 +23,8 @@ def start(env):
     api, issuer = env["LOAD_API"], env["LOAD_ISSUER"]
     org = str(uuid.UUID(env["LOAD_ORG"]))
     origin = r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?"
-    require(re.fullmatch(origin, api) and re.fullmatch(origin + "/realms/lalo", issuer))
-    approval = Path("/etc/lalo/load-staging.json")
+    require(re.fullmatch(origin, api) and re.fullmatch(origin + "/realms/comms", issuer))
+    approval = Path("/etc/comms/load-staging.json")
     info = approval.stat()
     require(info.st_uid == 0 and not info.st_mode & 0o022 and stat.S_ISREG(info.st_mode))
     approved = json.loads(approval.read_text())
@@ -51,7 +51,7 @@ def start(env):
             if time.time() + 45 >= grant["expires_at"]:
                 # An ambiguous refresh failure must never replay a rotating token.
                 grants[i] = None
-                body = urllib.parse.urlencode(dict(client_id="lalo-load", grant_type="refresh_token",
+                body = urllib.parse.urlencode(dict(client_id="comms-load", grant_type="refresh_token",
                                                    refresh_token=grant["refresh_token"]))
                 connection = http.client.HTTPSConnection(destination.netloc, timeout=5)
                 try:

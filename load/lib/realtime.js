@@ -3,14 +3,14 @@ import { Counter, Trend } from 'k6/metrics';
 import { token } from './tokens.js';
 import http from 'k6/http';
 
-const attempts = new Counter('lalo_attempts');
-const ready = new Counter('lalo_ready');
-const held = new Counter('lalo_held');
-const errors = new Counter('lalo_ws_refused');
-const wrong = new Counter('lalo_wrong_recipient');
-const copies = new Counter('lalo_unique_copies');
-const delivery = new Trend('lalo_delivery_ms', true);
-const connecting = new Trend('lalo_connect_ms', true);
+const attempts = new Counter('comms_attempts');
+const ready = new Counter('comms_ready');
+const held = new Counter('comms_held');
+const errors = new Counter('comms_ws_refused');
+const wrong = new Counter('comms_wrong_recipient');
+const copies = new Counter('comms_unique_copies');
+const delivery = new Trend('comms_delivery_ms', true);
+const connecting = new Trend('comms_connect_ms', true);
 
 export function connect(data, user, start, end, total, groupReceipt) {
   attempts.add(1);

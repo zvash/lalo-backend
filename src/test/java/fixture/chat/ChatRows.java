@@ -1,8 +1,8 @@
 package fixture.chat;
 
-import com.lalo.shared.ConversationId;
-import com.lalo.shared.OrgId;
-import com.lalo.shared.UserId;
+import comms.shared.ConversationId;
+import comms.shared.OrgId;
+import comms.shared.UserId;
 import fixture.db.OwnerJdbc;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;

@@ -1,6 +1,6 @@
 package fixture.arch.good.chat.internal.store;
 
-import com.lalo.shared.OrgId;
+import comms.shared.OrgId;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 

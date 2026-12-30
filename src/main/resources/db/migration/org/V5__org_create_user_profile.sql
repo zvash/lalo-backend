@@ -1,4 +1,4 @@
--- TRD 7.2. One profile per Lalo user (USR-01). Organizations creates it in the provisioning transaction.
+-- TRD 7.2. One profile per user (USR-01). Organizations creates it in the provisioning transaction.
 CREATE TABLE org.user_profile
 (
     user_id          UUID          CONSTRAINT user_profile_user_id_nn          NOT NULL,
@@ -21,10 +21,10 @@ CREATE TABLE org.user_profile
     CONSTRAINT user_profile_email_version_check CHECK (email_version >= 0)
 );
 
-GRANT SELECT, INSERT, UPDATE ON org.user_profile TO lalo_app;
+GRANT SELECT, INSERT, UPDATE ON org.user_profile TO comms_app;
 
-COMMENT ON TABLE org.user_profile IS 'Stores one profile per Lalo user across all organizations.';
-COMMENT ON COLUMN org.user_profile.user_id IS 'Lalo user ID (UUIDv7) assigned by Identity.';
+COMMENT ON TABLE org.user_profile IS 'Stores one profile per user across all organizations.';
+COMMENT ON COLUMN org.user_profile.user_id IS 'User ID (UUIDv7) assigned by Identity.';
 COMMENT ON COLUMN org.user_profile.email IS 'Verified email last applied to this profile.';
 COMMENT ON COLUMN org.user_profile.email_version IS 'Latest email version applied from Identity.';
 COMMENT ON COLUMN org.user_profile.full_name IS 'Full name of the user.';
@@ -55,5 +55,5 @@ COMMENT ON CONSTRAINT user_profile_time_zone_check ON org.user_profile IS 'Limit
 COMMENT ON CONSTRAINT user_profile_locale_check ON org.user_profile IS 'Limits locale tags to 2–35 characters.';
 COMMENT ON CONSTRAINT user_profile_email_version_check ON org.user_profile IS 'Prevents negative email versions.';
 
-COMMENT ON INDEX org.user_profile_pkey IS 'Finds a profile by Lalo user ID.';
+COMMENT ON INDEX org.user_profile_pkey IS 'Finds a profile by user ID.';
 COMMENT ON INDEX org.user_profile_email_key IS 'Finds a profile by email without regard to case.';

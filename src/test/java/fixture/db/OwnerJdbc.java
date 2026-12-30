@@ -11,7 +11,7 @@ public final class OwnerJdbc {
     private final DriverManagerDataSource source;
 
     public OwnerJdbc(PostgreSQLContainer db) {
-        source = new DriverManagerDataSource(db.getJdbcUrl(), "lalo_owner", "local-owner");
+        source = new DriverManagerDataSource(db.getJdbcUrl(), "comms_owner", "local-owner");
     }
 
     public JdbcClient client() {

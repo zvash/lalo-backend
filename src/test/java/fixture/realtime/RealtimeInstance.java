@@ -1,6 +1,6 @@
 package fixture.realtime;
 
-import com.lalo.*;
+import comms.*;
 import fixture.security.TestIssuer;
 import java.util.*;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -19,11 +19,11 @@ public record RealtimeInstance(ConfigurableApplicationContext context, int port)
                 "--spring.data.redis.port=" + valkey.getMappedPort(6379),
                 "--spring.security.oauth2.resourceserver.jwt.issuer-uri=" + TestIssuer.ISSUER,
                 "--spring.security.oauth2.resourceserver.jwt.jwk-set-uri=" + issuer.jwkSetUri(),
-                "--lalo.events.resubmission.cron=-",
-                "--lalo.rate-limits.policies.realtime-ticket.key=user",
-                "--lalo.rate-limits.policies.realtime-ticket.limits[0].capacity=30",
-                "--lalo.rate-limits.policies.realtime-ticket.limits[0].period=1m"));
-        var ctx = new SpringApplicationBuilder(LaloApplication.class).run(args.toArray(String[]::new));
+                "--comms.events.resubmission.cron=-",
+                "--comms.rate-limits.policies.realtime-ticket.key=user",
+                "--comms.rate-limits.policies.realtime-ticket.limits[0].capacity=30",
+                "--comms.rate-limits.policies.realtime-ticket.limits[0].period=1m"));
+        var ctx = new SpringApplicationBuilder(BackendApplication.class).run(args.toArray(String[]::new));
         return new RealtimeInstance(ctx, ctx.getEnvironment().getRequiredProperty("local.server.port", Integer.class));
     }
 

@@ -1,9 +1,9 @@
 package fixture.arch.good.chat.internal.web;
 
-import com.lalo.shared.CursorPage;
-import com.lalo.shared.Idempotent;
-import com.lalo.shared.NotIdempotent;
-import com.lalo.shared.ReplayAccess;
+import comms.shared.CursorPage;
+import comms.shared.Idempotent;
+import comms.shared.NotIdempotent;
+import comms.shared.ReplayAccess;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;

@@ -22,7 +22,7 @@ public interface TokenSource {
                         actor.name().toLowerCase(Locale.ROOT) + (actor == Actor.GUS ? "@globex.test" : "@acme.test");
                 try {
                     grant = new Grant(
-                            DevKeycloak.passwordGrant("lalo", address, "Local-dev-pass-1", "openid", 200)
+                            DevKeycloak.passwordGrant("comms", address, "Local-dev-pass-1", "openid", 200)
                                     .get("access_token")
                                     .asString(),
                             Instant.now().plusSeconds(240));

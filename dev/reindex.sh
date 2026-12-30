@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TRD 14.10: rebuild the search indexes through the Operations API as operator@lalo.test. Searches keep working.
+# TRD 14.10: rebuild the search indexes through the Operations API as operator@app.test. Searches keep working.
 set -euo pipefail
 API=${API:-http://localhost:8080}
 KEYCLOAK=${KEYCLOAK:-http://localhost:8180}
@@ -12,13 +12,13 @@ local_curl() { curl -q --noproxy '*' -s --max-time 90 "$@"; }
 
 # Operator tokens live for five minutes, so ask for a new one before every request.
 token() {
-  local_curl -f "$KEYCLOAK/realms/lalo-ops/protocol/openid-connect/token" -d grant_type=password \
-    -d client_id=lalo-dev-cli --data-urlencode username=operator@lalo.test -d password=Local-dev-pass-1 |
+  local_curl -f "$KEYCLOAK/realms/comms-ops/protocol/openid-connect/token" -d grant_type=password \
+    -d client_id=comms-dev-cli --data-urlencode username=operator@app.test -d password=Local-dev-pass-1 |
     jq -er .access_token 2>/dev/null
 }
 request() {
   local auth
-  auth=$(token) || fail "Could not sign in to the local realm lalo-ops."
+  auth=$(token) || fail "Could not sign in to the local realm comms-ops."
   local_curl -w $'\n%{http_code}' -H "Authorization: Bearer $auth" "$@" "$API/ops/v1/search/indexes$path" ||
     fail "Start the backend first with make run."
 }

@@ -1,8 +1,8 @@
 package fixture.search;
 
-import com.lalo.IsolatedPostgresTestConfiguration;
-import com.lalo.OpenSearchTestConfiguration;
-import com.lalo.ValkeyTestConfiguration;
+import comms.IsolatedPostgresTestConfiguration;
+import comms.OpenSearchTestConfiguration;
+import comms.ValkeyTestConfiguration;
 import fixture.events.EventProbe;
 import fixture.events.EventRows;
 import fixture.identity.AccessProbeConfiguration;
@@ -21,13 +21,13 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-            "lalo.search.indexing.enabled=true",
-            "lalo.api.problem-type-base=https://docs.lalo.example/errors/"
+            "comms.search.indexing.enabled=true",
+            "comms.api.problem-type-base=https://docs.app.example/errors/"
         })
 @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
-        types = com.lalo.chat.internal.group.OrganizationExits.class)
+        types = comms.chat.internal.group.OrganizationExits.class)
 @Import({
-    com.lalo.chat.ExitCleanupHold.class,
+    comms.chat.ExitCleanupHold.class,
     IsolatedPostgresTestConfiguration.class,
     ValkeyTestConfiguration.class,
     OpenSearchTestConfiguration.class,
