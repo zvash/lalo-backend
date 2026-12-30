@@ -2,22 +2,16 @@ package com.lalo.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.lalo.PostgresTestConfiguration;
-import fixture.security.TestIssuerConfiguration;
+import fixture.security.IssuerWebTest;
 import fixture.web.ProbeConfiguration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "lalo.events.resubmission.cron=-")
-@Import({PostgresTestConfiguration.class, TestIssuerConfiguration.class})
+@IssuerWebTest
 class AuthenticationRequiredIT {
     @Autowired
     RequestMappingHandlerMapping requestMappingHandlerMapping;
