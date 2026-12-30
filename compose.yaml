@@ -123,6 +123,58 @@ services:
       interval: 5s
       retries: 20
 
+  backend:
+    image: comms-backend:local
+    build:
+      context: .
+      labels:
+        org.opencontainers.image.revision: ${BACKEND_REVISION:-unknown}
+    profiles: ["demo"]
+    environment:
+      SPRING_PROFILES_ACTIVE: local,demo
+      PRODUCT_NAME: ${PRODUCT_NAME:-}
+      # Accept traffic on the container network. Host ports stay on loopback.
+      SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:8081:8081"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_healthy}
+      opensearch: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+      mailpit: {condition: service_started}
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8081
+          printf 'GET /actuator/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          read -r protocol status rest <&3
+          test "$$status" = 200
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    image: comms-web:local
+    build:
+      context: ${WEB_DIR:-./web-source}
+      labels:
+        org.opencontainers.image.revision: ${WEB_REVISION:-unknown}
+    profiles: ["demo"]
+    environment:
+      PRODUCT_NAME: ${PRODUCT_NAME:-}
+    ports: ["127.0.0.1:3000:8080"]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/config.json"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   # Optional services with the profiles "observability" and "edge" follow in the real file.
 
 volumes:

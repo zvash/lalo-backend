@@ -50,6 +50,20 @@ class SearchPropertiesTests {
     }
 
     @Test
+    void demoServiceRequiresBothProfiles() {
+        var settings = with("http://opensearch:9200", null, null);
+        var environment = new org.springframework.mock.env.MockEnvironment();
+        for (String profile : new String[] {"local", "demo", "prod"}) {
+            environment.setActiveProfiles(profile);
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> settings.setEnvironment(environment))
+                    .withMessage("Invalid comms.search.uris");
+        }
+        environment.setActiveProfiles("local", "demo");
+        settings.setEnvironment(environment);
+    }
+
+    @Test
     void positiveQueryTimeout() {
         var s = with("http://localhost:9200", null, null);
         assertThatIllegalArgumentException()
