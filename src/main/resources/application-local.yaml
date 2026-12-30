@@ -1,6 +1,6 @@
 comms:
   mail:
-    from: "Lalo <no-reply@app.test>"
+    from: "no-reply@app.test"
     message-id-domain: app.test
   invitations:
     link-base: http://127.0.0.1:3000/invite

@@ -25,6 +25,12 @@ class KeycloakRealmIT {
     }
 
     @Test
+    void importsProductNameForBothRealms() throws Exception {
+        assertThat(get("comms").path("displayName").asString()).isEqualTo("Zebra");
+        assertThat(get("comms-ops").path("displayName").asString()).isEqualTo("Zebra operators");
+    }
+
+    @Test
     @DisplayName("ID-06: reject eleven characters and accept twelve")
     void length() throws Exception {
         String id = createUser(email, 201);

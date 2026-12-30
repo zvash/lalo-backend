@@ -41,12 +41,20 @@ class SmokeSafetyTests {
     }
 
     Map<String, String> settings() {
-        return Map.of("SMOKE_API", local, "SMOKE_ISSUER", local + "/realms/comms", "SMOKE_MAILBOX", "mailpit:" + local);
+        return Map.of(
+                "PRODUCT_NAME",
+                "Zebra",
+                "SMOKE_API",
+                local,
+                "SMOKE_ISSUER",
+                local + "/realms/comms",
+                "SMOKE_MAILBOX",
+                "mailpit:" + local);
     }
 
     @Test
     void defaults() {
-        var t = SmokeTarget.from(Map.of());
+        var t = SmokeTarget.from(Map.of("PRODUCT_NAME", "Zebra"));
         assertThat(t.api).isEqualTo("http://localhost:8080");
         assertThat(t.login).isNull();
         assertThat(t.local()).isTrue();

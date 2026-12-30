@@ -29,6 +29,7 @@ public final class DevKeycloak {
     public static GenericContainer<?> freshContainer() {
         return new GenericContainer<>(TestImages.KEYCLOAK)
                 .withCommand("start-dev", "--import-realm")
+                .withEnv("PRODUCT_NAME", "Zebra")
                 .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
                 .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
                 .withCopyFileToContainer(

@@ -56,7 +56,7 @@ class AccountClaimsTests {
                 .isEqualTo("Smith");
         assertThat(AccountClaims.from(token().claim("name", " \t ").build(), VALIDATOR)
                         .fullName())
-                .isEqualTo("Lalo user");
+                .isEqualTo("New member");
     }
 
     @Test

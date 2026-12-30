@@ -1,5 +1,6 @@
 {
   "realm": "comms",
+  "displayName": "${PRODUCT_NAME}",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "loginWithEmailAllowed": true,

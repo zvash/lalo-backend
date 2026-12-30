@@ -10,11 +10,17 @@ TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
 
-up: ## Start the services and wait until they are ready
-	docker compose up -d --build --wait
+# Read only the product name. Never execute .env as a shell script.
+with-product-name = PRODUCT_NAME="$$(sed -n 's/^PRODUCT_NAME=//p' .env 2>/dev/null)" && export PRODUCT_NAME
+.PHONY: check-env
+check-env:
+	@$(with-product-name) && test -n "$$PRODUCT_NAME" || { echo "Copy .env.example to .env and set PRODUCT_NAME." >&2; exit 1; }
 
-run: ## Start the Backend with the profile "local"
-	$(MVNW) spring-boot:run -Dspring-boot.run.profiles=local
+up: check-env ## Start the services and wait until they are ready
+	@$(with-product-name) && docker compose up -d --build --wait
+
+run: check-env ## Start the Backend with the profile "local"
+	@$(with-product-name) && $(MVNW) spring-boot:run -Dspring-boot.run.profiles=local
 
 down: ## Stop and remove the containers; keep the data volumes
 	docker compose down
@@ -44,6 +50,7 @@ tools: ## Start OpenSearch Dashboards on http://localhost:5601
 	docker compose --profile tools up -d --wait opensearch-dashboards
 
 test: ## Run unit and architecture tests without Docker
+	bash dev/check-names.sh
 	$(MVNW) test
 
 verify: ## Run all tests, including OpenAPI drift and compatibility checks
@@ -84,5 +91,5 @@ watch: ## Watch loopback events with make watch USER=ines
 	@test "$(origin USER)" = "command line" || { echo "Usage: make watch USER=ines" >&2; exit 1; }
 	@bash dev/watch.sh
 
-smoke: ## Check F1, F2, F3, F4, F5, F6, F7 and ID-05 against a running stack (TRD 14.10)
-	@$(MVNW) -Psmoke test-compile failsafe:integration-test failsafe:verify
+smoke: check-env ## Check F1, F2, F3, F4, F5, F6, F7 and ID-05 against a running stack (TRD 14.10)
+	@$(with-product-name) && $(MVNW) -Psmoke test-compile failsafe:integration-test failsafe:verify

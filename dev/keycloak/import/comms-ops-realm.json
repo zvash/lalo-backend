@@ -1,5 +1,6 @@
 {
   "realm": "comms-ops",
+  "displayName": "${PRODUCT_NAME} operators",
   "passwordPolicy": "length(12) and notEmail(undefined) and notUsername(undefined) and passwordBlacklist(comms-denylist.txt)",
   "bruteForceProtected": true,
   "permanentLockout": false,

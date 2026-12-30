@@ -26,8 +26,9 @@ class InvitationEmailIT extends InvitationMailSupport {
         var messages = box.messages(address);
         assertThat(messages.size()).isOne();
         var mail = messages.getFirst();
+        assertThat(mail.at("/From/Name").asString()).isEqualTo("Zebra");
         assertThat(mail.at("/From/Address").asString()).isEqualTo("no-reply@app.test");
-        assertThat(mail.get("Subject").asString()).isEqualTo("Join Fixture on Lalo");
+        assertThat(mail.get("Subject").asString()).isEqualTo("Join Fixture on Zebra");
         assertThat(mail.get("MessageID").asString())
                 .startsWith("invitation." + id + ".1.")
                 .endsWith("@app.test");
