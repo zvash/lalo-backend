@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /** TRD 14.13: profile "local" talks only to services on this computer. */
 @Component
-@Profile("local")
+@Profile({"local", "demo"})
 class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
 
     private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]", "::1");
@@ -41,6 +41,9 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
 
     @Override
     public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
+        if (environment.matchesProfiles("demo") && !environment.matchesProfiles("local")) {
+            throw new IllegalStateException("Profile 'demo' requires 'local'.");
+        }
         for (String key : KEYS) {
             String value = environment.getProperty(key);
             if (value == null || value.isBlank()) {
@@ -80,8 +83,23 @@ class LocalProfileGuard implements BeanFactoryPostProcessor, EnvironmentAware {
         }
     }
 
-    private static void requireLocal(String key, String host) {
-        if (host == null || !LOCAL_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+    private void requireLocal(String key, String host) {
+        if (host != null && LOCAL_HOSTS.contains(host.toLowerCase(Locale.ROOT))) {
+            return;
+        }
+        String service =
+                switch (key) {
+                    case "spring.datasource.url", "spring.flyway.url" -> "postgres";
+                    case "spring.data.redis.host" -> "valkey";
+                    case "spring.mail.host" -> "mailpit";
+                    case "comms.search.uris" -> "opensearch";
+                    case "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
+                            "comms.ops.jwk-set-uri",
+                            "comms.identity.admin-client.server-url",
+                            "comms.identity.events-client.server-url" -> "keycloak";
+                    default -> null;
+                };
+        if (!environment.matchesProfiles("demo") || service == null || !service.equals(host)) {
             throw invalid(key);
         }
     }

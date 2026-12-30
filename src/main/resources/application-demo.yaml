@@ -1,0 +1,13 @@
+spring:
+  docker.compose.enabled: false
+  datasource.url: jdbc:postgresql://postgres:5432/comms
+  flyway.url: jdbc:postgresql://postgres:5432/comms
+  data.redis.host: valkey
+  mail.host: mailpit
+  security.oauth2.resourceserver.jwt.jwk-set-uri: http://keycloak:8080/realms/comms/protocol/openid-connect/certs
+
+comms:
+  identity.events-client.server-url: http://keycloak:8080
+  identity.admin-client.server-url: http://keycloak:8080
+  ops.jwk-set-uri: http://keycloak:8080/realms/comms-ops/protocol/openid-connect/certs
+  search.uris: http://opensearch:9200
