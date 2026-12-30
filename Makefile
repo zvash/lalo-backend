@@ -5,7 +5,7 @@ MVNW := ./mvnw
 # make token USER=mehmet -> mehmet@acme.test;  make token USER=gus@globex.test -> as written
 TOKEN_USER = $(if $(findstring @,$(USER)),$(USER),$(USER)@acme.test)
 
-.PHONY: help up run down reset ps logs token watch load seed smoke reindex tools test isolation verify it openapi test-ps test-clean format docs
+.PHONY: help up run down reset ps logs token watch load seed smoke reindex tools test isolation verify test-times it openapi test-ps test-clean format docs
 
 help: ## Show the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -48,6 +48,9 @@ test: ## Run unit and architecture tests without Docker
 
 verify: ## Run all tests, including OpenAPI drift and compatibility checks
 	$(MVNW) verify
+
+test-times: ## Show the most expensive Spring context starts in Failsafe reports
+	@python3 dev/test-times.py
 
 it: ## Run one integration test class with make it T=DatabaseSetupIT
 	@test -n "$(strip $(T))" || { echo "Usage: make it T=<TestClassIT>" >&2; exit 1; }
