@@ -31,7 +31,7 @@ class DemoProfileTests {
         "comms.ops.jwk-set-uri,http://keycloak:8080",
         "spring.security.oauth2.resourceserver.jwt.jwk-set-uri,http://keycloak:8080"
     })
-    void localAloneRejectsServiceNames(String key, String value) {
+    void localWithoutDemoRejectsServiceNames(String key, String value) {
         assertThatIllegalStateException()
                 .isThrownBy(() -> start(new MockEnvironment().withProperty(key, value), "local"))
                 .withMessageContaining(key);
