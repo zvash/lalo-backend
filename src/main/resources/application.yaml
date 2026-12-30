@@ -104,6 +104,7 @@ logging:
     org.springframework.web.servlet.PageNotFound: "OFF"
 
 comms:
+  product-name: ${PRODUCT_NAME}
   chat:
     groups:
       max-members: 100 # Review ADR-006 and ADR-019 and load test before raising.
