@@ -21,7 +21,7 @@ CREATE TABLE org.organization
     CONSTRAINT organization_deleted_at_check CHECK ((status = 'DELETING') = (deleted_at IS NOT NULL))
 );
 
-GRANT SELECT, INSERT, UPDATE ON org.organization TO lalo_app;   -- no DELETE until ORG-13 (milestone 20)
+GRANT SELECT, INSERT, UPDATE ON org.organization TO comms_app;   -- no DELETE until ORG-13 (milestone 20)
 
 COMMENT ON TABLE org.organization IS 'Stores one row per organization.';
 COMMENT ON COLUMN org.organization.id IS 'Organization ID used for tenant access.';

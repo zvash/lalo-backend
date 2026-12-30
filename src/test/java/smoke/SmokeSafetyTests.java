@@ -41,7 +41,7 @@ class SmokeSafetyTests {
     }
 
     Map<String, String> settings() {
-        return Map.of("SMOKE_API", local, "SMOKE_ISSUER", local + "/realms/lalo", "SMOKE_MAILBOX", "mailpit:" + local);
+        return Map.of("SMOKE_API", local, "SMOKE_ISSUER", local + "/realms/comms", "SMOKE_MAILBOX", "mailpit:" + local);
     }
 
     @Test
@@ -60,9 +60,9 @@ class SmokeSafetyTests {
                 Map.of("SMOKE_TARGET", "unknown"),
                 Map.of("SMOKE_TARGET", "staging"),
                 Map.of("SMOKE_MAILBOX", "mailpit:https://example.org"),
-                Map.of("SMOKE_ISSUER", "https://example.org/realms/lalo"),
+                Map.of("SMOKE_ISSUER", "https://example.org/realms/comms"),
                 Map.of("SMOKE_DOMAIN", "example.com"),
-                Map.of("SMOKE_SIGNUP", "lalo-web:https://example.org/callback"),
+                Map.of("SMOKE_SIGNUP", "comms-web:https://example.org/callback"),
                 Map.of("SMOKE_TOKENS", "password:other"),
                 Map.of("SMOKE_API", "http://" + SECRET + "@localhost:8080"))) {
             var map = new HashMap<>(settings());
@@ -83,7 +83,7 @@ class SmokeSafetyTests {
     void actionsAndCallbacks() {
         var target = SmokeTarget.from(settings());
         for (String bad : List.of(
-                "https://example.org/realms/lalo/login-actions/action-token",
+                "https://example.org/realms/comms/login-actions/action-token",
                 target.issuer + "/login-actions/%2e%2e/token",
                 target.issuer + "/login-actions/../../admin",
                 local + "/admin",

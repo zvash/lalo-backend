@@ -1,8 +1,8 @@
 package fixture.arch.good.organizations.internal.store;
 
-import com.lalo.shared.NotTenantScoped;
-import com.lalo.shared.OrgId;
-import com.lalo.shared.UserId;
+import comms.shared.NotTenantScoped;
+import comms.shared.OrgId;
+import comms.shared.UserId;
 import java.util.List;
 
 interface MembershipRepository {

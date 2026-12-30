@@ -1,6 +1,6 @@
 package fixture.identity;
 
-import com.lalo.shared.ReplayAccess;
+import comms.shared.ReplayAccess;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
 import java.util.UUID;

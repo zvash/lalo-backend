@@ -1238,7 +1238,7 @@
   },
   "info" : {
     "description" : "See the [Realtime WebSocket protocol](./realtime/asyncapi.yaml) for ticket use, events and reconnects.",
-    "title" : "Lalo API",
+    "title" : "Messaging API",
     "version" : "1"
   },
   "openapi" : "3.1.0",
@@ -1702,7 +1702,7 @@
           }
         },
         "tags" : [ "organization-controller" ],
-        "x-lalo-permission" : "ORG_READ"
+        "x-permission" : "ORG_READ"
       },
       "patch" : {
         "description" : "Requires the ORG_UPDATE permission (Owner, Admin). Changing the slug also requires ORG_UPDATE_SLUG.",
@@ -1768,7 +1768,7 @@
           }
         },
         "tags" : [ "organization-controller" ],
-        "x-lalo-permission" : "ORG_UPDATE"
+        "x-permission" : "ORG_UPDATE"
       }
     },
     "/v1/orgs/{orgId}/audit-log" : {
@@ -1839,7 +1839,7 @@
         },
         "summary" : "Read the organization security audit log",
         "tags" : [ "audit-log-controller" ],
-        "x-lalo-permission" : "AUDIT_READ"
+        "x-permission" : "AUDIT_READ"
       }
     },
     "/v1/orgs/{orgId}/conversations" : {
@@ -1917,7 +1917,7 @@
           }
         },
         "tags" : [ "conversation-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/direct" : {
@@ -2006,7 +2006,7 @@
           }
         },
         "tags" : [ "conversation-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/groups" : {
@@ -2133,7 +2133,7 @@
           }
         },
         "tags" : [ "group-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}" : {
@@ -2190,7 +2190,7 @@
           }
         },
         "tags" : [ "conversation-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       },
       "patch" : {
         "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
@@ -2265,7 +2265,7 @@
           }
         },
         "tags" : [ "group-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}/leave" : {
@@ -2322,7 +2322,7 @@
           }
         },
         "tags" : [ "group-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}/members" : {
@@ -2408,7 +2408,7 @@
           }
         },
         "tags" : [ "group-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       },
       "post" : {
         "description" : "Adds 1 to 50 active members of this organization to the group. Every group member can add people.\nAdded people can read the full history of the group, including messages from before they joined.\nApps must warn the person before they send this request (GRP-06). People who are already in the\ngroup are listed in alreadyMembers and are not added again. Only the group creator can add back a\nperson whom the group creator removed. Each requested ID uses one unit of the group-add limit,\nincluding people who are already in the group. Requires the CHAT_USE permission (Owner, Admin, Member).",
@@ -2531,7 +2531,7 @@
           }
         },
         "tags" : [ "group-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}/members/{userId}" : {
@@ -2596,7 +2596,7 @@
           }
         },
         "tags" : [ "group-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}/messages" : {
@@ -2686,7 +2686,7 @@
           }
         },
         "tags" : [ "message-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       },
       "post" : {
         "description" : "Send plain text in UTF-8. Leave non-ASCII characters unescaped to stay within the request size limit. Reuse the clientMessageId to retrieve an earlier send, even if the new text differs. Requires the CHAT_USE permission (Owner, Admin, Member).",
@@ -2792,7 +2792,7 @@
           }
         },
         "tags" : [ "message-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}" : {
@@ -2878,7 +2878,7 @@
           }
         },
         "tags" : [ "message-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       },
       "patch" : {
         "description" : "Changes the text of your own message. The same text rules as a send apply. Apps show the label \"edited\" when editedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
@@ -2982,7 +2982,7 @@
           }
         },
         "tags" : [ "message-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/conversations/{id}/read" : {
@@ -3052,7 +3052,7 @@
           }
         },
         "tags" : [ "conversation-controller" ],
-        "x-lalo-permission" : "CHAT_USE"
+        "x-permission" : "CHAT_USE"
       }
     },
     "/v1/orgs/{orgId}/invitations" : {
@@ -3130,7 +3130,7 @@
           }
         },
         "tags" : [ "invitation-controller" ],
-        "x-lalo-permission" : "INVITATION_MANAGE"
+        "x-permission" : "INVITATION_MANAGE"
       },
       "post" : {
         "description" : "Invites 1 to 50 email addresses with one role. Active members and addresses with a pending invitation are skipped and reported. Only Owners may invite Admins. Other callers receive 403 FORBIDDEN. Requires the MEMBER_INVITE permission (Owner, Admin). Inviting an Admin also requires ADMIN_INVITE.",
@@ -3242,7 +3242,7 @@
           }
         },
         "tags" : [ "invitation-controller" ],
-        "x-lalo-permission" : "MEMBER_INVITE"
+        "x-permission" : "MEMBER_INVITE"
       }
     },
     "/v1/orgs/{orgId}/invitations/{id}" : {
@@ -3305,7 +3305,7 @@
           }
         },
         "tags" : [ "invitation-controller" ],
-        "x-lalo-permission" : "INVITATION_MANAGE"
+        "x-permission" : "INVITATION_MANAGE"
       }
     },
     "/v1/orgs/{orgId}/invitations/{id}/resend" : {
@@ -3421,7 +3421,7 @@
           }
         },
         "tags" : [ "invitation-controller" ],
-        "x-lalo-permission" : "INVITATION_MANAGE"
+        "x-permission" : "INVITATION_MANAGE"
       }
     },
     "/v1/orgs/{orgId}/leave" : {
@@ -3469,7 +3469,7 @@
           }
         },
         "tags" : [ "organization-controller" ],
-        "x-lalo-permission" : "ORG_LEAVE"
+        "x-permission" : "ORG_LEAVE"
       }
     },
     "/v1/orgs/{orgId}/members" : {
@@ -3553,7 +3553,7 @@
           }
         },
         "tags" : [ "member-controller" ],
-        "x-lalo-permission" : "ORG_READ"
+        "x-permission" : "ORG_READ"
       }
     },
     "/v1/orgs/{orgId}/members/me" : {
@@ -3652,7 +3652,7 @@
           }
         },
         "tags" : [ "member-controller" ],
-        "x-lalo-permission" : "OWN_NAMES_UPDATE"
+        "x-permission" : "OWN_NAMES_UPDATE"
       }
     },
     "/v1/orgs/{orgId}/members/{userId}" : {
@@ -3715,7 +3715,7 @@
           }
         },
         "tags" : [ "member-controller" ],
-        "x-lalo-permission" : "MEMBER_REMOVE"
+        "x-permission" : "MEMBER_REMOVE"
       },
       "patch" : {
         "description" : "Requires the ROLE_CHANGE permission (Owner).",
@@ -3796,7 +3796,7 @@
           }
         },
         "tags" : [ "member-controller" ],
-        "x-lalo-permission" : "ROLE_CHANGE"
+        "x-permission" : "ROLE_CHANGE"
       }
     },
     "/v1/orgs/{orgId}/search/members" : {
@@ -3917,7 +3917,7 @@
         },
         "summary" : "Find members of this organization",
         "tags" : [ "search-controller" ],
-        "x-lalo-permission" : "SEARCH_USE"
+        "x-permission" : "SEARCH_USE"
       }
     },
     "/v1/orgs/{orgId}/search/messages" : {
@@ -4090,7 +4090,7 @@
         },
         "summary" : "Search messages",
         "tags" : [ "search-controller" ],
-        "x-lalo-permission" : "SEARCH_USE"
+        "x-permission" : "SEARCH_USE"
       }
     },
     "/v1/realtime/tickets" : {

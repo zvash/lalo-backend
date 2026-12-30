@@ -1,7 +1,7 @@
 package fixture.arch.permissions;
 
-import com.lalo.identity.Permission;
-import com.lalo.identity.RequiresPermission;
+import comms.identity.Permission;
+import comms.identity.RequiresPermission;
 import java.lang.annotation.*;
 import org.springframework.web.bind.annotation.*;
 

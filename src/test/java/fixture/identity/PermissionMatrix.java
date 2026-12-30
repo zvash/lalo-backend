@@ -1,10 +1,10 @@
 package fixture.identity;
 
-import com.lalo.identity.Permission;
-import com.lalo.identity.spi.MembershipStatus;
-import com.lalo.identity.spi.OrganizationRole;
-import com.lalo.shared.OrgId;
-import com.lalo.shared.UserId;
+import comms.identity.Permission;
+import comms.identity.spi.MembershipStatus;
+import comms.identity.spi.OrganizationRole;
+import comms.shared.OrgId;
+import comms.shared.UserId;
 import fixture.organizations.MembershipRows;
 import java.util.Arrays;
 import java.util.List;

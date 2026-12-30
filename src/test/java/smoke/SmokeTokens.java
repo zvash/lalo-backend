@@ -15,7 +15,7 @@ record SmokeTokens(SmokeTarget target, Http http) {
                 target.issuer + "/protocol/openid-connect/token",
                 Map.of(
                         "client_id",
-                        "lalo-dev-cli",
+                        "comms-dev-cli",
                         "grant_type",
                         "password",
                         "username",

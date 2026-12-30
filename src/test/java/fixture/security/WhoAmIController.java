@@ -1,7 +1,7 @@
 package fixture.security;
 
-import com.lalo.identity.CurrentUser;
-import com.lalo.shared.UserPrincipal;
+import comms.identity.CurrentUser;
+import comms.shared.UserPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 

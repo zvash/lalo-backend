@@ -2,10 +2,10 @@ import http from 'k6/http';
 import { Counter, Trend } from 'k6/metrics';
 import { token } from './tokens.js';
 
-const limited = new Counter('lalo_limited');
-const systems = new Counter('lalo_rename_system');
-const updates = new Counter('lalo_rename_updates');
-const latency = new Trend('lalo_rename_frame_ms', true);
+const limited = new Counter('comms_limited');
+const systems = new Counter('comms_rename_system');
+const updates = new Counter('comms_rename_updates');
+const latency = new Trend('comms_rename_frame_ms', true);
 
 export function request(data, user, method, path, body, expected) {
   const headers = {Authorization:'Bearer '+token(data,user), 'Content-Type':'application/json'};

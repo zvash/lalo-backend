@@ -1,6 +1,6 @@
 package fixture.arch.bad.chat.internal.store;
 
-import com.lalo.shared.NotTenantScoped;
+import comms.shared.NotTenantScoped;
 
 @NotTenantScoped(reason = "Read all conversations.")
 interface ConversationRepository {

@@ -1,6 +1,6 @@
 package fixture.security;
 
-import com.lalo.PostgresTestConfiguration;
+import comms.PostgresTestConfiguration;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -12,6 +12,6 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "lalo.api.problem-type-base=https://docs.lalo.example/errors/")
+        properties = "comms.api.problem-type-base=https://docs.app.example/errors/")
 @Import({PostgresTestConfiguration.class, TestIssuerConfiguration.class})
 public @interface IssuerWebTest {}

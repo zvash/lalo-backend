@@ -12,7 +12,7 @@ public final class LockWaits {
                         postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
                 var statement = connection.createStatement();
                 var rows = statement.executeQuery(
-                        "select count(*) from pg_stat_activity where usename='lalo_app' and wait_event_type='Lock'")) {
+                        "select count(*) from pg_stat_activity where usename='comms_app' and wait_event_type='Lock'")) {
             rows.next();
             return rows.getInt(1);
         }

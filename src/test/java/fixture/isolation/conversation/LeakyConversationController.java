@@ -11,7 +11,7 @@ public class LeakyConversationController {
     @GetMapping("/v1/probe/leaky/orgs/{orgId}/conversations/{id}")
     Map<String, UUID> ignoredParticipation(@PathVariable UUID orgId, @PathVariable UUID id) {
         if (!orgId.equals(ORG) || !id.equals(Y_CONVERSATION))
-            throw new com.lalo.shared.ApiException(fixture.web.ProbeErrorCode.CONVERSATION_NOT_FOUND);
+            throw new comms.shared.ApiException(fixture.web.ProbeErrorCode.CONVERSATION_NOT_FOUND);
         return Map.of("id", id);
     }
 

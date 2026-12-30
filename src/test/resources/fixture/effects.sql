@@ -4,4 +4,4 @@ COMMENT ON COLUMN public.fixture_effect.operation_id IS 'Identifies the operatio
 COMMENT ON CONSTRAINT fixture_effect_operation_nn ON public.fixture_effect IS 'Every effect needs an operation key.';
 COMMENT ON CONSTRAINT fixture_effect_pkey ON public.fixture_effect IS 'Prevents duplicate effects.';
 COMMENT ON INDEX public.fixture_effect_pkey IS 'Checks the operation key on insert.';
-GRANT INSERT, SELECT ON public.fixture_effect TO lalo_app;
+GRANT INSERT, SELECT ON public.fixture_effect TO comms_app;

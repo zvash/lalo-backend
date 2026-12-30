@@ -1,7 +1,7 @@
 package fixture.arch.bad.chat.internal.store;
 
-import com.lalo.shared.NotTenantScoped;
-import com.lalo.shared.OrgId;
+import comms.shared.NotTenantScoped;
+import comms.shared.OrgId;
 import java.util.UUID;
 
 interface MessageRepository {

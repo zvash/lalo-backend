@@ -1,6 +1,6 @@
 package fixture.mail;
 
-import com.lalo.TestImages;
+import comms.TestImages;
 import java.net.*;
 import java.net.http.*;
 import java.util.*;

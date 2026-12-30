@@ -12,7 +12,7 @@ public final class SmokeChecks implements AutoCloseable {
     private final Http http;
     private final SmokeMailbox mail;
     private final SmokeTokens tokens;
-    private final LaloApi api;
+    private final SmokeApi api;
     private final Consumer<String> output;
     private final String run = UUID.randomUUID().toString().replace("-", "").substring(0, 24);
     private final String name = "Smoke " + run;
@@ -32,7 +32,7 @@ public final class SmokeChecks implements AutoCloseable {
         http = new Http(target, false);
         mail = new SmokeMailbox(target, http);
         tokens = new SmokeTokens(target, http);
-        api = new LaloApi(target, http);
+        api = new SmokeApi(target, http);
         action = Pattern.compile("(" + Pattern.quote(target.issuer) + "/login-actions/action-token\\?[^\\s<>]+)");
     }
 

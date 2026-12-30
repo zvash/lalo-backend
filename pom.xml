@@ -8,10 +8,10 @@
         <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>com.lalo</groupId>
-    <artifactId>lalo-backend</artifactId>
+    <groupId>comms</groupId>
+    <artifactId>comms-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>Lalo</name>
+    <name>Messaging backend</name>
     <description/>
     <url/>
     <licenses>
@@ -41,7 +41,7 @@
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.82.0</palantir-java-format.version>
         <tomcat.version>11.0.29</tomcat.version>
-        <start-class>com.lalo.LaloApplication</start-class>
+        <start-class>comms.BackendApplication</start-class>
     </properties>
     <dependencies>
         <dependency>

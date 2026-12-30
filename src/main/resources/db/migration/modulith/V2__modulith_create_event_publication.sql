@@ -1,6 +1,6 @@
 -- Copy of the Spring Modulith 2.2.0 PostgreSQL schema (TRD 7.5, TR-12):
 -- spring-modulith-events-jdbc-2.2.0.jar!/org/springframework/modulith/events/jdbc/schemas/v2/schema-postgresql.sql
--- Changes: schema "modulith", no IF NOT EXISTS (Flyway owns the table), grant for lalo_app, and object comments.
+-- Changes: schema "modulith", no IF NOT EXISTS (Flyway owns the table), grant for comms_app, and object comments.
 -- At every Spring Modulith upgrade, compare with the new file. EventPublicationSchemaIT fails when the structure differs.
 CREATE TABLE modulith.event_publication
 (
@@ -18,7 +18,7 @@ CREATE TABLE modulith.event_publication
 CREATE INDEX event_publication_serialized_event_hash_idx ON modulith.event_publication USING hash(serialized_event);
 CREATE INDEX event_publication_by_completion_date_idx ON modulith.event_publication (completion_date);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON modulith.event_publication TO lalo_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON modulith.event_publication TO comms_app;
 
 COMMENT ON TABLE modulith.event_publication IS
     'Tracks delivery of an event to one listener per row. Successful delivery removes the row.';
@@ -34,7 +34,7 @@ COMMENT ON COLUMN modulith.event_publication.serialized_event IS
 COMMENT ON COLUMN modulith.event_publication.publication_date IS
     'Time of the original publication. Retry age is measured from this time.';
 COMMENT ON COLUMN modulith.event_publication.completion_date IS
-    'Time of successful completion in stores that retain completed rows. Lalo deletes them.';
+    'Time of successful completion in stores that retain completed rows. The application deletes them.';
 COMMENT ON COLUMN modulith.event_publication.status IS
     'Current delivery state used to find failed or stalled work.';
 COMMENT ON COLUMN modulith.event_publication.completion_attempts IS

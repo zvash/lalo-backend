@@ -29,7 +29,7 @@ local_curl -f "$MANAGEMENT/actuator/health" >/dev/null || fail "Start the backen
 # Compose may report a running container while Keycloak is still importing the realm.
 wait_for_realm() {
   local deadline=$((SECONDS + 60))
-  until local_curl -f --max-time 2 "$KEYCLOAK/realms/lalo/.well-known/openid-configuration" |
+  until local_curl -f --max-time 2 "$KEYCLOAK/realms/comms/.well-known/openid-configuration" |
     jq -e '.token_endpoint | type == "string"' >/dev/null 2>&1; do
     (( SECONDS < deadline )) || fail "Timed out waiting for the local Keycloak realm."
     sleep 1
@@ -38,8 +38,8 @@ wait_for_realm() {
 wait_for_realm
 
 token() {
-  local_curl -f "$KEYCLOAK/realms/lalo/protocol/openid-connect/token" -d grant_type=password \
-    -d client_id=lalo-dev-cli --data-urlencode "username=$1" -d password=Local-dev-pass-1 |
+  local_curl -f "$KEYCLOAK/realms/comms/protocol/openid-connect/token" -d grant_type=password \
+    -d client_id=comms-dev-cli --data-urlencode "username=$1" -d password=Local-dev-pass-1 |
     jq -er .access_token || fail "Could not sign in to the local realm."
 }
 uuid() { uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid; }
@@ -137,7 +137,7 @@ ensure_member() {
 seed_message_id() {
   local digest
   # Reserve the UUID version and variant digits. The other digits come from SHA-256.
-  digest=$(printf 'lalo-seed:%s:%s:%s' "$org" "$1" "$2" | "${sha256[@]}") || return 1
+  digest=$(printf 'comms-seed:%s:%s:%s' "$org" "$1" "$2" | "${sha256[@]}") || return 1
   printf '%s-%s-8%s-8%s-%s\n' "${digest:0:8}" "${digest:8:4}" "${digest:13:3}" "${digest:17:3}" "${digest:20:12}"
 }
 

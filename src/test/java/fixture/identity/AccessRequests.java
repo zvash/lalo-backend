@@ -1,7 +1,7 @@
 package fixture.identity;
 
-import com.lalo.shared.OrgId;
-import com.lalo.shared.UserId;
+import comms.shared.OrgId;
+import comms.shared.UserId;
 import fixture.web.ProbeConfiguration;
 import fixture.web.ProblemAssertions;
 import java.util.Locale;
@@ -52,7 +52,7 @@ public class AccessRequests {
                 };
         int status = code.endsWith("NOT_FOUND") ? 404 : 403;
         ProblemAssertions.assertProblem(result, status, """
-{"type":"https://docs.lalo.example/errors/%s","status":%d,"title":"%s","code":"%s","instance":"%s"}
+{"type":"https://docs.app.example/errors/%s","status":%d,"title":"%s","code":"%s","instance":"%s"}
 """.formatted(
                         code.toLowerCase(Locale.ROOT).replace('_', '-'), status, title, code, path));
     }

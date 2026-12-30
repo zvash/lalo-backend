@@ -1,7 +1,7 @@
 package fixture.organizations;
 
-import com.lalo.identity.spi.*;
-import com.lalo.shared.*;
+import comms.identity.spi.*;
+import comms.shared.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 public record MembershipRows(JdbcClient jdbc) {

@@ -1,8 +1,10 @@
-# Lalo
+# Backend
 
 ## Check the backend
 
 Use JDK 25 and the Maven wrapper. Run `make help` for the local commands.
+After switching from a branch with the old Java packages, run `./mvnw clean` once.
+Otherwise JUnit can still find old test classes in `target/`.
 
 - `make test` runs unit and architecture tests without Docker. It checks every public operation in
   `api/openapi.json` against the isolation catalog.
@@ -14,11 +16,14 @@ Use JDK 25 and the Maven wrapper. Run `make help` for the local commands.
 
 ## Check a running local stack
 
+The Compose project `comms` uses its own volumes. Stop any previous stack on the same ports
+before starting this one. Run `make seed` with the backend running if you want sample data.
+
 Start Docker, run `make up`, then run `make run`. In another terminal, run one of these commands.
 
 ```sh
 make smoke
-make smoke SMOKE_TOKENS=pkce:lalo-web:http://127.0.0.1:3000/callback
+make smoke SMOKE_TOKENS=pkce:comms-web:http://127.0.0.1:3000/callback
 ```
 
 Each run registers and verifies two new users, creates an organization, checks an invitation through
@@ -26,8 +31,8 @@ active membership, checks DM delivery on both devices, verifies private read upd
 milestone 17. No seed data or admin credentials are needed. The accounts, mail and organization
 remain in the local stack. `make down` preserves data. **`make reset` deletes local Compose volumes.**
 
-The runner defaults to the API on localhost port 8080, the Lalo realm on 8180 and Mailpit on 8025.
-For other local ports set `SMOKE_API`, `SMOKE_ISSUER` (including `/realms/lalo`) and `SMOKE_MAILBOX`
+The runner defaults to the API on localhost port 8080, the realm on 8180 and Mailpit on 8025.
+For other local ports set `SMOKE_API`, `SMOKE_ISSUER` (including `/realms/comms`) and `SMOKE_MAILBOX`
 (with the `mailpit:` prefix). Use loopback addresses and a reserved `.test` mail domain.
 Staging requires a separately reviewed allowlist. Production is excluded.
 

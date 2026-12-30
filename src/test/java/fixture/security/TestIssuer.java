@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 public final class TestIssuer implements AutoCloseable {
-    public static final String ISSUER = "https://keycloak.test/realms/lalo";
+    public static final String ISSUER = "https://keycloak.test/realms/comms";
     private final HttpServer jwks;
     private final AtomicInteger requests = new AtomicInteger();
     private final RSAKey current;
@@ -112,7 +112,7 @@ public final class TestIssuer implements AutoCloseable {
         var now = Instant.now();
         var claims = new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
-                .audience("lalo-api")
+                .audience("comms-api")
                 .subject("user-1")
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(300)))

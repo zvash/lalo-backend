@@ -27,19 +27,20 @@ public final class SmokeTarget {
         check(Set.of("local", "staging").contains(environment), "SMOKE_TARGET");
         api = base(values.getOrDefault("SMOKE_API", "http://localhost:8080"), "", "SMOKE_API");
         issuer = base(
-                values.getOrDefault("SMOKE_ISSUER", "http://localhost:8180/realms/lalo"),
-                "/realms/lalo",
+                values.getOrDefault("SMOKE_ISSUER", "http://localhost:8180/realms/comms"),
+                "/realms/comms",
                 "SMOKE_ISSUER");
         String mail = values.getOrDefault("SMOKE_MAILBOX", "mailpit:http://localhost:8025");
         check(mail.startsWith("mailpit:"), "SMOKE_MAILBOX");
         mailbox = base(mail.substring(8), "", "SMOKE_MAILBOX");
-        domain = values.getOrDefault("SMOKE_DOMAIN", "smoke.lalo.test");
+        domain = values.getOrDefault("SMOKE_DOMAIN", "smoke.app.test");
         check(domain.length() <= 180 && domain.matches("[a-z0-9]+(?:[.-][a-z0-9]+)+"), "SMOKE_DOMAIN");
-        signup = client(values.getOrDefault("SMOKE_SIGNUP", "lalo-web:http://127.0.0.1:3000/callback"), "SMOKE_SIGNUP");
-        String tokens = values.getOrDefault("SMOKE_TOKENS", "password:lalo-dev-cli");
+        signup =
+                client(values.getOrDefault("SMOKE_SIGNUP", "comms-web:http://127.0.0.1:3000/callback"), "SMOKE_SIGNUP");
+        String tokens = values.getOrDefault("SMOKE_TOKENS", "password:comms-dev-cli");
         if (tokens.startsWith("pkce:")) login = client(tokens.substring(5), "SMOKE_TOKENS");
         else {
-            check(local() && tokens.equals("password:lalo-dev-cli"), "SMOKE_TOKENS");
+            check(local() && tokens.equals("password:comms-dev-cli"), "SMOKE_TOKENS");
             login = null;
         }
         if (local()) check(domain.endsWith(".test"), "SMOKE_DOMAIN");
@@ -56,12 +57,7 @@ public final class SmokeTarget {
 
     private CodeClient client(String value, String label) {
         String[] parts = value.split(":", 2);
-        check(
-                parts.length == 2
-                        && (local()
-                                ? Set.of("lalo-web", "lalo-mobile").contains(parts[0])
-                                : parts[0].equals("lalo-smoke")),
-                label);
+        check(parts.length == 2 && parts[0].equals(local() ? "comms-web" : "comms-smoke"), label);
         return new CodeClient(parts[0], base(parts[1], "/callback", label));
     }
 
@@ -94,7 +90,7 @@ public final class SmokeTarget {
             check(
                     link.toString().startsWith(prefix)
                             && link.getRawFragment() == null
-                            && link.getRawPath().matches("/realms/lalo/login-actions/[a-zA-Z0-9_-]+"),
+                            && link.getRawPath().matches("/realms/comms/login-actions/[a-zA-Z0-9_-]+"),
                     "Unsafe Keycloak action");
             return link.toString();
         } catch (RuntimeException e) {

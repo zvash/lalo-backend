@@ -1,8 +1,8 @@
 package fixture.arch.bad.chat.internal.web;
 
-import com.lalo.shared.Idempotent;
-import com.lalo.shared.NotIdempotent;
-import com.lalo.shared.ReplayAccess;
+import comms.shared.Idempotent;
+import comms.shared.NotIdempotent;
+import comms.shared.ReplayAccess;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import org.springframework.web.bind.annotation.PostMapping;

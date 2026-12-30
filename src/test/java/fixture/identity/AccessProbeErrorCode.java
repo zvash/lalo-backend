@@ -1,6 +1,6 @@
 package fixture.identity;
 
-import com.lalo.shared.ErrorCode;
+import comms.shared.ErrorCode;
 
 enum AccessProbeErrorCode implements ErrorCode {
     THING_NOT_FOUND;

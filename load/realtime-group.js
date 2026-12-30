@@ -15,10 +15,10 @@ const start = p.ramp+p.settle;
 const duration = start+p.hold+p.drain;
 const total = p.rate*p.hold;
 const changes = p.hold/p.changeEvery;
-const sent = new Counter('lalo_sent');
-const renamed = new Counter('lalo_renames');
-const closed = new Counter('lalo_closed');
-const renameTime = new Trend('lalo_rename_http_ms', true);
+const sent = new Counter('comms_sent');
+const renamed = new Counter('comms_renames');
+const closed = new Counter('comms_closed');
+const renameTime = new Trend('comms_rename_http_ms', true);
 
 function expected(count) {
   let copies = 0;
@@ -37,12 +37,12 @@ export const options = {
       duration:p.hold+'s',startTime:start+'s',preAllocatedVUs:1}
   },
   thresholds:{
-    lalo_delivery_ms:['p(95)<500'], ws_connecting:['p(95)<1000'], lalo_connect_ms:['p(95)<1000'],
+    comms_delivery_ms:['p(95)<500'], ws_connecting:['p(95)<1000'], comms_connect_ms:['p(95)<1000'],
     http_req_failed:['rate<'+p.httpFailure], dropped_iterations:['count==0'],
-    lalo_wrong_recipient:['count==0'], lalo_limited:['count==0'], lalo_held:['count=='+connections],
-    lalo_sent:['count=='+total], lalo_unique_copies:['count>'+expected(total)*p.receipt],
-    lalo_rename_http_ms:['p(95)<300'], lalo_rename_frame_ms:['p(95)<500'],
-    lalo_rename_system:['count=='+expected(changes)], lalo_rename_updates:['count=='+expected(changes)]
+    comms_wrong_recipient:['count==0'], comms_limited:['count==0'], comms_held:['count=='+connections],
+    comms_sent:['count=='+total], comms_unique_copies:['count>'+expected(total)*p.receipt],
+    comms_rename_http_ms:['p(95)<300'], comms_rename_frame_ms:['p(95)<500'],
+    comms_rename_system:['count=='+expected(changes)], comms_rename_updates:['count=='+expected(changes)]
   }
 };
 
@@ -104,9 +104,9 @@ export function teardown(data) {
 }
 
 export function handleSummary(data) {
-  const metrics = {lalo_expected_copies:{count:expected(total)},lalo_expected_renames:{count:expected(changes)}};
+  const metrics = {comms_expected_copies:{count:expected(total)},comms_expected_renames:{count:expected(changes)}};
   for (const [name,metric] of Object.entries(data.metrics)) {
-    if (name.startsWith('lalo_') || ['http_req_failed','dropped_iterations','ws_connecting'].includes(name))
+    if (name.startsWith('comms_') || ['http_req_failed','dropped_iterations','ws_connecting'].includes(name))
       metrics[name]=metric.values;
   }
   return {stdout:JSON.stringify(metrics)+'\n'};

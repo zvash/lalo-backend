@@ -22,7 +22,7 @@ CREATE TABLE notify.email_log
     CONSTRAINT email_log_sent_check CHECK ((status = 'SENT') = (sent_at IS NOT NULL))
 );
 
-GRANT SELECT, INSERT, UPDATE ON notify.email_log TO lalo_app;   -- no DELETE until a purge exists (Q13)
+GRANT SELECT, INSERT, UPDATE ON notify.email_log TO comms_app;   -- no DELETE until a purge exists (Q13)
 
 COMMENT ON TABLE notify.email_log IS 'Delivery attempts and outcomes without message content.';
 COMMENT ON COLUMN notify.email_log.id IS 'Delivery record ID.';

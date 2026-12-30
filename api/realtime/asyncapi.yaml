@@ -1,6 +1,6 @@
 asyncapi: 3.0.0
 info:
-  title: Lalo realtime
+  title: Real-time events
   version: 1.0.0
   description: |
     Frames identify people by ID. Get names over REST. Show the nickname or @username.

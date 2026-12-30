@@ -40,11 +40,11 @@ CREATE UNIQUE INDEX conversation_member_creator_key
     ON chat.conversation_member (conversation_id) WHERE role = 'CREATOR' AND status = 'ACTIVE';
 
 ALTER TABLE chat.conversation_member ENABLE ROW LEVEL SECURITY;
-CREATE POLICY conversation_member_org_isolation ON chat.conversation_member FOR ALL TO lalo_app
-    USING (org_id = nullif(current_setting('lalo.org_id', true), '')::uuid)
-    WITH CHECK (org_id = nullif(current_setting('lalo.org_id', true), '')::uuid);
+CREATE POLICY conversation_member_org_isolation ON chat.conversation_member FOR ALL TO comms_app
+    USING (org_id = nullif(current_setting('comms.org_id', true), '')::uuid)
+    WITH CHECK (org_id = nullif(current_setting('comms.org_id', true), '')::uuid);
 
-GRANT SELECT, INSERT, UPDATE ON chat.conversation_member TO lalo_app;
+GRANT SELECT, INSERT, UPDATE ON chat.conversation_member TO comms_app;
 
 COMMENT ON TABLE chat.conversation_member IS 'Tracks participation and read progress across joins and exits.';
 COMMENT ON COLUMN chat.conversation_member.conversation_id IS 'Conversation the user joined.';
@@ -81,4 +81,4 @@ COMMENT ON INDEX chat.conversation_member_pkey IS 'Finds a user in a conversatio
 COMMENT ON INDEX chat.conversation_member_active_user_idx IS 'Lists active conversations for a user in one organization.';
 COMMENT ON INDEX chat.conversation_member_creator_key IS 'Allows at most one active creator per conversation.';
 COMMENT ON POLICY conversation_member_org_isolation ON chat.conversation_member IS
-    'Limits reads and writes to the organization in lalo.org_id. An empty scope allows no rows.';
+    'Limits reads and writes to the organization in comms.org_id. An empty scope allows no rows.';

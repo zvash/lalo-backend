@@ -1,6 +1,6 @@
 package fixture.organizations;
 
-import com.lalo.shared.OrgId;
+import comms.shared.OrgId;
 import java.sql.*;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -8,7 +8,7 @@ public final class OrgLock implements AutoCloseable {
     private final Connection connection;
 
     public OrgLock(PostgreSQLContainer db, OrgId org) throws SQLException {
-        connection = DriverManager.getConnection(db.getJdbcUrl(), "lalo_owner", "local-owner");
+        connection = DriverManager.getConnection(db.getJdbcUrl(), "comms_owner", "local-owner");
         try {
             connection.setAutoCommit(false);
             try (var stmt =
@@ -24,7 +24,7 @@ public final class OrgLock implements AutoCloseable {
         }
     }
 
-    public void demote(OrgId org, com.lalo.shared.UserId user) throws SQLException {
+    public void demote(OrgId org, comms.shared.UserId user) throws SQLException {
         try (var stmt =
                 connection.prepareStatement("update org.membership set role='MEMBER' where org_id=? and user_id=?")) {
             stmt.setObject(1, org.value());

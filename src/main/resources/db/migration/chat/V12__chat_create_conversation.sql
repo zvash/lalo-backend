@@ -37,11 +37,11 @@ CREATE UNIQUE INDEX conversation_direct_pair_key
 CREATE INDEX conversation_closed_at_idx ON chat.conversation (closed_at) WHERE status = 'CLOSED';
 
 ALTER TABLE chat.conversation ENABLE ROW LEVEL SECURITY;
-CREATE POLICY conversation_org_isolation ON chat.conversation FOR ALL TO lalo_app
-    USING (org_id = nullif(current_setting('lalo.org_id', true), '')::uuid)
-    WITH CHECK (org_id = nullif(current_setting('lalo.org_id', true), '')::uuid);
+CREATE POLICY conversation_org_isolation ON chat.conversation FOR ALL TO comms_app
+    USING (org_id = nullif(current_setting('comms.org_id', true), '')::uuid)
+    WITH CHECK (org_id = nullif(current_setting('comms.org_id', true), '')::uuid);
 
-GRANT SELECT, INSERT, UPDATE ON chat.conversation TO lalo_app;
+GRANT SELECT, INSERT, UPDATE ON chat.conversation TO comms_app;
 
 COMMENT ON TABLE chat.conversation IS 'Stores direct conversations and groups.';
 COMMENT ON COLUMN chat.conversation.id IS 'Conversation ID.';
@@ -83,4 +83,4 @@ COMMENT ON INDEX chat.conversation_id_org_id_key IS 'Checks references within th
 COMMENT ON INDEX chat.conversation_direct_pair_key IS 'Keeps one direct conversation per pair in each organization.';
 COMMENT ON INDEX chat.conversation_closed_at_idx IS 'Finds closed groups due for deletion.';
 COMMENT ON POLICY conversation_org_isolation ON chat.conversation IS
-    'Limits reads and writes to the organization in lalo.org_id. An empty scope allows no rows.';
+    'Limits reads and writes to the organization in comms.org_id. An empty scope allows no rows.';

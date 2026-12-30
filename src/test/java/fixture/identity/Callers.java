@@ -1,6 +1,6 @@
 package fixture.identity;
 
-import com.lalo.shared.UserId;
+import comms.shared.UserId;
 import java.util.UUID;
 import org.springframework.web.client.RestClient;
 

@@ -1,6 +1,6 @@
 package fixture.chat;
 
-import com.lalo.shared.*;
+import comms.shared.*;
 import fixture.identity.AccessRequests;
 import java.util.Map;
 import java.util.UUID;

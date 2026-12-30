@@ -1,7 +1,7 @@
 package fixture.arch.bad.chat.internal.web;
 
-import com.lalo.shared.CursorPage;
-import com.lalo.shared.UserId;
+import comms.shared.CursorPage;
+import comms.shared.UserId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

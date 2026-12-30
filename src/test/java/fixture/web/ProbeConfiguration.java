@@ -1,8 +1,8 @@
 package fixture.web;
 
-import com.lalo.shared.ApiException;
-import com.lalo.shared.CommonErrorCode;
-import com.lalo.shared.WebOrder;
+import comms.shared.ApiException;
+import comms.shared.CommonErrorCode;
+import comms.shared.WebOrder;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

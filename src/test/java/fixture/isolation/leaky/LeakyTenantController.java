@@ -1,9 +1,9 @@
 package fixture.isolation.leaky;
 
-import com.lalo.identity.*;
-import com.lalo.identity.internal.IdentityErrorCode;
-import com.lalo.organizations.internal.OrganizationsErrorCode;
-import com.lalo.shared.ApiException;
+import comms.identity.*;
+import comms.identity.internal.IdentityErrorCode;
+import comms.organizations.internal.OrganizationsErrorCode;
+import comms.shared.ApiException;
 import io.swagger.v3.oas.annotations.Hidden;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;

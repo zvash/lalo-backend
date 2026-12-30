@@ -1,7 +1,7 @@
 package fixture.organizations;
 
-import com.lalo.organizations.*;
-import com.lalo.shared.*;
+import comms.organizations.*;
+import comms.shared.*;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;

@@ -1,6 +1,6 @@
 package fixture.security;
 
-import com.lalo.identity.events.AccountProvisioned;
+import comms.identity.events.AccountProvisioned;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.context.event.EventListener;

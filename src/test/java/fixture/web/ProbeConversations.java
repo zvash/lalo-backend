@@ -1,7 +1,7 @@
 package fixture.web;
 
-import com.lalo.identity.internal.IdentityErrorCode;
-import com.lalo.shared.ApiException;
+import comms.identity.internal.IdentityErrorCode;
+import comms.shared.ApiException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

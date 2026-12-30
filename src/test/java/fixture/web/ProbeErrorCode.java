@@ -1,6 +1,6 @@
 package fixture.web;
 
-import com.lalo.shared.ErrorCode;
+import comms.shared.ErrorCode;
 
 public enum ProbeErrorCode implements ErrorCode {
     CONVERSATION_NOT_FOUND(404, "We could not find this conversation."),

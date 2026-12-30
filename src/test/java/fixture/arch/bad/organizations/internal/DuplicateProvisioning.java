@@ -1,6 +1,6 @@
 package fixture.arch.bad.organizations.internal;
 
-import com.lalo.identity.events.AccountProvisioned;
+import comms.identity.events.AccountProvisioned;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.event.TransactionalEventListener;
