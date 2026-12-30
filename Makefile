@@ -14,10 +14,24 @@ help: ## Show the targets
 with-product-name = PRODUCT_NAME="$$(sed -n 's/^PRODUCT_NAME=//p' .env 2>/dev/null)" && export PRODUCT_NAME
 .PHONY: check-env
 check-env:
+	@test -e .env || cp .env.example .env
 	@$(with-product-name) && test -n "$$PRODUCT_NAME" || { echo "Copy .env.example to .env and set PRODUCT_NAME." >&2; exit 1; }
 
 up: check-env ## Start the services and wait until they are ready
 	@$(with-product-name) && docker compose up -d --build --wait
+
+.PHONY: demo demo-down
+demo: check-env ## Build and start the demo, then create sample data
+	@$(with-product-name) && bash dev/demo.sh
+	@$(MAKE) -s seed >/dev/null 2>&1 || { echo "Sample setup failed. Run make seed for details." >&2; exit 1; }
+	@if test -t 1; then \
+		echo "Open http://127.0.0.1:3000"; \
+		jq -r '.users[] | select(.credentials[]?.type == "password") | .username' dev/keycloak/import/comms-realm.json; \
+		echo "See the local password in dev/keycloak/import/comms-realm.json."; \
+	else echo "Demo ready. See the sample accounts in dev/keycloak/import/comms-realm.json."; fi
+
+demo-down: ## Stop the demo and keep its data volumes
+	docker compose --profile demo down
 
 run: check-env ## Start the Backend with the profile "local"
 	@$(with-product-name) && $(MVNW) spring-boot:run -Dspring-boot.run.profiles=local

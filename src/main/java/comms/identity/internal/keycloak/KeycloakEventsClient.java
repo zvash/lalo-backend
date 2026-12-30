@@ -8,6 +8,7 @@ import java.net.URLEncoder;
 import java.net.http.*;
 import java.time.*;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -27,19 +28,23 @@ class KeycloakEventsClient {
     KeycloakEventsClient(
             JsonMapper json,
             Clock clock,
+            Environment environment,
             @Value("${comms.identity.events-client.server-url}") String server,
             @Value("${comms.identity.events-client.client-id}") String client,
             @Value("${comms.identity.events-client.client-secret}") String secret) {
         this.json = json;
         this.clock = clock;
-        if (!valid(server) || secret.isBlank() || !"comms-backend-events".equals(client))
+        if (!valid(server, environment) || secret.isBlank() || !"comms-backend-events".equals(client))
             throw new IllegalArgumentException("Invalid comms.identity.events-client configuration");
         this.server = server.replaceFirst("/+$", "");
         this.form = "grant_type=client_credentials&client_id=" + URLEncoder.encode(client, UTF_8) + "&client_secret="
                 + URLEncoder.encode(secret, UTF_8);
     }
 
-    private static boolean valid(String server) {
+    private static boolean valid(String server, Environment environment) {
+        if ("http://keycloak:8080".equals(server) && environment.matchesProfiles("local & demo")) {
+            return true;
+        }
         try {
             var uri = URI.create(server);
             return uri.getHost() != null
