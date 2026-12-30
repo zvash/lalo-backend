@@ -50,6 +50,8 @@ class SmokeStack {
 
         SmokeTarget target(int port, String tokens) {
             return SmokeTarget.from(Map.of(
+                    "PRODUCT_NAME",
+                    "Zebra",
                     "SMOKE_API",
                     "http://127.0.0.1:" + port,
                     "SMOKE_ISSUER",

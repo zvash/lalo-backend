@@ -11,7 +11,7 @@ public final class SmokeTarget {
     private record Approved(String api, String issuer, String mailbox, String domain, String callback) {}
     // P3 adds the reviewed tuple here. Runner arguments cannot extend it.
     private static final Set<Approved> STAGING = Set.of();
-    final String api, issuer, mailbox, domain, environment;
+    final String productName, api, issuer, mailbox, domain, environment;
     final CodeClient signup, login;
 
     public static SmokeTarget from(Map<String, String> values) {
@@ -23,6 +23,7 @@ public final class SmokeTarget {
     }
 
     private SmokeTarget(Map<String, String> values) {
+        productName = values.get("PRODUCT_NAME");
         environment = values.getOrDefault("SMOKE_TARGET", "local");
         check(Set.of("local", "staging").contains(environment), "SMOKE_TARGET");
         api = base(values.getOrDefault("SMOKE_API", "http://localhost:8080"), "", "SMOKE_API");
@@ -49,6 +50,7 @@ public final class SmokeTarget {
                     signup.equals(login)
                             && STAGING.contains(new Approved(api, issuer, mailbox, domain, signup.redirect)),
                     "SMOKE_TARGET allowlist");
+        check(productName != null && !productName.isBlank(), "PRODUCT_NAME");
     }
 
     boolean local() {

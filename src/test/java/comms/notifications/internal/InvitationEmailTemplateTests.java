@@ -9,8 +9,9 @@ import org.junit.jupiter.api.Test;
 
 class InvitationEmailTemplateTests {
     final InvitationEmailTemplate template = new InvitationEmailTemplate(
-            new MailSettings("Lalo <no-reply@app.test>", "app.test"),
-            new org.springframework.mail.javamail.JavaMailSenderImpl());
+            new MailSettings("no-reply@app.test", "app.test"),
+            new org.springframework.mail.javamail.JavaMailSenderImpl(),
+            new comms.shared.ProductName("Zebra"));
 
     InvitationLink link(String team, String inviter) {
         return new InvitationLink(
@@ -25,14 +26,14 @@ class InvitationEmailTemplateTests {
     void plainText() throws Exception {
         var link = link("Acme Design", "Olivia Smith");
         var msg = template.render(link, "test");
-        assertThat(msg.getSubject()).isEqualTo("Join Acme Design on Lalo");
+        assertThat(msg.getSubject()).isEqualTo("Join Acme Design on Zebra");
         assertThat(msg.isMimeType("text/plain")).isTrue();
         assertThat(link.toString()).doesNotContain("secret", "ines");
         String text = (String) msg.getContent();
         assertThat(text).isEqualTo("""
 Hello,
 
-Olivia Smith invited you to join Acme Design on Lalo.
+Olivia Smith invited you to join Acme Design on Zebra.
 
 To see the invitation and join, open this link:
 http://127.0.0.1:3000/invite#secret
@@ -42,7 +43,7 @@ Sign in with this email address to accept the invitation.
 
 If you did not expect this email, you can ignore it.
 
-Lalo
+Zebra
 """);
         for (String line : text.lines().toList()) assertThat(line.split(" ")).hasSizeLessThanOrEqualTo(20);
     }
@@ -53,9 +54,9 @@ Lalo
         assertThat(msg.getContent().toString()).contains("<b>");
         for (String bad : java.util.List.of("acme.test", "https://example.com", "bad\nheader", "Acme。test")) {
             var neutral = template.render(link(bad, bad), "test");
-            assertThat(neutral.getSubject()).isEqualTo("Join a team on Lalo");
+            assertThat(neutral.getSubject()).isEqualTo("Join a team on Zebra");
             assertThat(neutral.getContent().toString())
-                    .contains("A Lalo user invited you to join a team")
+                    .contains("A member invited you to join a team")
                     .doesNotContain(bad);
         }
     }
@@ -70,7 +71,7 @@ Lalo
                 "۱\u200e۲")) {
             var email = template.render(link(sample, "DisplayCanary"), "test");
             assertThat(email.getContent().toString())
-                    .contains("DisplayCanary invited you to join " + sample + " on Lalo.");
+                    .contains("DisplayCanary invited you to join " + sample + " on Zebra.");
         }
     }
 }

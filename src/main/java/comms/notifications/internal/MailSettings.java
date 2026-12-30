@@ -10,7 +10,9 @@ record MailSettings(String from, String messageIdDomain) {
     MailSettings {
         try {
             if (from == null || from.contains("\r") || from.contains("\n")) throw new IllegalArgumentException();
-            new InternetAddress(from, true).validate();
+            var address = new InternetAddress(from, true);
+            address.validate();
+            if (!from.equals(address.getAddress())) throw new IllegalArgumentException();
         } catch (Exception invalid) {
             throw new IllegalArgumentException("Invalid comms.mail.from");
         }

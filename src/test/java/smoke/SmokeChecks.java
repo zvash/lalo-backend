@@ -128,7 +128,10 @@ public final class SmokeChecks implements AutoCloseable {
         step = "F2.2";
         String path = "invitations/"
                 + mail.link(
-                        email, before, "Join " + name + " on Lalo", Pattern.compile("#([A-Za-z0-9_-]{43})(?=\\s|$)"));
+                        email,
+                        before,
+                        "Join " + name + " on " + target.productName,
+                        Pattern.compile("#([A-Za-z0-9_-]{43})(?=\\s|$)"));
         step = "F2.3";
         check(
                 api.get(path, null)
@@ -199,7 +202,10 @@ public final class SmokeChecks implements AutoCloseable {
                 Map.of("emails", List.of(account.email), "role", role),
                 200);
         var link = mail.link(
-                account.email, before, "Join " + name + " on Lalo", Pattern.compile("#([A-Za-z0-9_-]{43})(?=\\s|$)"));
+                account.email,
+                before,
+                "Join " + name + " on " + target.productName,
+                Pattern.compile("#([A-Za-z0-9_-]{43})(?=\\s|$)"));
         var joined = api.call("invitations/" + link + "/accept", account.token, Map.of(), 200);
         String generated = joined.path("username").asString("");
         check(!generated.isBlank() && !generated.contains("@") && !generated.contains(run), "Generated username");

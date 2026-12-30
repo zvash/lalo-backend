@@ -39,7 +39,7 @@ record AccountClaims(
             name = (part(jwt, "given_name") + " " + part(jwt, "family_name")).strip();
         }
         if (name.isEmpty()) {
-            return "Lalo user";
+            return "New member";
         }
         return Text.length(name) > 100 ? Text.singleLine(name.substring(0, name.offsetByCodePoints(0, 100))) : name;
     }

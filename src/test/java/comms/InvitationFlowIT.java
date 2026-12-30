@@ -94,7 +94,7 @@ class InvitationFlowIT {
                                 .findFirst(),
                         Optional::isPresent)
                 .orElseThrow();
-        assertThat(message.path("Subject").asString()).isEqualTo("Join Acme Design on Lalo");
+        assertThat(message.path("Subject").asString()).isEqualTo("Join Acme Design on Zebra");
         assertThat(message.at("/To/0/Address").asString()).isEqualTo(address);
         var path = "/v1/invitations/" + Mailbox.tokenIn(message);
         var preview = expect(client.get().uri(path).retrieve().toEntity(String.class), 200);
