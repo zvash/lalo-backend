@@ -19,6 +19,12 @@ Otherwise JUnit can still find old test classes in `target/`.
 The Compose project `comms` uses its own volumes. Stop any previous stack on the same ports
 before starting this one. Run `make seed` with the backend running if you want sample data.
 
+Copy `.env.example` to `.env` and set `PRODUCT_NAME` on one line without quotes.
+Keep this local file out of Git. The name must have 1 to 40 characters and no control characters.
+Keycloak reads it when it imports the realms. After changing it, run
+`docker compose rm -sf keycloak && make up` and restart the backend.
+This removes local Keycloak accounts and imports the test accounts again.
+
 Start Docker, run `make up`, then run `make run`. In another terminal, run one of these commands.
 
 ```sh

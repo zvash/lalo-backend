@@ -25,6 +25,7 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      PRODUCT_NAME: ${PRODUCT_NAME:-}
       KC_HOSTNAME: http://localhost:8180                      # fixed token issuer
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"                 # containers (RustFS) get token and key URLs on keycloak:8080
     ports: ["127.0.0.1:8180:8080"]
