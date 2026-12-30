@@ -3,9 +3,8 @@ package com.lalo.organizations;
 import static fixture.web.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.lalo.PostgresTestConfiguration;
+import fixture.security.IssuerWebTest;
 import fixture.security.TestIssuer;
-import fixture.security.TestIssuerConfiguration;
 import fixture.web.ProbeConfiguration;
 import java.time.Instant;
 import java.util.List;
@@ -14,9 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -24,11 +21,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"lalo.api.problem-type-base=https://docs.lalo.example/errors/", "lalo.events.resubmission.cron=-"
-        })
-@Import({PostgresTestConfiguration.class, TestIssuerConfiguration.class})
+@IssuerWebTest
 class MeApiIT {
     private static final JsonMapper JSON = new JsonMapper();
     private final String subject = UUID.randomUUID().toString();

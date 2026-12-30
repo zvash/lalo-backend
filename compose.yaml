@@ -8,7 +8,7 @@ services:
       POSTGRES_DB: lalo
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: local-postgres
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pg-data:/var/lib/postgresql
       - ./dev/postgres/init:/docker-entrypoint-initdb.d:ro    # roles lalo_owner and lalo_app, extension citext
@@ -27,7 +27,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       KC_HOSTNAME: http://localhost:8180                      # fixed token issuer
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"                 # containers (RustFS) get token and key URLs on keycloak:8080
-    ports: ["8180:8080"]
+    ports: ["127.0.0.1:8180:8080"]
     volumes:
       - ./dev/keycloak/import:/opt/keycloak/data/import:ro    # realms lalo and lalo-ops with test accounts
       - ./dev/keycloak/password-blacklists:/opt/keycloak/data/password-blacklists:ro
@@ -53,7 +53,7 @@ services:
       DISABLE_INSTALL_DEMO_CONFIG: "true"
       OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
       action.auto_create_index: "-lalo-*,+*"                  # only the backend creates lalo indexes (TRD 11.5)
-    ports: ["9200:9200"]
+    ports: ["127.0.0.1:9200:9200"]
     volumes:
       - os-data:/usr/share/opensearch/data
     healthcheck:
@@ -64,7 +64,7 @@ services:
 
   valkey:
     image: valkey/valkey:9
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
@@ -74,7 +74,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.35.1
-    ports: ["1025:1025", "8025:8025"]
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
 
   opensearch-dashboards:
     image: opensearchproject/opensearch-dashboards:3.6.0      # http://localhost:5601, started by make tools
