@@ -20,7 +20,7 @@ class RequestMappingConventionsTests {
     }
 
     @Test
-    @DisplayName("ID-10: every endpoint under /v1/orgs/{orgId} has @RequiresPermission")
+    @DisplayName("ID-10: every endpoint under /v1/orgs/{orgId} has @RequiresOrg")
     void organizationPermissions() {
         ControllerArchitectureRules.organizationRoutesRequirePermission().check(APPLICATION);
     }
@@ -35,11 +35,11 @@ class RequestMappingConventionsTests {
         assertThat(details)
                 .extracting(line -> line.substring(line.indexOf("/v1")))
                 .containsExactlyInAnyOrder(
-                        "/v1/orgs/{orgId} has no @RequiresPermission",
+                        "/v1/orgs/{orgId} has no @RequiresOrg",
                         "/v1/orgs/{id}/users must name the organization variable orgId",
-                        "/v1/me/details has @RequiresPermission but no {orgId}",
-                        "/v1/orgs/{orgId}/composed has no @RequiresPermission",
-                        "/v1/orgs/{orgId}/custom has no @RequiresPermission");
+                        "/v1/me/details has @RequiresOrg but no {orgId}",
+                        "/v1/orgs/{orgId}/composed has no @RequiresOrg",
+                        "/v1/orgs/{orgId}/custom has no @RequiresOrg");
     }
 
     @Test

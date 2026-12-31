@@ -15,8 +15,9 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import comms.identity.RequiresPermission;
-import comms.identity.internal.access.OrganizationRoute;
+import comms.identity.RequiresOrg;
+import comms.identity.RequiresWorkspace;
+import comms.identity.internal.access.TenantRoute;
 import comms.shared.ConversationId;
 import comms.shared.CursorPage;
 import comms.shared.Idempotent;
@@ -68,13 +69,16 @@ final class ControllerArchitectureRules {
         var mappings = new Mappings();
         return classes()
                 .that(CONTROLLERS)
-                .should(new ArchCondition<>("protect every organization route with @RequiresPermission") {
+                .should(new ArchCondition<>("protect every organization route with @RequiresOrg") {
                     @Override
                     public void check(JavaClass controller, ConditionEvents events) {
                         mappings.forController(controller.reflect()).forEach((method, mapping) -> {
-                            boolean annotated = AnnotatedElementUtils.hasAnnotation(method, RequiresPermission.class);
+                            boolean annotated = AnnotatedElementUtils.hasAnnotation(method, RequiresOrg.class);
                             for (var path : mapping.getPatternValues()) {
-                                OrganizationRoute.violation(path, annotated)
+                                TenantRoute.violation(
+                                                path,
+                                                annotated,
+                                                AnnotatedElementUtils.hasAnnotation(method, RequiresWorkspace.class))
                                         .ifPresent(reason -> events.add(SimpleConditionEvent.violated(
                                                 method, method + " " + path + " " + reason)));
                             }

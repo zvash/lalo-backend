@@ -65,7 +65,7 @@ class AuditLogApiIT {
     @EnumSource(PermissionMatrix.Caller.class)
     void roleAndEmptyPage(PermissionMatrix.Caller caller) {
         caller.setup(members, r.org, r.user);
-        var expected = caller.expected(Permission.AUDIT_READ);
+        var expected = caller.expected(OrgPermission.AUDIT_READ);
         if (expected.equals("OK")) assertThat(get(path)).isEqualTo(json.readTree("""
 {"items":[],"nextCursor":null}
 """));

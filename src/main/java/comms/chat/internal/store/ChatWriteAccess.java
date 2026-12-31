@@ -1,7 +1,7 @@
 package comms.chat.internal.store;
 
 import comms.identity.AccessPolicy;
-import comms.identity.Permission;
+import comms.identity.WorkspacePermission;
 import comms.organizations.MemberDirectory;
 import comms.shared.UserId;
 import comms.shared.WorkspaceId;
@@ -30,7 +30,7 @@ public class ChatWriteAccess {
     public void lockAndCheck(WorkspaceId workspace, UserId caller) {
         scope.require(workspace);
         boolean locked = lockOrganization(workspace);
-        access.check(caller, workspace, Permission.CHAT_USE);
+        access.check(caller, workspace, WorkspacePermission.CHAT_USE);
         if (!locked) throw new IllegalStateException("Missing workspace lock");
     }
 }

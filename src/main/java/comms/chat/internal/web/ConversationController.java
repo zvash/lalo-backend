@@ -42,7 +42,7 @@ class ConversationController {
             headers = @Header(name = "Location", schema = @Schema(type = "string")),
             useReturnTypeSchema = true)
     @ApiResponse(responseCode = "200", description = "The existing DM.", useReturnTypeSchema = true)
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @ApiResponse(
             responseCode = "422",
             description = "NOT_ACTIVE_MEMBERS. Choose an active member for a new conversation.",
@@ -64,7 +64,7 @@ class ConversationController {
                 : ResponseEntity.ok(body);
     }
 
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @GetMapping("/v1/workspaces/{workspaceId}/conversations/{id}")
     ConversationResponse get(
             CurrentUser me,
@@ -77,7 +77,7 @@ class ConversationController {
     @Operation(
             description = "Your conversations, newest message first. Conversations without messages come last. "
                     + "New messages can move a conversation above your cursor. Refresh from the first page.") // Q4 b
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @GetMapping("/v1/workspaces/{workspaceId}/conversations")
     CursorPage<ConversationResponse> list(
             CurrentUser me,
@@ -104,7 +104,7 @@ class ConversationController {
     @Operation(
             description = "Marks messages up to lastReadSeq as read. Read state only moves forward. "
                     + "A value above lastSeq stores lastSeq. Only you can see your read state.")
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @PutMapping(
             path = "/v1/workspaces/{workspaceId}/conversations/{id}/read",
             consumes = MediaType.APPLICATION_JSON_VALUE)

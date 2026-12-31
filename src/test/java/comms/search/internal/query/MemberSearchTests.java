@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import comms.identity.AccessPolicy;
-import comms.identity.Permission;
+import comms.identity.WorkspacePermission;
 import comms.organizations.MemberDirectory;
 import comms.shared.*;
 import comms.shared.UserId;
@@ -26,7 +26,8 @@ class MemberSearchTests {
         var search = new MemberSearch(queries, access, directory, cursors);
         var key = new MemberSortKey(1, user.value());
         for (boolean show : List.of(false, true)) {
-            when(access.allows(user, org, Permission.MEMBER_DETAILS_READ)).thenReturn(show);
+            when(access.allows(user, org, WorkspacePermission.MEMBER_DETAILS_READ))
+                    .thenReturn(show);
             when(queries.members(new MemberQuery(org, "x", show, null, 1, user)))
                     .thenReturn(new HitPage<>(List.of(new MemberHit(user, "abc", null, null, Map.of(), key)), true));
             var result = search.search(user, org, "x", null, 1);

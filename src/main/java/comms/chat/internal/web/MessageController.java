@@ -30,7 +30,7 @@ class MessageController {
     @Operation(
             description =
                     "Read messages newest first, or oldest first when afterSeq is set. Both bounds are exclusive. To fill a gap, advance afterSeq to the last returned sequence and keep beforeSeq fixed.")
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @GetMapping("/v1/workspaces/{workspaceId}/conversations/{id}/messages")
     MessagePageResponse history(
             CurrentUser me,
@@ -58,7 +58,7 @@ class MessageController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @NotIdempotent(reason = "clientMessageId deduplicates sends in the database (TRD 8.3).")
     @RateLimited("message-send")
     @PostMapping(
@@ -90,7 +90,7 @@ class MessageController {
             description = "Changes the text of your own message. The same text rules as a send apply. "
                     + "Apps show the label \"edited\" when editedAt is set.")
     @RateLimited("message-send") // Q11 b
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @ApiResponse(responseCode = "200", description = "The current message.", useReturnTypeSchema = true)
     @PatchMapping(
             path = "/v1/workspaces/{workspaceId}/conversations/{id}/messages/{messageId}",
@@ -113,7 +113,7 @@ class MessageController {
             description = "Deletes the text of your own message. The message keeps its place. "
                     + "Apps show \"This message was deleted\" when deletedAt is set.")
     @RateLimited("message-send") // Q11 b
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @DeleteMapping("/v1/workspaces/{workspaceId}/conversations/{id}/messages/{messageId}")
     MessageResponse delete(
             CurrentUser me,

@@ -1,8 +1,10 @@
 package comms.organizations.internal.web;
 
 import comms.identity.CurrentUser;
-import comms.identity.Permission;
-import comms.identity.RequiresPermission;
+import comms.identity.OrgPermission;
+import comms.identity.RequiresOrg;
+import comms.identity.RequiresWorkspace;
+import comms.identity.WorkspacePermission;
 import comms.organizations.internal.membership.MemberQueries;
 import comms.organizations.internal.membership.MembershipService;
 import comms.organizations.internal.organization.OrganizationService;
@@ -69,7 +71,7 @@ class OrganizationController {
                 row -> new MyOrganizationResponse(row.id(), row.name(), row.slug(), row.role(), row.joinedAt()));
     }
 
-    @RequiresPermission(Permission.ORG_READ)
+    @RequiresOrg(OrgPermission.ORG_READ)
     @GetMapping("/v1/orgs/{orgId}")
     OrganizationResponse get(CurrentUser me, @PathVariable UUID orgId) {
         return OrganizationResponse.of(organizations.get(me.userId(), new OrgId(orgId)));
@@ -83,7 +85,7 @@ class OrganizationController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.ORG_UPDATE)
+    @RequiresOrg(OrgPermission.ORG_UPDATE)
     @PatchMapping(path = "/v1/orgs/{orgId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     OrganizationResponse update(
             CurrentUser me, @PathVariable UUID orgId, @Valid @RequestBody UpdateOrganizationRequest request) {
@@ -98,12 +100,12 @@ class OrganizationController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.ORG_LEAVE)
+    @RequiresWorkspace(WorkspacePermission.WORKSPACE_LEAVE)
     @NotIdempotent(reason = "A repeated leave gets 403 NOT_A_MEMBER from the permission check.")
-    @PostMapping("/v1/orgs/{orgId}/leave")
+    @PostMapping("/v1/workspaces/{workspaceId}/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    ResponseEntity<Void> leave(CurrentUser me, @PathVariable UUID orgId) {
-        service.leave(me.userId(), new OrgId(orgId));
+    ResponseEntity<Void> leave(CurrentUser me, @PathVariable UUID workspaceId) {
+        service.leave(me.userId(), new OrgId(workspaceId));
         return ResponseEntity.noContent().build();
     }
 }

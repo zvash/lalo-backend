@@ -2,7 +2,6 @@ package comms.identity.internal.access;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import comms.identity.Permission;
 import comms.identity.spi.OrganizationRole;
 import fixture.identity.PermissionMatrix;
 import java.util.Arrays;
@@ -25,9 +24,10 @@ class RolePermissionsTests {
     void complete() {
         assertThat(PermissionMatrix.rows())
                 .extracting(PermissionMatrix.Row::permission)
-                .contains(Permission.values());
+                .contains(fixture.identity.PermissionMatrix.permissions());
         for (var role : OrganizationRole.values())
-            assertThat(Arrays.stream(Permission.values()).filter(p -> RolePermissions.grants(role, p)))
+            assertThat(Arrays.stream(fixture.identity.PermissionMatrix.permissions())
+                            .filter(p -> RolePermissions.grants(role, p)))
                     .containsExactlyInAnyOrderElementsOf(PermissionMatrix.rows().stream()
                             .filter(r -> r.grants(role))
                             .map(PermissionMatrix.Row::permission)

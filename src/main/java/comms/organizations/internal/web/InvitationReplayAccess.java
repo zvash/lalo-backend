@@ -22,13 +22,13 @@ record InvitationReplayAccess(
         var cached = mapper.readTree(body);
         var role = cached.path("role").asString();
         if (vars.containsKey("id")) {
-            access.check(caller, org, Permission.INVITATION_MANAGE);
+            access.check(caller, org, OrgPermission.INVITATION_MANAGE);
             var id = InvitationController.parseId((String) vars.get("id"));
             if (!id.toString().equals(cached.path("id").asString())
                     || !queries.offeredRole(org, id).name().equals(role)) throw new IllegalStateException();
-        } else access.check(caller, org, Permission.MEMBER_INVITE);
+        } else access.check(caller, org, OrgPermission.MEMBER_INVITE);
         switch (role) {
-            case "ADMIN" -> access.check(caller, org, Permission.ADMIN_INVITE);
+            case "ADMIN" -> access.check(caller, org, OrgPermission.ADMIN_INVITE);
             case "MEMBER" -> {}
             default -> throw new IllegalStateException();
         }

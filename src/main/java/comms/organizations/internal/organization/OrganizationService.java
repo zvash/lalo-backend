@@ -4,7 +4,7 @@ import comms.identity.AccessPolicy;
 import comms.identity.AuditAction;
 import comms.identity.AuditEntry;
 import comms.identity.AuditTargetType;
-import comms.identity.Permission;
+import comms.identity.OrgPermission;
 import comms.identity.SecurityAuditLog;
 import comms.organizations.events.MemberJoined;
 import comms.organizations.events.MemberRole;
@@ -63,7 +63,7 @@ public class OrganizationService {
 
     public OrganizationView get(UserId caller, OrgId org) {
         return organizations.view(org, caller).orElseThrow(() -> {
-            access.check(caller, org, Permission.ORG_READ);
+            access.check(caller, org, OrgPermission.ORG_READ);
             return new IllegalStateException();
         });
     }
@@ -71,10 +71,10 @@ public class OrganizationService {
     @Transactional
     public OrganizationView update(UserId caller, OrgId org, OrganizationChanges changes) {
         var locked = organizations.lock(org);
-        access.check(caller, org, Permission.ORG_UPDATE); // the caller may have been demoted
+        access.check(caller, org, OrgPermission.ORG_UPDATE); // the caller may have been demoted
         var current = locked.orElseThrow(IllegalStateException::new);
         boolean slugChange = changes.slug() != null && !changes.slug().equals(current.slug());
-        if (slugChange) access.check(caller, org, Permission.ORG_UPDATE_SLUG); // 403 FORBIDDEN for an Admin
+        if (slugChange) access.check(caller, org, OrgPermission.ORG_UPDATE_SLUG); // 403 FORBIDDEN for an Admin
         if (!organizations.update(org, changes)) throw new ApiException(OrganizationsErrorCode.SLUG_TAKEN);
         if (slugChange)
             audit.append(new AuditEntry(

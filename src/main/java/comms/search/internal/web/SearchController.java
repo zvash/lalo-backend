@@ -1,8 +1,8 @@
 package comms.search.internal.web;
 
 import comms.identity.CurrentUser;
-import comms.identity.Permission;
-import comms.identity.RequiresPermission;
+import comms.identity.RequiresWorkspace;
+import comms.identity.WorkspacePermission;
 import comms.search.internal.SearchErrorCode;
 import comms.search.internal.index.SearchUnavailableException;
 import comms.search.internal.query.MemberSearch;
@@ -59,7 +59,7 @@ class SearchController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.SEARCH_USE)
+    @RequiresWorkspace(WorkspacePermission.SEARCH_USE)
     @RateLimited("search") // TRD 9.6: 30/min per user, member and message search together
     @GetMapping("/v1/workspaces/{workspaceId}/search/members")
     MemberSearchResponse members(
@@ -99,7 +99,7 @@ class SearchController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.SEARCH_USE)
+    @RequiresWorkspace(WorkspacePermission.SEARCH_USE)
     @RateLimited("search")
     @GetMapping("/v1/workspaces/{workspaceId}/search/messages")
     MessageSearchResponse messages(

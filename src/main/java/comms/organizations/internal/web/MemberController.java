@@ -2,8 +2,8 @@ package comms.organizations.internal.web;
 
 import comms.identity.AccessPolicy;
 import comms.identity.CurrentUser;
-import comms.identity.Permission;
-import comms.identity.RequiresPermission;
+import comms.identity.RequiresWorkspace;
+import comms.identity.WorkspacePermission;
 import comms.organizations.internal.membership.MemberQueries;
 import comms.organizations.internal.membership.MemberStatus;
 import comms.organizations.internal.membership.MembershipService;
@@ -50,15 +50,18 @@ class MemberController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.ORG_READ)
-    @GetMapping("/v1/orgs/{orgId}/members")
+    @RequiresWorkspace(WorkspacePermission.WORKSPACE_READ)
+    @GetMapping("/v1/workspaces/{workspaceId}/members")
     CursorPage<MemberResponse> list(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @ParameterObject @Valid CursorQuery query,
             @RequestParam(required = false) @Nullable MemberStatus status) {
-        var org = new OrgId(orgId);
-        boolean details = access.allows(me.userId(), org, Permission.MEMBER_DETAILS_READ); // TRD 12.3, Q14
+        var org = new OrgId(workspaceId);
+        boolean details = access.allows(
+                me.userId(),
+                new comms.shared.WorkspaceId(workspaceId),
+                WorkspacePermission.MEMBER_DETAILS_READ); // TRD 12.3, Q14
         if (!details && status != null && status != MemberStatus.ACTIVE)
             throw new ApiException(CommonErrorCode.FORBIDDEN);
         return members.page(org, details ? status : MemberStatus.ACTIVE, query, row -> MemberResponse.of(row, details));
@@ -79,15 +82,15 @@ class MemberController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.ROLE_CHANGE)
-    @PatchMapping(path = "/v1/orgs/{orgId}/members/{userId}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @RequiresWorkspace(WorkspacePermission.ROLE_CHANGE)
+    @PatchMapping(path = "/v1/workspaces/{workspaceId}/members/{userId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     MemberResponse changeRole(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId,
             @Valid @RequestBody ChangeRoleRequest request) {
         return MemberResponse.of(
-                service.changeRole(me.userId(), new OrgId(orgId), parseUser(userId), request.role()), true);
+                service.changeRole(me.userId(), new OrgId(workspaceId), parseUser(userId), request.role()), true);
     }
 
     @ApiResponse(responseCode = "204", description = "No Content")
@@ -105,14 +108,14 @@ class MemberController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.MEMBER_REMOVE)
-    @DeleteMapping("/v1/orgs/{orgId}/members/{userId}")
+    @RequiresWorkspace(WorkspacePermission.MEMBER_REMOVE)
+    @DeleteMapping("/v1/workspaces/{workspaceId}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> remove(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId) {
-        service.remove(me.userId(), new OrgId(orgId), parseUser(userId));
+        service.remove(me.userId(), new OrgId(workspaceId), parseUser(userId));
         return ResponseEntity.noContent().build();
     }
 
@@ -142,12 +145,12 @@ class MemberController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.OWN_NAMES_UPDATE)
+    @RequiresWorkspace(WorkspacePermission.OWN_NAMES_UPDATE)
     @comms.shared.RateLimited("member-names")
-    @PatchMapping(path = "/v1/orgs/{orgId}/members/me", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PatchMapping(path = "/v1/workspaces/{workspaceId}/members/me", consumes = MediaType.APPLICATION_JSON_VALUE)
     MemberNamesResponse updateOwnNames(
-            CurrentUser me, @PathVariable UUID orgId, @Valid @RequestBody UpdateOwnNamesRequest request) {
+            CurrentUser me, @PathVariable UUID workspaceId, @Valid @RequestBody UpdateOwnNamesRequest request) {
         return MemberNamesResponse.of(
-                me.userId(), service.updateOwnNames(me.userId(), new OrgId(orgId), request.changes()));
+                me.userId(), service.updateOwnNames(me.userId(), new OrgId(workspaceId), request.changes()));
     }
 }

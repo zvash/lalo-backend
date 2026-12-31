@@ -1,7 +1,7 @@
 package comms.organizations.internal.web;
 
 import comms.identity.AccessPolicy;
-import comms.identity.Permission;
+import comms.identity.OrgPermission;
 import comms.shared.OrgId;
 import comms.shared.ReplayAccess;
 import comms.shared.UserPrincipal;
@@ -28,6 +28,6 @@ class OrganizationReplayAccess implements ReplayAccess {
         var match = LOCATION.matcher(location);
         if (!match.matches()) throw new IllegalStateException("Unexpected location");
         var caller = ((UserPrincipal) request.getUserPrincipal()).userId();
-        access.check(caller, new OrgId(UUID.fromString(match.group(1))), Permission.ORG_READ);
+        access.check(caller, new OrgId(UUID.fromString(match.group(1))), OrgPermission.ORG_READ);
     }
 }

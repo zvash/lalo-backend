@@ -54,7 +54,7 @@ class InvitationController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @RequiresPermission(Permission.MEMBER_INVITE)
+    @RequiresOrg(OrgPermission.MEMBER_INVITE)
     @Idempotent(replayAccess = InvitationReplayAccess.class)
     @PostMapping(path = "/v1/orgs/{orgId}/invitations", consumes = MediaType.APPLICATION_JSON_VALUE)
     InviteResponse invite(CurrentUser me, @PathVariable UUID orgId, @Valid @RequestBody InviteRequest request) {
@@ -65,7 +65,7 @@ class InvitationController {
                         .toList());
     }
 
-    @RequiresPermission(Permission.INVITATION_MANAGE)
+    @RequiresOrg(OrgPermission.INVITATION_MANAGE)
     @GetMapping("/v1/orgs/{orgId}/invitations")
     CursorPage<InvitationResponse> list(
             CurrentUser me,
@@ -78,7 +78,7 @@ class InvitationController {
     @Operation(
             description =
                     "Sends a new link. The old link stops working. Resending an Admin invitation also requires ADMIN_INVITE.")
-    @RequiresPermission(Permission.INVITATION_MANAGE)
+    @RequiresOrg(OrgPermission.INVITATION_MANAGE)
     @ApiResponse(responseCode = "200", description = "Renewed invitation.", useReturnTypeSchema = true)
     @ApiResponse(
             responseCode = "404",
@@ -112,7 +112,7 @@ class InvitationController {
         return InvitationResponse.of(service.resend(me.userId(), new OrgId(orgId), parseId(id)));
     }
 
-    @RequiresPermission(Permission.INVITATION_MANAGE)
+    @RequiresOrg(OrgPermission.INVITATION_MANAGE)
     @ApiResponse(responseCode = "204", description = "The invitation is no longer pending.")
     @ApiResponse(
             responseCode = "404",

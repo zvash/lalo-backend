@@ -3,8 +3,8 @@ package comms.chat.internal.web;
 import comms.chat.internal.group.GroupMembers;
 import comms.chat.internal.group.GroupService;
 import comms.identity.CurrentUser;
-import comms.identity.Permission;
-import comms.identity.RequiresPermission;
+import comms.identity.RequiresWorkspace;
+import comms.identity.WorkspacePermission;
 import comms.shared.ApiException;
 import comms.shared.CursorPage;
 import comms.shared.CursorQuery;
@@ -74,7 +74,7 @@ class GroupController {
             headers = @Header(name = "Location", schema = @Schema(type = "string")),
             useReturnTypeSchema = true)
     @Operation(description = "Creates a group with you as the group creator and 1 or more other active members.")
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @Idempotent(replayAccess = GroupReplayAccess.class)
     @RateLimited("group-create")
     @PostMapping(
@@ -91,7 +91,7 @@ class GroupController {
                 .body(body);
     }
 
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @ApiResponse(
             responseCode = "409",
             description = "NOT_A_GROUP",
@@ -126,7 +126,7 @@ class GroupController {
         group are listed in alreadyMembers and are not added again. Only the group creator can add back a
         person whom the group creator removed. Each requested ID uses one unit of the group-add limit,
         including people who are already in the group.""")
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @Idempotent(replayAccess = GroupReplayAccess.class)
     @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
     @PostMapping(
@@ -148,7 +148,7 @@ class GroupController {
         return AddMembersResponse.of(groups.add(new WorkspaceId(workspaceId), me.userId(), conversation, ids));
     }
 
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @ApiResponse(
             responseCode = "409",
@@ -171,7 +171,7 @@ class GroupController {
         return ResponseEntity.noContent().build();
     }
 
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @NotIdempotent(reason = "A repeat after leaving gives 404 because participation has ended.")
     @ApiResponse(
@@ -190,7 +190,7 @@ class GroupController {
         return ResponseEntity.noContent().build();
     }
 
-    @RequiresPermission(Permission.CHAT_USE)
+    @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @ApiResponse(
             responseCode = "409",
             description = "NOT_A_GROUP",
