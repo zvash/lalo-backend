@@ -47,8 +47,8 @@ class HandshakeIT {
     }
 
     @Test
-    void readyUsesCurrentOrganizationsAndConsumesTicketOnce() throws Exception {
-        var org = RealtimeClient.organization(port, token);
+    void readyUsesCurrentWorkspacesAndConsumesTicketOnce() throws Exception {
+        var org = RealtimeClient.createWorkspace(port, token);
         try (var client = new RealtimeClient(port, ticket, "Authorization", "Bearer invalid")) {
             assertThat(client.ready().get(0).asString()).isEqualTo(org);
             assertThat(redis.hasKey(ticketKey(ticket))).isFalse();

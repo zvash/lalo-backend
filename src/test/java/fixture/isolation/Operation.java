@@ -21,12 +21,15 @@ public record Operation(
     }
 
     public boolean tenant() {
-        return has("orgId");
+        return has("orgId") || has("workspaceId");
     }
 
     public List<Parameter> resources() {
         return parameters.stream()
-                .filter(p -> !p.name.equals("orgId") && p.format.equals("uuid") && !p.in.equals("header"))
+                .filter(p -> !p.name.equals("orgId")
+                        && !p.name.equals("workspaceId")
+                        && p.format.equals("uuid")
+                        && !p.in.equals("header"))
                 .toList();
     }
 }

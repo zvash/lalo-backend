@@ -71,6 +71,7 @@ class OpenApiConfiguration implements OpenApiCustomizer {
                         "ValidationProblem",
                         new ObjectSchema()
                                 .addAllOfItem(schemaRef("Problem"))
+                                .required(List.of("errors"))
                                 .addProperty("errors", new ArraySchema().items(schemaRef("FieldViolation"))));
         for (var error : ERRORS) components.addResponses(error.code(), problemResponse(error));
     }

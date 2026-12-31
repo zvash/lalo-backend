@@ -22,7 +22,7 @@ export function receipt(data, group, total, changes) {
   return (frame, admitted, seen, metrics) => {
     const id = frame.data?.conversationId;
     if (!id) return;
-    if (frame.orgId !== data.org || id !== group.id) { metrics.wrong.add(1); return; }
+    if (frame.workspaceId !== data.workspaceId || id !== group.id) { metrics.wrong.add(1); return; }
     const message = frame.data.message;
     const update = frame.type === 'conversation.updated';
     const system = message?.system?.type === 'groupRenamed';

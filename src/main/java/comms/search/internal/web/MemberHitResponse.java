@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 @Schema(
+        requiredProperties = {"highlights", "nickname", "userId", "username"},
         description =
                 "Show the nickname, or @username when the nickname is null or has fewer than 2 visible characters.")
 record MemberHitResponse(

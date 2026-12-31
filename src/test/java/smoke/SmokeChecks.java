@@ -113,6 +113,13 @@ public final class SmokeChecks implements AutoCloseable {
     }
 
     private void invite(Account owner, String org) {
+        String workspace = api.get("me/workspaces", owner.token)
+                .valueStream()
+                .filter(row -> row.path("slug").asString("").equals("smoke-" + run))
+                .findFirst()
+                .orElseThrow()
+                .get("workspaceId")
+                .asString();
         String email = "f2-" + run + "@" + target.domain;
         step = "F2.1";
         var before = mail.ids(email);
@@ -152,7 +159,11 @@ public final class SmokeChecks implements AutoCloseable {
         String nickname = "احمد‏";
         check(
                 nickname.equals(api.write(
-                                "PATCH", "orgs/" + org + "/members/me", guest.token, Map.of("nickname", nickname), 200)
+                                "PATCH",
+                                "workspaces/" + workspace + "/members/me",
+                                guest.token,
+                                Map.of("nickname", nickname),
+                                200)
                         .path("nickname")
                         .asString("")),
                 "Nickname");
@@ -163,7 +174,7 @@ public final class SmokeChecks implements AutoCloseable {
                 "Accepted membership");
         listed(guest, org, "MEMBER");
         check(
-                api.get("orgs/" + org + "/members", owner.token)
+                api.get("workspaces/" + workspace + "/members", owner.token)
                         .get("items")
                         .valueStream()
                         .anyMatch(row -> row.get("userId").equals(guest.profile.get("userId"))
@@ -172,7 +183,7 @@ public final class SmokeChecks implements AutoCloseable {
                 "Owner member list");
         output.accept("PASS F2.5 ORG-05 active membership");
         step = "F2.6";
-        var members = "orgs/" + org + "/search/members?q=";
+        var members = "workspaces/" + workspace + "/search/members?q=";
         var guestView =
                 search(members + "own", guest.token, items -> items.size() == 1).get(0);
         check(
@@ -187,10 +198,10 @@ public final class SmokeChecks implements AutoCloseable {
                         && guest.email.equals(ownerView.path("email").asString("")),
                 "Owner visibility");
         output.accept("PASS F2.6 SRC-01 ORG-07 member search");
-        var dm = direct(owner, guest, org, nickname);
+        var dm = direct(owner, guest, workspace, nickname);
         var member = join(owner, org, "n1", "MEMBER");
         var admin = join(owner, org, "n2", "ADMIN");
-        groups(org, guest, member, owner, admin, dm);
+        groups(org, workspace, guest, member, owner, admin, dm);
     }
 
     private Account join(Account owner, String org, String prefix, String role) {
@@ -235,9 +246,10 @@ public final class SmokeChecks implements AutoCloseable {
                 "New creator");
     }
 
-    private void groups(String org, Account creator, Account member, Account owner, Account admin, JsonNode dm) {
+    private void groups(
+            String org, String workspace, Account creator, Account member, Account owner, Account admin, JsonNode dm) {
         step = "F4.1–F4.3";
-        String base = "orgs/" + org, list = base + "/conversations";
+        String base = "workspaces/" + workspace, list = base + "/conversations";
         var first = owner.profile.get("userId");
         var second = member.profile.get("userId");
         try (var s = open(creator);
@@ -390,7 +402,8 @@ public final class SmokeChecks implements AutoCloseable {
             system(m, "memberLeft");
             m.next("conversation.updated", deadline());
             end = deadline();
-            String reserved = api.get(base, member.token).get("username").asString();
+            String reserved =
+                    api.get("orgs/" + org, member.token).get("username").asString();
             api.write("DELETE", base + "/members/" + second.asString(), admin.token, Map.of(), 204);
             check(
                     api.get(base + "/search/members?q=" + encode(reserved), admin.token)
@@ -414,19 +427,19 @@ public final class SmokeChecks implements AutoCloseable {
             m.next("membership.removed", end);
             check(
                     "NOT_A_MEMBER"
-                            .equals(api.call(base, member.token, null, 403)
+                            .equals(api.call("orgs/" + org, member.token, null, 403)
                                     .path("code")
                                     .asString("")),
                     "Organization access");
             check(
                     "MEMBER_REMOVED"
-                            .equals(api.get(base + "/audit-log", owner.token)
+                            .equals(api.get("orgs/" + org + "/audit-log", owner.token)
                                     .at("/items/0/action")
                                     .asString("")),
                     "Removal audit");
             output.accept("PASS F7.1–F7.4 ORG-09 ID-11 removal and membership.removed");
             step = "F7.5";
-            handover(a, "memberLeftOrganization", admin);
+            handover(a, "memberLeftWorkspace", admin);
             check(api.get(url, admin.token).path("memberCount").asInt() == 1, "Remaining member");
             api.call(solo, owner.token, null, 404);
             m.quiet(System.nanoTime() + 1_000_000_000L);
@@ -455,9 +468,9 @@ public final class SmokeChecks implements AutoCloseable {
                 .until(() -> api.get(path, token).get("items"), ready::test);
     }
 
-    private JsonNode direct(Account owner, Account guest, String org, String nickname) {
+    private JsonNode direct(Account owner, Account guest, String workspace, String nickname) {
         step = "F3.1";
-        String base = "orgs/" + org;
+        String base = "workspaces/" + workspace;
         var member = search(base + "/search/members?q=" + encode(nickname), owner.token, items -> items.size() == 1)
                 .get(0);
         check(member.get("userId").equals(guest.profile.get("userId")), "DM peer");

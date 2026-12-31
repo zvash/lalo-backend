@@ -12,8 +12,8 @@ public enum ChatErrorCode implements ErrorCode {
     MESSAGE_NOT_FOUND(404, "We could not find this message."),
     MESSAGE_DELETED(409, "This message was deleted."),
     CONVERSATION_NOT_FOUND(404, "We could not find this conversation."),
-    PARTICIPANT_NOT_ACTIVE(409, "This person is no longer a member of this workspace."),
-    NOT_ACTIVE_MEMBERS(422, "Some people are not active members of this workspace.");
+    PARTICIPANT_NOT_ACTIVE(409, "This person is no longer a member of this organization."),
+    NOT_ACTIVE_MEMBERS(422, "Some people are not active members of this organization.");
     private final int httpStatus;
     private final String title;
 

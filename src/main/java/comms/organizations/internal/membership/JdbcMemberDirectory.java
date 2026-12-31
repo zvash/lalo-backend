@@ -90,9 +90,9 @@ class JdbcMemberDirectory implements MemberDirectory {
     }
 
     @Override
-    public Stream<DirectoryMember> streamMembers(WorkspaceId orgId) {
+    public Stream<DirectoryMember> streamMembers(WorkspaceId workspaceId) {
 
-        return Stream.of(new OrgId(orgId.value())).flatMap(id -> Stream.iterate(
+        return Stream.of(new OrgId(workspaceId.value())).flatMap(id -> Stream.iterate(
                         memberships.activePage(id, null, PAGE),
                         page -> !page.isEmpty(),
                         page -> page.size() < PAGE

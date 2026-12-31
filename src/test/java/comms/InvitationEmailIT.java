@@ -37,7 +37,7 @@ class InvitationEmailIT extends InvitationMailSupport {
         expect(owner.client.get().uri(path).retrieve().toEntity(String.class), 200);
         expect(guest.send("POST", path + "/accept", null, null), 200);
         assertThat(expect(guest.get(owner.path), 200).path("role").asString()).isEqualTo("MEMBER");
-        assertThat(expect(owner.get(owner.path + "/members"), 200).path("items"))
+        assertThat(expect(owner.get(owner.workspacePath + "/members"), 200).path("items"))
                 .hasSize(2);
     }
 

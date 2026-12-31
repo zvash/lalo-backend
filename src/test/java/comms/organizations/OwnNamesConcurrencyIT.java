@@ -26,9 +26,10 @@ class OwnNamesConcurrencyIT extends JoinNameFixture {
             var futures = new ArrayList<java.util.concurrent.Future<Integer>>();
             try (var lock = new OrgLock(db, r.org)) {
                 for (var who : List.of(r, other))
-                    futures.add(pool.submit(() -> who.patch(r.path + "/members/me", Map.of("username", "equal"))
-                            .getStatusCode()
-                            .value()));
+                    futures.add(
+                            pool.submit(() -> who.patch(r.workspacePath + "/members/me", Map.of("username", "equal"))
+                                    .getStatusCode()
+                                    .value()));
                 org.awaitility.Awaitility.await().until(() -> LockWaits.count(db) >= 2);
             }
             assertThat(List.of(futures.getFirst().get(), futures.getLast().get()))
@@ -36,7 +37,7 @@ class OwnNamesConcurrencyIT extends JoinNameFixture {
             var guest = new OrgRequests(port);
             display(guest, "Ana Lopez");
             var joining = pool.submit(() -> join(guest));
-            expect(r.patch(r.path + "/members/me", Map.of("username", "ana.lopez-2")), 200);
+            expect(r.patch(r.workspacePath + "/members/me", Map.of("username", "ana.lopez-2")), 200);
             expect(joining.get(), 200);
             assertThat(name(guest)).isEqualTo("ana.lopez");
         }

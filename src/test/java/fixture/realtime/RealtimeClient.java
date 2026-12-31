@@ -45,18 +45,31 @@ public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
         return JSON.readTree(response.getBody()).path("ticket").asString();
     }
 
-    public static String organization(int port, String token) {
+    public static String createWorkspace(int port, String token) {
+        var slug = "rt-" + UUID.randomUUID();
         var response = ProbeConfiguration.client(port)
                 .post()
                 .uri("/v1/orgs")
                 .headers(h -> h.setBearerAuth(token))
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("name", "Socket test", "slug", "rt-" + UUID.randomUUID()))
+                .body(Map.of("name", "Socket test", "slug", slug))
                 .retrieve()
                 .toEntity(String.class);
         assertThat(response.getStatusCode().value()).isEqualTo(201);
-        return JSON.readTree(response.getBody()).path("id").asString();
+        var list = ProbeConfiguration.client(port)
+                .get()
+                .uri("/v1/me/workspaces")
+                .headers(h -> h.setBearerAuth(token))
+                .retrieve()
+                .body(String.class);
+        return JSON.readTree(list)
+                .valueStream()
+                .filter(row -> row.get("slug").asString().equals(slug))
+                .findFirst()
+                .orElseThrow()
+                .get("workspaceId")
+                .asString();
     }
 
     @Override

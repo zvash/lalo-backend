@@ -65,11 +65,11 @@ final class ControllerArchitectureRules {
         }
     }
 
-    static ArchRule organizationRoutesRequirePermission() {
+    static ArchRule tenantRoutesRequirePermission() {
         var mappings = new Mappings();
         return classes()
                 .that(CONTROLLERS)
-                .should(new ArchCondition<>("protect every organization route with @RequiresOrg") {
+                .should(new ArchCondition<>("protect each tenant route with its matching permission") {
                     @Override
                     public void check(JavaClass controller, ConditionEvents events) {
                         mappings.forController(controller.reflect()).forEach((method, mapping) -> {

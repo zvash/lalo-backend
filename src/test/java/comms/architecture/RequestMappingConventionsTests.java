@@ -20,15 +20,15 @@ class RequestMappingConventionsTests {
     }
 
     @Test
-    @DisplayName("ID-10: every endpoint under /v1/orgs/{orgId} has @RequiresOrg")
-    void organizationPermissions() {
-        ControllerArchitectureRules.organizationRoutesRequirePermission().check(APPLICATION);
+    @DisplayName("ID-10: every tenant endpoint has @RequiresOrg or @RequiresWorkspace")
+    void tenantPermissions() {
+        ControllerArchitectureRules.tenantRoutesRequirePermission().check(APPLICATION);
     }
 
     @Test
     void detectsMissingRenamedMisplacedAndComposedMappings() {
         var fixtures = new ClassFileImporter().importPackages("fixture.arch.permissions");
-        var details = ControllerArchitectureRules.organizationRoutesRequirePermission()
+        var details = ControllerArchitectureRules.tenantRoutesRequirePermission()
                 .evaluate(fixtures)
                 .getFailureReport()
                 .getDetails();

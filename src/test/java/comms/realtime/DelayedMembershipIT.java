@@ -69,7 +69,7 @@ class DelayedMembershipIT {
                         201);
                 assertThat(message.await(3, TimeUnit.SECONDS)).isTrue();
                 long start = System.nanoTime();
-                expect(owner.remove(owner.path, peer.user), 204);
+                expect(owner.remove(owner.workspacePath, peer.user), 204);
                 assertThat(removal.await(3, TimeUnit.SECONDS)).isTrue();
                 for (var socket : List.of(first, second))
                     assertThat(socket.next("membership.removed")

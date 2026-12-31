@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 class OrganizationErrorCodesContractTests {
     private static final JsonNode PATHS =
             new JsonMapper().readTree(new File("api/openapi.json")).path("paths");
-    private static final String MEMBER = "/v1/orgs/{orgId}/members/{userId}";
+    private static final String MEMBER = "/v1/workspaces/{workspaceId}/members/{userId}";
 
     record Case(String requirement, String verb, String path, String status, List<String> codes) {
         @Override
@@ -43,7 +43,7 @@ class OrganizationErrorCodesContractTests {
             new Case(
                     "ORG-10",
                     "post",
-                    "/v1/orgs/{orgId}/leave",
+                    "/v1/workspaces/{workspaceId}/leave",
                     "409",
                     List.of("LAST_OWNER", "PROFILE_EMAIL_CONFLICT")));
 

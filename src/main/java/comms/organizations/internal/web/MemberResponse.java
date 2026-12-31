@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 @io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {"nickname", "userId", "username"},
         description =
                 "Show the nickname, or @username when the nickname is null or has fewer than 2 visible characters. Isolate each name. Never use profile names here.")
 record MemberResponse(

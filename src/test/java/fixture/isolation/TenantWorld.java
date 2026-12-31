@@ -59,7 +59,7 @@ public final class TenantWorld {
             var names = http.send(
                             actor,
                             "PATCH",
-                            "/v1/orgs/" + a + "/members/me",
+                            "/v1/workspaces/" + a + "/members/me",
                             Map.of("nickname", "Nick" + actor.name() + run))
                     .expect(200);
             for (String key : List.of("username", "nickname"))
@@ -71,8 +71,8 @@ public final class TenantWorld {
         join(GUS, b, AHMED, "ADMIN");
         join(GUS, b, MEHMET, "MEMBER");
         join(GUS, b, SARA, "MEMBER");
-        http.send(MEHMET, "POST", "/v1/orgs/" + a + "/leave", null).expect(204);
-        http.send(OLIVIA, "DELETE", "/v1/orgs/" + a + "/members/" + id(SARA), null)
+        http.send(MEHMET, "POST", "/v1/workspaces/" + a + "/leave", null).expect(204);
+        http.send(OLIVIA, "DELETE", "/v1/workspaces/" + a + "/members/" + id(SARA), null)
                 .expect(204);
         var live = invite(OLIVIA, a, "pending-" + run + "@isolation.test", "MEMBER");
         pending = live.token;
@@ -86,7 +86,7 @@ public final class TenantWorld {
         ahmedGroup = http.send(
                         AHMED,
                         "POST",
-                        "/v1/orgs/" + b + "/conversations/groups",
+                        "/v1/workspaces/" + b + "/conversations/groups",
                         Map.of("name", "Test", "memberIds", List.of(id(GUS))))
                 .expect(201)
                 .get("id")
@@ -94,7 +94,7 @@ public final class TenantWorld {
         groupB = http.send(
                         GUS,
                         "POST",
-                        "/v1/orgs/" + b + "/conversations/groups",
+                        "/v1/workspaces/" + b + "/conversations/groups",
                         Map.of("name", "Test", "memberIds", List.of(id(AHMED))))
                 .expect(201)
                 .get("id")
@@ -104,7 +104,8 @@ public final class TenantWorld {
         var posted = http.send(
                         AHMED,
                         "POST",
-                        "/v1/orgs/" + a + "/conversations/" + resourcesA.get(Resource.A_CONVERSATION) + "/messages",
+                        "/v1/workspaces/" + a + "/conversations/" + resourcesA.get(Resource.A_CONVERSATION)
+                                + "/messages",
                         Map.of("clientMessageId", UUID.randomUUID(), "text", text),
                         null)
                 .expect(201);
@@ -113,7 +114,8 @@ public final class TenantWorld {
         var other = http.send(
                         GUS,
                         "POST",
-                        "/v1/orgs/" + b + "/conversations/" + resourcesB.get(Resource.A_CONVERSATION) + "/messages",
+                        "/v1/workspaces/" + b + "/conversations/" + resourcesB.get(Resource.A_CONVERSATION)
+                                + "/messages",
                         Map.of("clientMessageId", UUID.randomUUID(), "text", "Test"),
                         null)
                 .expect(201);
@@ -143,21 +145,22 @@ public final class TenantWorld {
             http.send(
                             AHMED,
                             "POST",
-                            "/v1/orgs/" + a + "/conversations/" + resourcesA.get(Resource.A_CONVERSATION) + "/messages",
+                            "/v1/workspaces/" + a + "/conversations/" + resourcesA.get(Resource.A_CONVERSATION)
+                                    + "/messages",
                             Map.of("clientMessageId", UUID.randomUUID(), "text", "Test"))
                     .expect(201);
         state.drain();
         await().atMost(Duration.ofSeconds(5))
                 .pollInterval(Duration.ofMillis(500))
-                .until(() -> http.get(AHMED, "/v1/orgs/" + a + "/search/messages?q=Test")
+                .until(() -> http.get(AHMED, "/v1/workspaces/" + a + "/search/messages?q=Test")
                                         .path("items")
                                         .size()
                                 >= 2
-                        && http.get(GUS, "/v1/orgs/" + b + "/search/messages?q=Test")
+                        && http.get(GUS, "/v1/workspaces/" + b + "/search/messages?q=Test")
                                         .path("items")
                                         .size()
                                 > 0);
-        bPrefix = http.pages(GUS, "/v1/orgs/" + b + "/members").stream()
+        bPrefix = http.pages(GUS, "/v1/workspaces/" + b + "/members").stream()
                 .filter(m -> id(GUS).equals(m.path("userId").asString("")))
                 .findFirst()
                 .orElseThrow()
@@ -166,11 +169,11 @@ public final class TenantWorld {
                 .substring(0, 3);
         await().atMost(Duration.ofSeconds(5))
                 .pollInterval(Duration.ofMillis(500))
-                .until(() -> http.get(OLIVIA, "/v1/orgs/" + a + "/search/members?q=Nick")
+                .until(() -> http.get(OLIVIA, "/v1/workspaces/" + a + "/search/members?q=Nick")
                                         .path("items")
                                         .size()
                                 >= 2
-                        && http.get(GUS, "/v1/orgs/" + b + "/search/members?q=" + bPrefix)
+                        && http.get(GUS, "/v1/workspaces/" + b + "/search/members?q=" + bPrefix)
                                         .path("items")
                                         .size()
                                 > 0);
@@ -204,7 +207,12 @@ public final class TenantWorld {
     }
 
     public String direct(Actor actor, String org, Actor peer) {
-        return http.send(actor, "POST", "/v1/orgs/" + org + "/conversations/direct", Map.of("userId", id(peer)), null)
+        return http.send(
+                        actor,
+                        "POST",
+                        "/v1/workspaces/" + org + "/conversations/direct",
+                        Map.of("userId", id(peer)),
+                        null)
                 .expect(201)
                 .get("id")
                 .asString();
@@ -219,7 +227,7 @@ public final class TenantWorld {
                         actor == INES && org.equals(a) ? Map.of("username", "i-" + run) : null)
                 .expect(200);
         if (actor == AHMED)
-            http.send(owner, "PATCH", "/v1/orgs/" + org + "/members/" + id(actor), Map.of("role", "OWNER"))
+            http.send(owner, "PATCH", "/v1/workspaces/" + org + "/members/" + id(actor), Map.of("role", "OWNER"))
                     .expect(200);
     }
 }

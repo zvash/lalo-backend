@@ -19,6 +19,7 @@ class AuditLogController {
     }
 
     @Operation(
+            operationId = "listAuditEntries",
             summary = "Read the organization security audit log",
             description = "Returns the last year of organization activity, newest first. Use nextCursor to continue.")
     @RequiresOrg(OrgPermission.AUDIT_READ)

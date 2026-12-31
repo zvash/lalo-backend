@@ -30,7 +30,7 @@ public class ConversationList {
         var p = cursors.decode(cursor, ConversationPosition.class);
         if (!p.workspaceId().equals(workspace.value()) || !p.kind().equals(kind == null ? "ALL" : kind.name()))
             throw ApiException.validation(List.of(
-                    new FieldViolation("cursor", "INVALID_FORMAT", "Use a cursor for this workspace and filter.")));
+                    new FieldViolation("cursor", "INVALID_FORMAT", "Use a cursor for this organization and filter.")));
         return p;
     }
 

@@ -48,7 +48,7 @@ class MembershipRealtimeIT {
         try (var first = open(u);
                 var other = open(u)) {
             long start = System.nanoTime();
-            expect(a.remove(a.path, u.user), 204);
+            expect(a.remove(a.workspacePath, u.user), 204);
             for (var socket : List.of(first, other)) {
                 var exit = socket.next("membership.removed");
                 assertThat(exit.at("/data/reason").asString()).isEqualTo("removed");
@@ -80,7 +80,7 @@ class MembershipRealtimeIT {
                 other.quiet();
                 quiet.get();
             }
-            expect(u.leave(a.path), 204);
+            expect(u.leave(a.workspacePath), 204);
             for (var socket : List.of(first, other))
                 assertThat(socket.next("membership.removed").at("/data/reason").asString())
                         .isEqualTo("left");

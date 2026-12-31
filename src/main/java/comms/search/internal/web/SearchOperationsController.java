@@ -31,7 +31,7 @@ class SearchOperationsController {
         this.lifecycle = lifecycle;
     }
 
-    @Operation(summary = "Show the search indexes and their rebuilds")
+    @Operation(operationId = "listSearchIndexes", summary = "Show the search indexes and their rebuilds")
     @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
     @GetMapping
     SearchIndexesResponse list() {
@@ -40,6 +40,7 @@ class SearchOperationsController {
     }
 
     @Operation(
+            operationId = "rebuildSearchIndex",
             summary = "Rebuild one search index from PostgreSQL",
             description = "Searches keep using the current version until the new one is complete.")
     @ApiResponse(responseCode = "202", description = "The rebuild runs.", useReturnTypeSchema = true)

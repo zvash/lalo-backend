@@ -69,8 +69,8 @@ class OrganizationIdentityIT {
                     user.send("POST", path + "/accept", Map.of("username", user == b ? "second" : "third"), null),
                     200));
         }
-        scan(expect(a.get(base), 200));
-        scan(expect(a.patch(base, Map.of("name", "Edited")), 200));
+        scan(expect(a.get("/v1/orgs/" + org.value()), 200));
+        scan(expect(a.patch("/v1/orgs/" + org.value(), Map.of("name", "Edited")), 200));
         scan(expect(b.patch(base + "/members/me", Map.of("nickname", "Second")), 200));
         for (var user : List.of(a, b)) scan(expect(user.get(base + "/members"), 200));
         scan(expect(a.role(base, c.user, "ADMIN"), 200));
@@ -115,7 +115,7 @@ class OrganizationIdentityIT {
                 scan(client.next("conversation.updated"));
             }
             scan(expect(a.get(path + "/messages"), 200));
-            scan(expect(a.get(base + "/audit-log"), 200));
+            scan(expect(a.get("/v1/orgs/" + org.value() + "/audit-log"), 200));
         }
     }
 }

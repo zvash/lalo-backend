@@ -41,14 +41,14 @@ class TwoInstanceRealtimeIT {
                 var peer = tokens.token(INES);
                 var uid = http.get(OLIVIA, "/v1/me").get("userId").asString();
                 var pid = http.get(INES, "/v1/me").get("userId").asString();
-                var org = RealtimeClient.organization(a.port(), owner);
+                var org = RealtimeClient.createWorkspace(a.port(), owner);
                 var rows = new MembershipRows(new OwnerJdbc(db).client());
                 rows.put(
-                        new OrgId(UUID.fromString(org)),
+                        new comms.shared.WorkspaceId(UUID.fromString(org)),
                         new UserId(UUID.fromString(pid)),
                         OrganizationRole.MEMBER,
                         MembershipStatus.ACTIVE);
-                var base = "/v1/orgs/" + org;
+                var base = "/v1/workspaces/" + org;
                 var path = base + "/conversations/";
                 var dm = http.send(OLIVIA, "POST", path + "direct", Map.of("userId", pid))
                         .expect(201)
@@ -112,7 +112,7 @@ class TwoInstanceRealtimeIT {
                     http.send(OLIVIA, "DELETE", base + "/members/" + pid, null).expect(204);
                     for (var socket : List.of(remote, local))
                         assertThat(socket.next("membership.removed")
-                                        .get("orgId")
+                                        .get("workspaceId")
                                         .asString())
                                 .isEqualTo(org);
                     assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));

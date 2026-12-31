@@ -86,14 +86,14 @@ class OrganizationEndpointMatrixIT {
         }
         var response =
                 switch (op) {
-                    case OWN_NAMES -> r.patch(r.path + "/members/me", Map.of("nickname", "My name"));
+                    case OWN_NAMES -> r.patch(r.workspacePath + "/members/me", Map.of("nickname", "My name"));
                     case READ -> r.get(r.path);
                     case NAME -> r.patch(r.path, Map.of("name", "Design"));
                     case SLUG -> r.patch(r.path, Map.of("slug", slug()));
-                    case MEMBERS -> r.get(r.path + "/members");
-                    case PROMOTE -> r.role(r.path, target, "ADMIN");
-                    case REMOVE_MEMBER, REMOVE_ADMIN -> r.remove(r.path, target);
-                    case LEAVE -> r.leave(r.path);
+                    case MEMBERS -> r.get(r.workspacePath + "/members");
+                    case PROMOTE -> r.role(r.workspacePath, target, "ADMIN");
+                    case REMOVE_MEMBER, REMOVE_ADMIN -> r.remove(r.workspacePath, target);
+                    case LEAVE -> r.leave(r.workspacePath);
                     case INVITE_MEMBER, INVITE_ADMIN ->
                         r.send(
                                 "POST",

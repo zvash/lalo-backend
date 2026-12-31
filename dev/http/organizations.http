@@ -11,6 +11,10 @@ Idempotency-Key: {{idempotencyKey}}
 
 {"name": "Acme Design", "slug": "acme-design", "username": "olivia"}
 
+### List your workspaces. Copy workspaceId into http-client.env.json.
+GET {{baseUrl}}/v1/me/workspaces
+Authorization: Bearer {{token}}
+
 ### My organizations (USR-04)
 GET {{baseUrl}}/v1/orgs
 Authorization: Bearer {{token}}
@@ -20,7 +24,7 @@ GET {{baseUrl}}/v1/orgs/{{orgId}}
 Authorization: Bearer {{token}}
 
 ### List members
-GET {{baseUrl}}/v1/orgs/{{orgId}}/members
+GET {{baseUrl}}/v1/workspaces/{{workspaceId}}/members
 Authorization: Bearer {{token}}
 
 ### Update details
@@ -31,43 +35,43 @@ Content-Type: application/json
 {"description":"Design team"}
 
 ### Change another member's role after they join
-PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/{{userId}}
+PATCH {{baseUrl}}/v1/workspaces/{{workspaceId}}/members/{{userId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"role":"ADMIN"}
 
 ### Remove that member
-DELETE {{baseUrl}}/v1/orgs/{{orgId}}/members/{{userId}}
+DELETE {{baseUrl}}/v1/workspaces/{{workspaceId}}/members/{{userId}}
 Authorization: Bearer {{token}}
 
 ### Leave (409 LAST_OWNER for the only Owner)
-POST {{baseUrl}}/v1/orgs/{{orgId}}/leave
+POST {{baseUrl}}/v1/workspaces/{{workspaceId}}/leave
 Authorization: Bearer {{token}}
 
 ### Your names in this organization
-PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+PATCH {{baseUrl}}/v1/workspaces/{{workspaceId}}/members/me
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"nickname":"احمد"}
 
 ### Change your username
-PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+PATCH {{baseUrl}}/v1/workspaces/{{workspaceId}}/members/me
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"username":"olivia.new"}
 
 ### Clear your nickname
-PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+PATCH {{baseUrl}}/v1/workspaces/{{workspaceId}}/members/me
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"nickname":""}
 
 ### Expect 409 if Ines holds this username
-PATCH {{baseUrl}}/v1/orgs/{{orgId}}/members/me
+PATCH {{baseUrl}}/v1/workspaces/{{workspaceId}}/members/me
 Authorization: Bearer {{token}}
 Content-Type: application/json
 

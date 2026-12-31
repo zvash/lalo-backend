@@ -58,16 +58,17 @@ class RealtimeIsolationIT {
             shared.next("message.created");
             post(http, AHMED, w.b, b);
             shared.next("message.created");
-            http.send(MEHMET, "POST", "/v1/orgs/" + w.a + "/leave", null).expect(204);
-            http.send(OLIVIA, "DELETE", "/v1/orgs/" + w.a + "/members/" + w.id(SARA), null)
+            http.send(MEHMET, "POST", "/v1/workspaces/" + w.a + "/leave", null).expect(204);
+            http.send(OLIVIA, "DELETE", "/v1/workspaces/" + w.a + "/members/" + w.id(SARA), null)
                     .expect(204);
             for (var socket : List.of(shared, member))
-                assertThat(socket.next("membership.removed").get("orgId").asString())
+                assertThat(socket.next("membership.removed").get("workspaceId").asString())
                         .isEqualTo(w.a);
             post(http, OLIVIA, w.a, privateDm);
             owner.next("message.created");
             post(http, AHMED, w.b, b);
-            assertThat(shared.next("message.created").get("orgId").asString()).isEqualTo(w.b);
+            assertThat(shared.next("message.created").get("workspaceId").asString())
+                    .isEqualTo(w.b);
             for (var socket : List.of(shared, member, outsider, owner)) socket.quiet();
         }
     }
@@ -76,7 +77,7 @@ class RealtimeIsolationIT {
         http.send(
                         actor,
                         "POST",
-                        "/v1/orgs/" + org + "/conversations/" + dm + "/messages",
+                        "/v1/workspaces/" + org + "/conversations/" + dm + "/messages",
                         Map.of("clientMessageId", UUID.randomUUID(), "text", "private"))
                 .expect(201);
     }

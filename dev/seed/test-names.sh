@@ -2,6 +2,7 @@
 set -euo pipefail
 source <(sed -n '/^fail()/p; /^api_request()/,/^}/p; /^ensure_names()/,/^}/p' "$(dirname "$0")/seed.sh")
 org=test
+workspace=test
 API=http://localhost
 token() { echo test; }
 local_curl() {

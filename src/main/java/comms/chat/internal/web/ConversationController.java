@@ -34,6 +34,7 @@ class ConversationController {
     }
 
     @Operation(
+            operationId = "openDirectConversation",
             description =
                     "Returns your direct conversation or creates it. You can still open it after the other person leaves. Choosing yourself gives 400 VALIDATION_FAILED (SELF).")
     @ApiResponse(
@@ -65,6 +66,7 @@ class ConversationController {
     }
 
     @RequiresWorkspace(WorkspacePermission.CHAT_USE)
+    @Operation(operationId = "getConversation")
     @GetMapping("/v1/workspaces/{workspaceId}/conversations/{id}")
     ConversationResponse get(
             CurrentUser me,
@@ -75,6 +77,7 @@ class ConversationController {
     }
 
     @Operation(
+            operationId = "listConversations",
             description = "Your conversations, newest message first. Conversations without messages come last. "
                     + "New messages can move a conversation above your cursor. Refresh from the first page.") // Q4 b
     @RequiresWorkspace(WorkspacePermission.CHAT_USE)
@@ -102,6 +105,7 @@ class ConversationController {
     }
 
     @Operation(
+            operationId = "markConversationRead",
             description = "Marks messages up to lastReadSeq as read. Read state only moves forward. "
                     + "A value above lastSeq stores lastSeq. Only you can see your read state.")
     @RequiresWorkspace(WorkspacePermission.CHAT_USE)

@@ -32,7 +32,7 @@ import org.springframework.test.annotation.DirtiesContext;
 @Tag("isolation")
 @DisplayName("NFR-10 conversation isolation")
 class ConversationIsolationEngineIT {
-    static final String BASE = "GET /v1/probe/orgs/{orgId}/conversations",
+    static final String BASE = "GET /v1/probe/workspaces/{workspaceId}/conversations",
             LEAK = BASE.replace("/probe/", "/probe/leaky/");
     static final ById secure = new ById(BASE + "/{id}", EnumSet.allOf(Kind.class), null),
             broken = new ById(LEAK + "/{id}", Set.of(Kind.GROUP), null);
@@ -80,7 +80,7 @@ class ConversationIsolationEngineIT {
     void pages() {
         engine.unchanged(() -> engine.listing(list));
         assertThat(world.http()
-                        .get(Actor.OLIVIA, "/v1/probe/orgs/" + world.org() + "/conversations")
+                        .get(Actor.OLIVIA, "/v1/probe/workspaces/" + world.org() + "/conversations")
                         .at("/items/0/id")
                         .asString())
                 .isEqualTo(world.conversation(Kind.DIRECT).toString());

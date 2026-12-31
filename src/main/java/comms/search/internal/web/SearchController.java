@@ -38,7 +38,7 @@ class SearchController {
         this.messages = messages;
     }
 
-    @Operation(operationId = "searchMembers", summary = "Find members of this organization", description = """
+    @Operation(operationId = "searchMembers", summary = "Find members of this workspace", description = """
             Finds active members whose username, nickname or email address starts with the words in q (SRC-01). \
             Nicknames also match with small spelling errors (SRC-08). Only Owners and Admins get email addresses \
             and email highlights. Results never contain profile names (ORG-19).""")

@@ -174,13 +174,13 @@ ensure_dm() {
   second_token=$(token "$second")
   first_id=$(api_request "$first_token" me | jq -er .userId)
   second_id=$(api_request "$second_token" me | jq -er .userId)
-  response=$(include_status=true api_request "$first_token" "orgs/$org/conversations/direct" \
+  response=$(include_status=true api_request "$first_token" "workspaces/$workspace/conversations/direct" \
     -H 'Content-Type: application/json' -d "$(jq -cn --arg userId "$second_id" '{userId:$userId}')")
   status=${response%%$'\n'*}
   conversation=$(jq -er .id <<<"${response#*$'\n'}")
   if [[ $status == 201 ]]; then echo "$name ($set DM): created"; fi
 
-  route="orgs/$org/conversations/$conversation/messages"
+  route="workspaces/$workspace/conversations/$conversation/messages"
   last_id=$(seed_message_id "$set" 40)
   complete=$(seed_finished "$first_token" "$route" "$second_id" "$last_id")
   if [[ $complete == true ]]; then
@@ -209,7 +209,7 @@ ensure_group() {
   sara_id=$(api_request "$sara" me | jq -er .userId)
   mehmet_id=$(api_request "$mehmet" me | jq -er .userId)
   ines_id=$(api_request "$ines" me | jq -er .userId)
-  route="orgs/$org/conversations"
+  route="workspaces/$workspace/conversations"
   groups=$(pages "$sara" "$route?kind=GROUP" |
     jq -sc --arg id "$sara_id" '[.[] | select(.creatorId==$id and .name=="Release team")]')
   count=$(jq length <<<"$groups")
@@ -258,13 +258,13 @@ ensure_names() {
     echo "$username: nothing to do"
     return
   fi
-  api_request "$auth" "orgs/$org/members/me" -X PATCH -H 'Content-Type: application/json' -d "$body" >/dev/null
+  api_request "$auth" "workspaces/$workspace/members/me" -X PATCH -H 'Content-Type: application/json' -d "$body" >/dev/null
   echo "$username: updated membership names"
   changed=true
 }
 
 ensure_org() {
-  local account=$1 slug=$2 name=$3 owner org existing changed=false members invitations person
+  local account=$1 slug=$2 name=$3 owner org workspace existing changed=false members invitations person
   owner=$(token "$account")
   existing=$(pages "$owner" orgs | jq -c --arg slug "$slug" 'select(.slug==$slug)')
   if [[ -z $existing ]]; then
@@ -275,9 +275,10 @@ ensure_org() {
   fi
   [[ $(jq -r .role <<<"$existing") == OWNER ]] || fail "$name has a different owner. No roles were changed."
   org=$(jq -er .id <<<"$existing")
+  workspace=$(api_request "$owner" me/workspaces | jq -er --arg org "$org" --arg slug "$slug" '.[] | select(.orgId==$org and .slug==$slug) | .workspaceId')
   name=$(jq -er .name <<<"$existing")
   if [[ $slug == acme-design ]]; then
-    members=$(pages "$owner" "orgs/$org/members")
+    members=$(pages "$owner" "workspaces/$workspace/members")
     invitations=$(pages "$owner" "orgs/$org/invitations")
     ensure_member ahmed@acme.test ADMIN
     for person in sara mehmet ines; do ensure_member "$person@acme.test" MEMBER; done

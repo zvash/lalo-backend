@@ -9,6 +9,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.ALWAYS)
+@io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {"action", "actorUserId", "details", "id", "occurredAt", "targetId", "targetType"})
 record AuditEntryResponse(
         UUID id,
         Instant occurredAt,

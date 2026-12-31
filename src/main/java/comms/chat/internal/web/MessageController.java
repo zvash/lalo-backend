@@ -28,6 +28,7 @@ class MessageController {
     }
 
     @Operation(
+            operationId = "listMessages",
             description =
                     "Read messages newest first, or oldest first when afterSeq is set. Both bounds are exclusive. To fill a gap, advance afterSeq to the last returned sequence and keep beforeSeq fixed.")
     @RequiresWorkspace(WorkspacePermission.CHAT_USE)
@@ -47,6 +48,7 @@ class MessageController {
     }
 
     @Operation(
+            operationId = "sendMessage",
             description =
                     "Send plain text in UTF-8. Leave non-ASCII characters unescaped to stay within the request size limit. Reuse the clientMessageId to retrieve an earlier send, even if the new text differs.")
     @ApiResponse(responseCode = "201", description = "The new message.", useReturnTypeSchema = true)
@@ -87,6 +89,7 @@ class MessageController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @Operation(
+            operationId = "editMessage",
             description = "Changes the text of your own message. The same text rules as a send apply. "
                     + "Apps show the label \"edited\" when editedAt is set.")
     @RateLimited("message-send") // Q11 b
@@ -110,6 +113,7 @@ class MessageController {
     }
 
     @Operation(
+            operationId = "deleteMessage",
             description = "Deletes the text of your own message. The message keeps its place. "
                     + "Apps show \"This message was deleted\" when deletedAt is set.")
     @RateLimited("message-send") // Q11 b

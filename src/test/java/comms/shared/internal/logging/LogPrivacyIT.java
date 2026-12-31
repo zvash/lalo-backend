@@ -41,7 +41,7 @@ class LogPrivacyIT {
     private static final String GROUPS = "/v1/probe/groups";
     private static final String MESSAGES = "/v1/probe/messages";
     private static final String LIMITED = "/v1/probe/limited";
-    private static final String CONVERSATION = "/v1/probe/orgs/{orgId}/conversations/{id}";
+    private static final String CONVERSATION = "/v1/probe/workspaces/{workspaceId}/conversations/{id}";
     private static final JsonMapper JSON = new JsonMapper();
 
     @Nested

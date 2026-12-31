@@ -27,6 +27,7 @@ class InvitationController {
     }
 
     @Operation(
+            operationId = "inviteMembers",
             description =
                     "Invites 1 to 50 email addresses with one role. Active members and addresses with a "
                             + "pending invitation are skipped and reported. Only Owners may invite Admins. Other callers receive 403 FORBIDDEN.")
@@ -66,6 +67,7 @@ class InvitationController {
     }
 
     @RequiresOrg(OrgPermission.INVITATION_MANAGE)
+    @Operation(operationId = "listInvitations")
     @GetMapping("/v1/orgs/{orgId}/invitations")
     CursorPage<InvitationResponse> list(
             CurrentUser me,
@@ -76,6 +78,7 @@ class InvitationController {
     }
 
     @Operation(
+            operationId = "resendInvitation",
             description =
                     "Sends a new link. The old link stops working. Resending an Admin invitation also requires ADMIN_INVITE.")
     @RequiresOrg(OrgPermission.INVITATION_MANAGE)
@@ -128,6 +131,7 @@ class InvitationController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
+    @Operation(operationId = "revokeInvitation")
     @DeleteMapping("/v1/orgs/{orgId}/invitations/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> revoke(

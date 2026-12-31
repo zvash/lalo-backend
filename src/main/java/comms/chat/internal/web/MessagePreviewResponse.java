@@ -7,6 +7,20 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {
+            "createdAt",
+            "deletedAt",
+            "editedAt",
+            "id",
+            "kind",
+            "senderId",
+            "seq",
+            "system",
+            "text",
+            "textTruncated",
+            "version"
+        })
 record MessagePreviewResponse(
         UUID id,
         long seq,

@@ -46,6 +46,7 @@ public sealed interface IsolationCase {
     enum Check {
         PROFILE("GET /v1/me"),
         PATCH_PROFILE("PATCH /v1/me"),
+        MY_WORKSPACES("GET /v1/me/workspaces"),
         MY_ORGS("GET /v1/orgs"),
         TICKET("POST /v1/realtime/tickets"),
         SLUG_CONFLICT("POST /v1/orgs"),

@@ -42,11 +42,11 @@ export function setup() {
   const {api,issuer,local} = target(profile);
   const data = {api,run:crypto.randomUUID()};
   if (local) data.tokens = localTokens(issuer);
-  data.org = local ? request(data,0,'orgs').json('items').find(x=>x.slug==='acme-design').id : __ENV.LOAD_ORG;
+  data.workspaceId = local ? request(data,0,'me/workspaces').json().find(x=>x.slug==='acme-design').workspaceId : __ENV.LOAD_ORG;
   const pairs = p.pairs || Array.from({length:p.connections/(2*p.devices)},(_,i)=>[2*i,2*i+1]);
   data.pairs = pairs.map(([a,b])=>{
     const userId = request(data,b,'me').json('userId');
-    const dm = request(data,a,'orgs/'+data.org+'/conversations/direct',{userId}).json('id');
+    const dm = request(data,a,'workspaces/'+data.workspaceId+'/conversations/direct',{userId}).json('id');
     return [a,b,dm];
   });
   return data;
@@ -64,7 +64,7 @@ export function send(data) {
   // Constant arrival can schedule an iteration exactly on the end boundary.
   if (i >= total) return;
   const [a,,dm] = data.pairs[i%data.pairs.length];
-  const r = request(data,a,'orgs/'+data.org+'/conversations/'+dm+'/messages',{
+  const r = request(data,a,'workspaces/'+data.workspaceId+'/conversations/'+dm+'/messages',{
     clientMessageId:crypto.randomUUID(),text:['k6',data.run,i,Date.now()].join(' ')
   });
   if (r.status===201) sent.add(1);

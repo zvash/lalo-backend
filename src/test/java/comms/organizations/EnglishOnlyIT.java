@@ -23,7 +23,7 @@ class EnglishOnlyIT extends JoinNameFixture {
         assertThat(expect(r.get("/v1/me"), 200).get("locale").asString()).isEqualTo("fa-IR");
         var result = r.client
                 .patch()
-                .uri(r.path + "/members/me")
+                .uri(r.workspacePath + "/members/me")
                 .headers(h -> {
                     h.setBearerAuth(r.token);
                     h.set("Accept-Language", "fa-IR");

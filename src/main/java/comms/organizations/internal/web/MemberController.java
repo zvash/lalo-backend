@@ -40,6 +40,7 @@ class MemberController {
     }
 
     @Operation(
+            operationId = "listWorkspaceMembers",
             description =
                     "Member details require MEMBER_DETAILS_READ. Members see active users only. Owners and Admins see all statuses by default.")
     @ApiResponse(responseCode = "200", description = "Members in user ID order.", useReturnTypeSchema = true)
@@ -83,6 +84,7 @@ class MemberController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresWorkspace(WorkspacePermission.ROLE_CHANGE)
+    @Operation(operationId = "changeMemberRole")
     @PatchMapping(path = "/v1/workspaces/{workspaceId}/members/{userId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     MemberResponse changeRole(
             CurrentUser me,
@@ -109,6 +111,7 @@ class MemberController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresWorkspace(WorkspacePermission.MEMBER_REMOVE)
+    @Operation(operationId = "removeWorkspaceMember")
     @DeleteMapping("/v1/workspaces/{workspaceId}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> remove(
@@ -130,7 +133,7 @@ class MemberController {
                 java.util.List.of(new FieldViolation("userId", "INVALID_FORMAT", "Use the correct format.")));
     }
 
-    @ApiResponse(responseCode = "200", description = "Your names in this organization.", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Your names in this workspace.", useReturnTypeSchema = true)
     @ApiResponse(
             responseCode = "409",
             description = "USERNAME_TAKEN",
@@ -147,6 +150,7 @@ class MemberController {
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresWorkspace(WorkspacePermission.OWN_NAMES_UPDATE)
     @comms.shared.RateLimited("member-names")
+    @Operation(operationId = "updateOwnNames")
     @PatchMapping(path = "/v1/workspaces/{workspaceId}/members/me", consumes = MediaType.APPLICATION_JSON_VALUE)
     MemberNamesResponse updateOwnNames(
             CurrentUser me, @PathVariable UUID workspaceId, @Valid @RequestBody UpdateOwnNamesRequest request) {

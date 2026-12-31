@@ -66,9 +66,9 @@ union all select 'profile',case when user_id::text=? then (to_jsonb(p)-'display_
         var result = new TreeMap<String, String>();
         db.sql("""
                 select label, md5(string_agg(data, '|' order by data)) from (
-                select 'conversation' label,c::text data from chat.conversation c where org_id=:org
-                union all select 'conversation_member',m::text from chat.conversation_member m where org_id=:org
-                union all select 'message',msg::text from chat.message msg where org_id=:org
+                select 'conversation' label,c::text data from chat.conversation c where workspace_id=:org
+                union all select 'conversation_member',m::text from chat.conversation_member m where workspace_id=:org
+                union all select 'message',msg::text from chat.message msg where workspace_id=:org
                 ) rows group by label
                 """)
                 .param("org", org)

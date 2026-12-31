@@ -42,8 +42,8 @@ class LastOwnerConcurrencyIT {
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             Future<ResponseEntity<String>> first, second;
             try (var lock = new OrgLock(db, r.org)) {
-                first = pool.submit(() -> r.role(r.path, b.user, "MEMBER"));
-                second = pool.submit(() -> b.role(r.path, r.user, "MEMBER"));
+                first = pool.submit(() -> r.role(r.workspacePath, b.user, "MEMBER"));
+                second = pool.submit(() -> b.role(r.workspacePath, r.user, "MEMBER"));
                 org.awaitility.Awaitility.await().until(() -> fixture.db.LockWaits.count(db) == 2);
             }
             verifyPair(first.get(), second.get(), 200, 403, "FORBIDDEN");
@@ -93,17 +93,17 @@ class LastOwnerConcurrencyIT {
                     var first = pool.submit(() -> {
                         barrier.await();
                         return switch (operation) {
-                            case "demote" -> r.role(r.path, b.user, "ADMIN");
-                            case "remove" -> r.remove(r.path, b.user);
-                            default -> r.leave(r.path);
+                            case "demote" -> r.role(r.workspacePath, b.user, "ADMIN");
+                            case "remove" -> r.remove(r.workspacePath, b.user);
+                            default -> r.leave(r.workspacePath);
                         };
                     });
                     var second = pool.submit(() -> {
                         barrier.await();
                         return switch (operation) {
-                            case "leave" -> b.leave(r.path);
-                            case "remove" -> b.remove(r.path, r.user);
-                            default -> b.role(r.path, r.user, "ADMIN");
+                            case "leave" -> b.leave(r.workspacePath);
+                            case "remove" -> b.remove(r.workspacePath, r.user);
+                            default -> b.role(r.workspacePath, r.user, "ADMIN");
                         };
                     });
                     var x = first.get();

@@ -73,7 +73,9 @@ class GroupController {
             description = "The new group.",
             headers = @Header(name = "Location", schema = @Schema(type = "string")),
             useReturnTypeSchema = true)
-    @Operation(description = "Creates a group with you as the group creator and 1 or more other active members.")
+    @Operation(
+            operationId = "createGroup",
+            description = "Creates a group with you as the group creator and 1 or more other active members.")
     @RequiresWorkspace(WorkspacePermission.CHAT_USE)
     @Idempotent(replayAccess = GroupReplayAccess.class)
     @RateLimited("group-create")
@@ -100,6 +102,7 @@ class GroupController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
+    @Operation(operationId = "listGroupMembers")
     @GetMapping("/v1/workspaces/{workspaceId}/conversations/{id}/members")
     CursorPage<GroupMemberResponse> members(
             CurrentUser me,
@@ -119,7 +122,7 @@ class GroupController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @Operation(description = """
+    @Operation(operationId = "addGroupMembers", description = """
         Adds 1 to 50 active members of this workspace to the group. Every group member can add people.
         Added people can read the full history of the group, including messages from before they joined.
         Apps must warn the person before they send this request (GRP-06). People who are already in the
@@ -157,6 +160,7 @@ class GroupController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
+    @Operation(operationId = "removeGroupMember")
     @DeleteMapping("/v1/workspaces/{workspaceId}/conversations/{id}/members/{userId}")
     ResponseEntity<Void> remove(
             CurrentUser me,
@@ -181,6 +185,7 @@ class GroupController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
+    @Operation(operationId = "leaveGroup")
     @PostMapping("/v1/workspaces/{workspaceId}/conversations/{id}/leave")
     ResponseEntity<Void> leave(
             CurrentUser me,
@@ -199,6 +204,7 @@ class GroupController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
+    @Operation(operationId = "renameGroup")
     @PatchMapping(path = "/v1/workspaces/{workspaceId}/conversations/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     ConversationResponse rename(
             CurrentUser me,
