@@ -19,7 +19,7 @@ import tools.jackson.databind.JsonNode;
 
 class MemberSearchIT extends SearchFixture {
     String path() {
-        return "/v1/orgs/" + org.value() + "/search/members";
+        return "/v1/workspaces/" + org.value() + "/search/members";
     }
 
     JsonNode find(ChatRequests caller, String query) {
@@ -31,7 +31,7 @@ class MemberSearchIT extends SearchFixture {
     void index() {
         var response = b.client
                 .patch()
-                .uri("/v1/orgs/" + org.value() + "/members/me")
+                .uri("/v1/workspaces/" + org.value() + "/members/me")
                 .headers(h -> h.setBearerAuth(b.token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("username", "maria.k", "nickname", "Maria Mohammad René کتاب"))

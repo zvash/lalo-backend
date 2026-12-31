@@ -3,7 +3,7 @@ package comms.search.internal.query;
 import comms.shared.ApiException;
 import comms.shared.CursorCodec;
 import comms.shared.FieldViolation;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
@@ -47,23 +47,23 @@ class SearchCursors {
                 List.of(new FieldViolation("cursor", "INVALID_FORMAT", "Start the search again.")));
     }
 
-    String member(OrgId org, String text, MemberSortKey key) {
-        return codec.encode(
-                new MemberPosition(1, "members", org.value(), digest("members", text), key.score(), key.userId()));
+    String member(WorkspaceId workspace, String text, MemberSortKey key) {
+        return codec.encode(new MemberPosition(
+                1, "members", workspace.value(), digest("members", text), key.score(), key.userId()));
     }
 
-    MemberSortKey member(String cursor, OrgId org, String text) {
+    MemberSortKey member(String cursor, WorkspaceId workspace, String text) {
         var p = codec.decode(cursor, MemberPosition.class);
-        if (!p.orgId().equals(org.value()) || !p.query().equals(digest("members", text))) throw invalid();
+        if (!p.workspaceId().equals(workspace.value()) || !p.query().equals(digest("members", text))) throw invalid();
         return new MemberSortKey(p.score(), p.userId());
     }
 
-    String message(OrgId org, MessageSort sort, String digest, MessageSortKey key) {
+    String message(WorkspaceId workspace, MessageSort sort, String digest, MessageSortKey key) {
         return codec.encode(new MessagePosition(
                 1,
                 "messages",
                 sort.name().toLowerCase(Locale.ROOT),
-                org.value(),
+                workspace.value(),
                 digest,
                 key.score(),
                 key.createdAt(),
@@ -75,14 +75,14 @@ class SearchCursors {
             int v,
             String kind,
             String sort,
-            UUID orgId,
+            UUID workspaceId,
             String query,
             JsonNode score,
             long createdAt,
             UUID conversationId,
             long seq) {}
 
-    MessageSortKey message(String cursor, OrgId org, MessageSort sort, String digest) {
+    MessageSortKey message(String cursor, WorkspaceId workspace, MessageSort sort, String digest) {
         var wire = codec.decode(cursor, WirePosition.class);
         if (!wire.score().isNull() && !wire.score().isNumber()) throw invalid();
         try {
@@ -90,13 +90,13 @@ class SearchCursors {
                     wire.v(),
                     wire.kind(),
                     wire.sort(),
-                    wire.orgId(),
+                    wire.workspaceId(),
                     wire.query(),
                     wire.score().isNull() ? null : wire.score().asDouble(),
                     wire.createdAt(),
                     wire.conversationId(),
                     wire.seq());
-            if (!org.value().equals(p.orgId())
+            if (!workspace.value().equals(p.workspaceId())
                     || !sort.name().toLowerCase(Locale.ROOT).equals(p.sort())
                     || !digest.equals(p.query())) throw invalid();
             return new MessageSortKey(p.score(), p.createdAt(), p.conversationId(), p.seq());

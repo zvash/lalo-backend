@@ -36,7 +36,7 @@ class FanoutScriptIT {
             throws Exception {
         var a = new UserId(UUID.randomUUID());
         var b = new UserId(UUID.randomUUID());
-        var org = new OrgId(UUID.randomUUID());
+        var org = new WorkspaceId(UUID.randomUUID());
         var dm = new ConversationId(UUID.randomUUID());
         var people = List.of(a, b);
         var now = Instant.now();

@@ -86,7 +86,7 @@ class ConversationSummaryIT extends SendFixture {
         assertThat(detail().get("otherUser").toString()).doesNotContain("Updated", "displayName");
         b.client
                 .patch()
-                .uri("/v1/orgs/" + org.value() + "/members/me")
+                .uri("/v1/workspaces/" + org.value() + "/members/me")
                 .headers(h -> h.setBearerAuth(b.token))
                 .body(Map.of("nickname", "Chosen"))
                 .retrieve()

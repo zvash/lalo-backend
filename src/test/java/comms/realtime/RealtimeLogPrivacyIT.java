@@ -35,8 +35,8 @@ class RealtimeLogPrivacyIT {
             String secret = "ChatCanary" + UUID.randomUUID();
             int start = output.getAll().length();
             var creator = new OrgRequests(port);
-            rows.put(sender.org, creator.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
-            var base = ChatRequests.path(sender.org);
+            rows.put(sender.workspace, creator.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+            var base = ChatRequests.path(sender.workspace);
             String path;
             var ticket = RealtimeClient.ticket(port, sender.token);
             try (var client = new RealtimeClient(port, ticket)) {
@@ -51,16 +51,16 @@ class RealtimeLogPrivacyIT {
                 client.next("conversation.updated");
                 var id = send(secret);
                 client.next("message.created");
-                expect(sender.edit(sender.org, dm, id, Map.of("text", secret + "edit")), 200);
+                expect(sender.edit(sender.workspace, dm, id, Map.of("text", secret + "edit")), 200);
                 client.next("message.updated");
-                expect(sender.deleteMessage(sender.org, dm, id), 200);
+                expect(sender.deleteMessage(sender.workspace, dm, id), 200);
                 client.next("message.deleted");
             }
             valkey.stop();
             expect(creator.patch(path, Map.of("name", secret + "failed")), 200);
             var id = send(secret);
-            expect(sender.edit(sender.org, dm, id, Map.of("text", secret + "edit")), 200);
-            expect(sender.deleteMessage(sender.org, dm, id), 200);
+            expect(sender.edit(sender.workspace, dm, id, Map.of("text", secret + "edit")), 200);
+            expect(sender.deleteMessage(sender.workspace, dm, id), 200);
             failed(4);
             await().until(() -> output.getAll()
                             .substring(start)

@@ -29,13 +29,13 @@ class ConversationAccessIT {
     ConversationLock lock;
 
     @Autowired
-    OrgScope scope;
+    WorkspaceScope scope;
 
     @Autowired
     TransactionTemplate tx;
 
-    private final OrgId org = new OrgId(UUID.randomUUID());
-    private final OrgId other = new OrgId(UUID.randomUUID());
+    private final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
+    private final WorkspaceId other = new WorkspaceId(UUID.randomUUID());
     private final UserId user = new UserId(UUID.randomUUID());
 
     @BeforeEach

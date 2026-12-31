@@ -1,17 +1,17 @@
 package comms.search.internal.query;
 
 import comms.organizations.MemberDirectory;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
 record SearchPeople(MemberDirectory directory) {
-    List<MessageResults.Person> resolve(OrgId org, List<UserId> ids) {
+    List<MessageResults.Person> resolve(WorkspaceId workspace, List<UserId> ids) {
         if (ids.isEmpty()) return List.of();
-        var active = directory.activeMembers(org, ids);
-        var names = directory.memberNames(org, active);
+        var active = directory.activeMembers(workspace, ids);
+        var names = directory.memberNames(workspace, active);
         return ids.stream()
                 .map(id -> {
                     var name = names.get(id);

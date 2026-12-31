@@ -57,11 +57,12 @@ class OrganizationIdentityIT {
                         Map.of("slug", OrgRequests.slug(), "name", "Company", "username", "owner"),
                         UUID.randomUUID()),
                 201));
-        var org = new comms.shared.OrgId(UUID.fromString(created.get("id").asString()));
-        var base = "/v1/orgs/" + org.value();
+        var org = new comms.shared.WorkspaceId(UUID.fromString(created.get("id").asString()));
+        var base = "/v1/workspaces/" + org.value();
         for (var user : List.of(b, c)) {
-            var id = offers.create(org, a.user, user.token.substring(5) + "@probe.test", "MEMBER");
-            var path = offers.path(org, id);
+            var id = offers.create(
+                    new comms.shared.OrgId(org.value()), a.user, user.token.substring(5) + "@probe.test", "MEMBER");
+            var path = offers.path(new comms.shared.OrgId(org.value()), id);
             assertThat(expect(user.get(path), 200).get("inviterName").asString())
                     .startsWith("DisplayCanary");
             scan(expect(

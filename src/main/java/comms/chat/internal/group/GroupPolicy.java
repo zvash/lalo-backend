@@ -2,7 +2,7 @@ package comms.chat.internal.group;
 
 import org.jspecify.annotations.Nullable;
 
-/** PRD 8.1. Run inside the transaction after the conversation lock. Takes no organization role (GRP-16). */
+/** PRD 8.1. Run inside the transaction after the conversation lock. Takes no workspace role (GRP-16). */
 final class GroupPolicy {
     enum Decision {
         ALLOWED,

@@ -16,7 +16,7 @@ public sealed interface ConversationCase {
         NEVER_JOINED,
         LEFT_GROUP,
         REMOVED_FROM_GROUP,
-        LEFT_ORGANIZATION,
+        LEFT_WORKSPACE,
         REJOINED_BEFORE_CLEANUP
     }
 

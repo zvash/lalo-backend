@@ -2,7 +2,7 @@ package comms.realtime.internal.fanout;
 
 import comms.realtime.internal.envelope.Envelope;
 import comms.realtime.internal.envelope.EventType;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.UUID;
@@ -10,11 +10,11 @@ import org.springframework.web.socket.TextMessage;
 import tools.jackson.databind.ObjectMapper;
 
 /** Only the header is decoded on the subscriber thread. The payload is shared across devices. */
-public record ChannelFrame(EventType type, OrgId orgId, Instant sourceTime, TextMessage payload) {
-    private record Header(int v, String kind, EventType type, UUID orgId, Instant sourceTime) {}
+public record ChannelFrame(EventType type, WorkspaceId workspaceId, Instant sourceTime, TextMessage payload) {
+    private record Header(int v, String kind, EventType type, UUID workspaceId, Instant sourceTime) {}
 
     static String encode(ObjectMapper json, EventType type, Envelope<?> event) {
-        var header = new Header(1, "event", type, event.orgId(), event.occurredAt());
+        var header = new Header(1, "event", type, event.workspaceId(), event.occurredAt());
         return json.writeValueAsString(header) + "\n" + json.writeValueAsString(event);
     }
 
@@ -27,11 +27,11 @@ public record ChannelFrame(EventType type, OrgId orgId, Instant sourceTime, Text
         if (header.v != 1
                 || !"event".equals(header.kind)
                 || header.type == null
-                || header.orgId == null
+                || header.workspaceId == null
                 || header.sourceTime == null) throw new IllegalArgumentException("Invalid event header");
         return new ChannelFrame(
                 header.type,
-                new OrgId(header.orgId),
+                new WorkspaceId(header.workspaceId),
                 header.sourceTime,
                 new TextMessage(Arrays.copyOfRange(bytes, end + 1, bytes.length)));
     }

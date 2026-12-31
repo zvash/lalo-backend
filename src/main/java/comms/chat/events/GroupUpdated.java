@@ -1,14 +1,14 @@
 package comms.chat.events;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import java.util.Objects;
 
 public record GroupUpdated(
         ConversationId conversationId,
-        OrgId orgId,
+        WorkspaceId workspaceId,
         String name,
         UserId creatorId,
         List<UserId> memberIds,
@@ -16,7 +16,7 @@ public record GroupUpdated(
         int memberCount) {
     public GroupUpdated {
         Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(orgId);
+        Objects.requireNonNull(workspaceId);
         if (memberCount < memberIds.size() || memberCount == 0)
             throw new IllegalArgumentException("Invalid group member count");
         memberIds = List.copyOf(memberIds);

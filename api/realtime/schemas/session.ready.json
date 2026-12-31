@@ -4,7 +4,7 @@
   "required": [
     "type",
     "eventId",
-    "orgId",
+    "workspaceId",
     "occurredAt",
     "data"
   ],
@@ -16,7 +16,7 @@
       "type": "string",
       "format": "uuid"
     },
-    "orgId": {
+    "workspaceId": {
       "const": null
     },
     "occurredAt": {
@@ -27,7 +27,7 @@
       "type": "object",
       "required": [
         "heartbeatIntervalMs",
-        "organizationIds"
+        "workspaceIds"
       ],
       "properties": {
         "heartbeatIntervalMs": {
@@ -35,7 +35,7 @@
           "minimum": 1,
           "maximum": 9223372036854775807
         },
-        "organizationIds": {
+        "workspaceIds": {
           "type": "array",
           "items": {
             "type": "string",

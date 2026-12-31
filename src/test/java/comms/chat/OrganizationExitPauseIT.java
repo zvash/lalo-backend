@@ -62,7 +62,7 @@ class OrganizationExitPauseIT extends GroupFixture {
             for (var id : List.of(first, second)) {
                 assertThat(events.departures(id)).hasSize(1);
                 assertThat(events.departures(id).getFirst().reason().name())
-                        .isEqualTo(!remove && id.equals(second) ? "REMOVED_BY_CREATOR" : "LEFT_ORGANIZATION");
+                        .isEqualTo(!remove && id.equals(second) ? "REMOVED_BY_CREATOR" : "LEFT_WORKSPACE");
             }
         }
     }

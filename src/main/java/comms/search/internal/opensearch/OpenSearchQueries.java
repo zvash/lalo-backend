@@ -15,8 +15,8 @@ import comms.search.internal.query.MessageSortKey;
 import comms.search.internal.query.SearchQueries;
 import comms.search.internal.query.TextPart;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -75,7 +75,7 @@ class OpenSearchQueries implements SearchQueries {
     static SearchRequest messageRequest(MessageQuery q) {
         return SearchRequest.of(s -> {
             s.index(IndexKind.MESSAGES.alias())
-                    .routing(q.org().value().toString()) // one shard (TRD 11.2)
+                    .routing(q.workspace().value().toString()) // one shard (TRD 11.2)
                     .preference(q.caller().value().toString()) // same shard copy for every page (F2)
                     .size(q.limit() + 1)
                     .trackTotalHits(t -> t.enabled(false))
@@ -96,7 +96,7 @@ class OpenSearchQueries implements SearchQueries {
     /** TRD 8.9 step 5 and ADR-020: both filters on every message query. Clients cannot remove them. */
     static List<Query> messageFilters(MessageQuery q) {
         var filters = new ArrayList<Query>();
-        filters.add(term("org_id", q.org().value().toString()));
+        filters.add(term("workspace_id", q.workspace().value().toString()));
         filters.add(Query.of(f -> f.terms(t -> t.field("conversation_id")
                 .terms(v -> v.value(q.conversations().stream()
                         .map(id -> FieldValue.of(id.value().toString()))
@@ -253,16 +253,17 @@ class OpenSearchQueries implements SearchQueries {
                 match("email.prefix", text, 1f))); // SRC-01: every member may match email
         var fields = new ArrayList<>(List.of("user_id", "username", "nickname"));
         if (q.withEmail()) fields.add("email"); // TRD 11.3: Members never get email
-        String org = q.org().value().toString();
+        String workspace = q.workspace().value().toString();
         return SearchRequest.of(s -> {
             s.index(IndexKind.MEMBERS.alias())
-                    .routing(org)
+                    .routing(workspace)
                     .preference(q.caller().value().toString())
                     .size(q.limit() + 1)
                     .trackTotalHits(t -> t.enabled(false))
                     .source(src -> src.filter(f -> f.includes(fields)))
-                    .query(query -> query.bool(
-                            b -> b.filter(term("org_id", org)).should(should).minimumShouldMatch("1")))
+                    .query(query -> query.bool(b -> b.filter(term("workspace_id", workspace))
+                            .should(should)
+                            .minimumShouldMatch("1")))
                     .sort(order("_score", SortOrder.Desc), order("user_id", SortOrder.Asc))
                     .highlight(h -> {
                         h.preTags("\u2060" + START).postTags(END + "\u2060");
@@ -281,15 +282,15 @@ class OpenSearchQueries implements SearchQueries {
     }
 
     @Override
-    public Optional<UserId> memberByUsername(OrgId org, String username) {
-        String id = org.value().toString();
+    public Optional<UserId> memberByUsername(WorkspaceId workspace, String username) {
+        String id = workspace.value().toString();
         var request = SearchRequest.of(s -> s.index(IndexKind.MEMBERS.alias())
                 .routing(id)
                 .size(1)
                 .trackTotalHits(t -> t.enabled(false))
                 .source(src -> src.filter(f -> f.includes("user_id")))
                 .query(query -> query.bool(
-                        b -> b.filter(term("org_id", id), term("username", username.toLowerCase(Locale.ROOT))))));
+                        b -> b.filter(term("workspace_id", id), term("username", username.toLowerCase(Locale.ROOT))))));
         return search(request, MemberSource.class).stream()
                 .findFirst()
                 .map(hit -> new UserId(hit.source().user_id()));

@@ -29,9 +29,9 @@ class DelayedMembershipIT {
         var owner = new OrgRequests(port);
         var sender = new ChatRequests(port);
         var peer = new OrgRequests(port);
-        rows.put(owner.org, owner.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
-        rows.put(owner.org, sender.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
-        rows.put(owner.org, peer.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        rows.put(owner.workspace, owner.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
+        rows.put(owner.workspace, sender.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        rows.put(owner.workspace, peer.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
         var message = new CountDownLatch(1);
         var removal = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -40,8 +40,9 @@ class DelayedMembershipIT {
                 var second = new RealtimeClient(port, RealtimeClient.ticket(port, peer.token))) {
             first.ready();
             second.ready();
-            var dm = UUID.fromString(
-                    expect(sender.direct(owner.org, peer.user), 201).get("id").asString());
+            var dm = UUID.fromString(expect(sender.direct(owner.workspace, peer.user), 201)
+                    .get("id")
+                    .asString());
             first.next("conversation.created");
             second.next("conversation.created");
             doAnswer(call -> {
@@ -63,7 +64,9 @@ class DelayedMembershipIT {
                     .when(fanout)
                     .control(any(), any());
             try {
-                expect(sender.send(owner.org, dm, Map.of("clientMessageId", UUID.randomUUID(), "text", "held")), 201);
+                expect(
+                        sender.send(owner.workspace, dm, Map.of("clientMessageId", UUID.randomUUID(), "text", "held")),
+                        201);
                 assertThat(message.await(3, TimeUnit.SECONDS)).isTrue();
                 long start = System.nanoTime();
                 expect(owner.remove(owner.path, peer.user), 204);

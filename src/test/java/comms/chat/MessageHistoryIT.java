@@ -107,7 +107,7 @@ class MessageHistoryIT extends SendFixture {
         assertPage(a, "?limit=1", true, 2L);
         assertThat(a.client
                         .post()
-                        .uri("/v1/orgs/" + org.value() + "/leave")
+                        .uri("/v1/workspaces/" + org.value() + "/leave")
                         .headers(h -> h.setBearerAuth(a.token))
                         .retrieve()
                         .toBodilessEntity()
@@ -127,8 +127,8 @@ class MessageHistoryIT extends SendFixture {
         for (var caller : List.of(member, admin)) {
             assertHidden(caller, url(dm));
         }
-        rows.put(b.org, a.user, OWNER, ACTIVE);
-        var foreignPath = path(b.org);
+        rows.put(b.workspace, a.user, OWNER, ACTIVE);
+        var foreignPath = path(b.workspace);
         assertThat(problem(a.get(foreignPath + dm + "/messages"), 404, "CONVERSATION_NOT_FOUND"))
                 .isEqualTo(
                         problem(a.get(foreignPath + UUID.randomUUID() + "/messages"), 404, "CONVERSATION_NOT_FOUND"));

@@ -11,10 +11,10 @@ import comms.shared.CursorQuery;
 import comms.shared.FieldViolation;
 import comms.shared.Idempotent;
 import comms.shared.NotIdempotent;
-import comms.shared.OrgId;
 import comms.shared.RateLimited;
 import comms.shared.RateLimiter;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -77,15 +77,17 @@ class GroupController {
     @RequiresPermission(Permission.CHAT_USE)
     @Idempotent(replayAccess = GroupReplayAccess.class)
     @RateLimited("group-create")
-    @PostMapping(path = "/v1/orgs/{orgId}/conversations/groups", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            path = "/v1/workspaces/{workspaceId}/conversations/groups",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<ConversationResponse> create(
-            CurrentUser me, @PathVariable UUID orgId, @Valid @RequestBody CreateGroupRequest request) {
+            CurrentUser me, @PathVariable UUID workspaceId, @Valid @RequestBody CreateGroupRequest request) {
         var body = ConversationResponse.of(groups.create(
-                new OrgId(orgId),
+                new WorkspaceId(workspaceId),
                 me.userId(),
                 request.name(),
                 validateIds("memberIds", request.memberIds(), me.userId())));
-        return ResponseEntity.created(URI.create("/v1/orgs/" + orgId + "/conversations/" + body.id()))
+        return ResponseEntity.created(URI.create("/v1/workspaces/" + workspaceId + "/conversations/" + body.id()))
                 .body(body);
     }
 
@@ -98,13 +100,13 @@ class GroupController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
-    @GetMapping("/v1/orgs/{orgId}/conversations/{id}/members")
+    @GetMapping("/v1/workspaces/{workspaceId}/conversations/{id}/members")
     CursorPage<GroupMemberResponse> members(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @ParameterObject @Valid CursorQuery query) {
-        var page = listing.page(new OrgId(orgId), me.userId(), ConversationIds.parse(id), query);
+        var page = listing.page(new WorkspaceId(workspaceId), me.userId(), ConversationIds.parse(id), query);
         return new CursorPage<>(
                 page.items().stream().map(GroupMemberResponse::of).toList(), page.nextCursor());
     }
@@ -118,7 +120,7 @@ class GroupController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @Operation(description = """
-        Adds 1 to 50 active members of this organization to the group. Every group member can add people.
+        Adds 1 to 50 active members of this workspace to the group. Every group member can add people.
         Added people can read the full history of the group, including messages from before they joined.
         Apps must warn the person before they send this request (GRP-06). People who are already in the
         group are listed in alreadyMembers and are not added again. Only the group creator can add back a
@@ -127,11 +129,13 @@ class GroupController {
     @RequiresPermission(Permission.CHAT_USE)
     @Idempotent(replayAccess = GroupReplayAccess.class)
     @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
-    @PostMapping(path = "/v1/orgs/{orgId}/conversations/{id}/members", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            path = "/v1/workspaces/{workspaceId}/conversations/{id}/members",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
     AddMembersResponse add(
             CurrentUser me,
             java.security.Principal principal,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @Valid @RequestBody AddMembersRequest request) {
         var conversation = ConversationIds.parse(id);
@@ -141,7 +145,7 @@ class GroupController {
                 "group-add",
                 RateLimiter.userSubject(principal),
                 request.userIds().size());
-        return AddMembersResponse.of(groups.add(new OrgId(orgId), me.userId(), conversation, ids));
+        return AddMembersResponse.of(groups.add(new WorkspaceId(workspaceId), me.userId(), conversation, ids));
     }
 
     @RequiresPermission(Permission.CHAT_USE)
@@ -153,14 +157,14 @@ class GroupController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @DeleteMapping("/v1/orgs/{orgId}/conversations/{id}/members/{userId}")
+    @DeleteMapping("/v1/workspaces/{workspaceId}/conversations/{id}/members/{userId}")
     ResponseEntity<Void> remove(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId) {
         groups.remove(
-                new OrgId(orgId),
+                new WorkspaceId(workspaceId),
                 me.userId(),
                 ConversationIds.parse(id),
                 new UserId(ConversationIds.parse(userId, "userId")));
@@ -177,12 +181,12 @@ class GroupController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @PostMapping("/v1/orgs/{orgId}/conversations/{id}/leave")
+    @PostMapping("/v1/workspaces/{workspaceId}/conversations/{id}/leave")
     ResponseEntity<Void> leave(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id) {
-        groups.leave(new OrgId(orgId), me.userId(), ConversationIds.parse(id));
+        groups.leave(new WorkspaceId(workspaceId), me.userId(), ConversationIds.parse(id));
         return ResponseEntity.noContent().build();
     }
 
@@ -195,13 +199,13 @@ class GroupController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @ApiResponse(responseCode = "200", description = "Success.", useReturnTypeSchema = true)
-    @PatchMapping(path = "/v1/orgs/{orgId}/conversations/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PatchMapping(path = "/v1/workspaces/{workspaceId}/conversations/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     ConversationResponse rename(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @Valid @RequestBody RenameGroupRequest request) {
         return ConversationResponse.of(
-                groups.rename(new OrgId(orgId), me.userId(), ConversationIds.parse(id), request.name()));
+                groups.rename(new WorkspaceId(workspaceId), me.userId(), ConversationIds.parse(id), request.name()));
     }
 }

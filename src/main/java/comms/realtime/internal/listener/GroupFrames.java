@@ -13,7 +13,7 @@ record GroupFrames(Envelopes envelopes) {
         return List.of(
                 new Frame(envelopes.created(event), event.memberIds()),
                 new Frame(
-                        envelopes.systemPosted(event.orgId(), event.conversationId(), event.systemMessage()),
+                        envelopes.systemPosted(event.workspaceId(), event.conversationId(), event.systemMessage()),
                         event.memberIds()));
     }
 
@@ -24,7 +24,7 @@ record GroupFrames(Envelopes envelopes) {
         return List.of(
                 new Frame(envelopes.joined(event), event.addedUserIds()),
                 new Frame(
-                        envelopes.systemPosted(event.orgId(), event.conversationId(), event.systemMessage()),
+                        envelopes.systemPosted(event.workspaceId(), event.conversationId(), event.systemMessage()),
                         event.memberIds()),
                 new Frame(envelopes.updated(event), existing));
     }
@@ -35,7 +35,7 @@ record GroupFrames(Envelopes envelopes) {
         if (event.memberCount() == 0) return frames;
         for (var message : event.systemMessages())
             frames.add(new Frame(
-                    envelopes.systemPosted(event.orgId(), event.conversationId(), message), event.memberIds()));
+                    envelopes.systemPosted(event.workspaceId(), event.conversationId(), message), event.memberIds()));
         frames.add(new Frame(envelopes.updated(event), event.memberIds()));
         return frames;
     }
@@ -43,7 +43,7 @@ record GroupFrames(Envelopes envelopes) {
     List<Frame> updated(GroupUpdated event) {
         return List.of(
                 new Frame(
-                        envelopes.systemPosted(event.orgId(), event.conversationId(), event.systemMessage()),
+                        envelopes.systemPosted(event.workspaceId(), event.conversationId(), event.systemMessage()),
                         event.memberIds()),
                 new Frame(envelopes.updated(event), event.memberIds()));
     }

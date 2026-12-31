@@ -30,13 +30,15 @@ class MembershipEventsListener {
                     case ACCOUNT_DELETED -> "accountDeleted";
                 };
         fanout.control(
-                event.userId(), new MembershipFrame(event.orgId().value(), ids.generateId(), clock.instant(), reason));
+                event.userId(),
+                new MembershipFrame(event.workspaceId().value(), ids.generateId(), clock.instant(), reason));
     }
 
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "realtime.member-joined")
     void joined(MemberJoined event) {
         fanout.control(
-                event.userId(), new MembershipFrame(event.orgId().value(), ids.generateId(), clock.instant(), null));
+                event.userId(),
+                new MembershipFrame(event.workspaceId().value(), ids.generateId(), clock.instant(), null));
     }
 }

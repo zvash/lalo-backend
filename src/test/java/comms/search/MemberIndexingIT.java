@@ -19,7 +19,7 @@ import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 
 class MemberIndexingIT extends SearchFixture {
-    private JsonNode document(OrgId organization, UserId user) {
+    private JsonNode document(WorkspaceId organization, UserId user) {
         return engine.document(MEMBERS, organization, SearchEngine.member(organization, user));
     }
 
@@ -27,7 +27,7 @@ class MemberIndexingIT extends SearchFixture {
         body(
                 b.client
                         .patch()
-                        .uri("/v1/orgs/" + org.value() + "/members/me")
+                        .uri("/v1/workspaces/" + org.value() + "/members/me")
                         .headers(headers -> headers.setBearerAuth(b.token))
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("username", username, "nickname", nickname))
@@ -44,7 +44,8 @@ class MemberIndexingIT extends SearchFixture {
                 .equals(document(org, b.user).at("/_source/username").asString("")));
         var source = document(org, b.user).get("_source");
         assertThat(source.propertyNames())
-                .containsExactlyInAnyOrder("org_id", "user_id", "role", "username", "nickname", "email", "joined_at");
+                .containsExactlyInAnyOrder(
+                        "workspace_id", "user_id", "role", "username", "nickname", "email", "joined_at");
         assertThat(source.get("nickname").asString()).isEqualTo("محمد");
         assertThat(source.toString()).doesNotContain("Fixture User", "Canary Name", "Local User");
 
@@ -80,7 +81,7 @@ class MemberIndexingIT extends SearchFixture {
     @Test
     @DisplayName("SRC-10: a new email reaches every organization of the person")
     void email() {
-        var second = new OrgId(UUID.randomUUID());
+        var second = new WorkspaceId(UUID.randomUUID());
         rows.put(second, b.user, MEMBER, ACTIVE);
         var email = "new-" + UUID.randomUUID() + "@fixture.test";
         owner.sql("update org.user_profile set email=? where user_id=?")
@@ -118,7 +119,7 @@ class MemberIndexingIT extends SearchFixture {
         var message = send("Purged");
         awaitFound(message);
         probe.publish(new MemberJoined(org, a.user, MemberRole.OWNER));
-        var other = new OrgId(UUID.randomUUID());
+        var other = new WorkspaceId(UUID.randomUUID());
         rows.put(other, a.user, OWNER, ACTIVE);
         probe.publish(new MemberJoined(other, a.user, MemberRole.OWNER));
         awaitIndexed();

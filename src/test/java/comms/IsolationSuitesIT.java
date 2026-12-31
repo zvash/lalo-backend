@@ -66,7 +66,7 @@ class IsolationSuitesIT {
         void rejoinedOutsiders(@Autowired comms.chat.ExitCleanupHold hold) {
             var engine = new ConversationIsolationEngine(chat, doc);
             for (var role : java.util.List.of(
-                    ConversationCase.Outsider.LEFT_ORGANIZATION, ConversationCase.Outsider.REJOINED_BEFORE_CLEANUP)) {
+                    ConversationCase.Outsider.LEFT_WORKSPACE, ConversationCase.Outsider.REJOINED_BEFORE_CLEANUP)) {
                 try {
                     if (role == ConversationCase.Outsider.REJOINED_BEFORE_CLEANUP) hold.fail();
                     engine.replay(chat.rejoin(role));

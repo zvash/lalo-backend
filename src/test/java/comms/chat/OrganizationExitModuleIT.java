@@ -44,7 +44,7 @@ class OrganizationExitModuleIT {
     @Autowired
     TransactionTemplate tx;
 
-    final OrgId org = new OrgId(UUID.randomUUID());
+    final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     final UserId a = new UserId(UUID.randomUUID()), b = new UserId(UUID.randomUUID());
 
     @BeforeEach
@@ -76,13 +76,13 @@ class OrganizationExitModuleIT {
                 .containsExactlyElementsOf(ids);
         for (var e : events.ofType(GroupMembersRemoved.class)) {
             assertThat(e.actorId()).isNull();
-            assertThat(e.reason()).isEqualTo(GroupRemovalReason.LEFT_ORGANIZATION);
+            assertThat(e.reason()).isEqualTo(GroupRemovalReason.LEFT_WORKSPACE);
             assertThat(e.memberIds()).containsExactly(b);
             assertThat(e.creatorId()).isEqualTo(b);
             assertThat(e.memberCount()).isOne();
             assertThat(e.systemMessages())
                     .extracting(SystemMessage::type)
-                    .containsExactly(SystemEventType.MEMBER_LEFT_ORGANIZATION, SystemEventType.CREATOR_CHANGED);
+                    .containsExactly(SystemEventType.MEMBER_LEFT_WORKSPACE, SystemEventType.CREATOR_CHANGED);
         }
     }
 
@@ -118,7 +118,7 @@ class OrganizationExitModuleIT {
     }
 
     @Test
-    void concurrentClosure(@Autowired comms.chat.internal.store.OrgScope scope) throws Exception {
+    void concurrentClosure(@Autowired comms.chat.internal.store.WorkspaceScope scope) throws Exception {
         var id = create();
         groups.leave(org, b, id);
         var event = exit(RemovalReason.LEFT);

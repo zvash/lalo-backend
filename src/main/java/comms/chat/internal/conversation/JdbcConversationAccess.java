@@ -2,10 +2,10 @@ package comms.chat.internal.conversation;
 
 import comms.chat.ConversationAccess;
 import comms.chat.internal.store.ConversationMemberRepository;
-import comms.chat.internal.store.OrgScope;
+import comms.chat.internal.store.WorkspaceScope;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,29 +13,29 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
 class JdbcConversationAccess implements ConversationAccess {
-    private final OrgScope scope;
+    private final WorkspaceScope scope;
     private final ConversationMemberRepository members;
 
-    JdbcConversationAccess(OrgScope scope, ConversationMemberRepository members) {
+    JdbcConversationAccess(WorkspaceScope scope, ConversationMemberRepository members) {
         this.scope = scope;
         this.members = members;
     }
 
     @Override
-    public List<ConversationId> activeConversationIds(OrgId org, UserId user) {
-        scope.enter(org);
-        return members.activeConversationIds(org, user);
+    public List<ConversationId> activeConversationIds(WorkspaceId workspace, UserId user) {
+        scope.enter(workspace);
+        return members.activeConversationIds(workspace, user);
     }
 
     @Override
-    public java.util.Optional<ConversationId> directConversationId(OrgId org, UserId user, UserId other) {
-        scope.enter(org);
-        return members.directConversationId(org, user, other);
+    public java.util.Optional<ConversationId> directConversationId(WorkspaceId workspace, UserId user, UserId other) {
+        scope.enter(workspace);
+        return members.directConversationId(workspace, user, other);
     }
 
     @Override
-    public boolean isParticipant(OrgId org, UserId user, ConversationId id) {
-        scope.enter(org);
-        return members.isParticipant(org, user, id);
+    public boolean isParticipant(WorkspaceId workspace, UserId user, ConversationId id) {
+        scope.enter(workspace);
+        return members.isParticipant(workspace, user, id);
     }
 }

@@ -66,7 +66,8 @@ public final class ConversationIsolationEngine {
 
     public void search(Search c) {
         var chat = (ChatConversationWorld) w;
-        var path = doc.get(c.key()).path().replace("{orgId}", w.org().toString()) + "?q=\"" + chat.phrase() + "\"";
+        var path =
+                doc.get(c.key()).path().replace("{workspaceId}", w.org().toString()) + "?q=\"" + chat.phrase() + "\"";
         for (var kind : List.of(Kind.DIRECT, Kind.GROUP)) {
             var id = w.conversation(kind).toString();
             org.awaitility.Awaitility.await()
@@ -96,7 +97,7 @@ public final class ConversationIsolationEngine {
                 String id = w.conversation(kind).toString();
                 var hidden = new HashMap<>(w.hiddenValues(kind));
                 hidden.put(id, "conversation ID");
-                String path = op.path().replace("{orgId}", w.org().toString());
+                String path = op.path().replace("{workspaceId}", w.org().toString());
                 if (op.has("conversationId")) path += "?conversationId=" + id;
                 var seen = new HashSet<String>();
                 while (true) {
@@ -119,7 +120,7 @@ public final class ConversationIsolationEngine {
         for (var kind : w.kinds()) {
             if (kind == Kind.CLOSED_GROUP) continue;
             var id = w.conversation(kind).toString();
-            var path = op.path().replace("{orgId}", w.org().toString());
+            var path = op.path().replace("{workspaceId}", w.org().toString());
             var items = w.http().get(w.participant(kind), path).get("items");
             require(
                     items.valueStream()

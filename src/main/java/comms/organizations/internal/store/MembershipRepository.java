@@ -10,6 +10,7 @@ import comms.organizations.internal.membership.MyOrganizationPosition;
 import comms.shared.NotTenantScoped;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -130,8 +131,8 @@ public class MembershipRepository {
     }
 
     @NotTenantScoped(reason = "Realtime loads the connected user's own organizations (TRD 10.1).")
-    public Map<UserId, Set<OrgId>> activeOrganizationIds(Collection<UserId> users) {
-        Map<UserId, Set<OrgId>> result = new HashMap<>();
+    public Map<UserId, Set<WorkspaceId>> activeWorkspaceIds(Collection<UserId> users) {
+        Map<UserId, Set<WorkspaceId>> result = new HashMap<>();
         users.forEach(user -> result.put(user, new HashSet<>()));
         jdbc.sql("""
             select m.user_id, m.org_id
@@ -141,7 +142,7 @@ public class MembershipRepository {
                 .param("ids", users.stream().map(UserId::value).toArray(UUID[]::new))
                 .query(rs -> {
                     var user = new UserId(rs.getObject(1, UUID.class));
-                    result.get(user).add(new OrgId(rs.getObject(2, UUID.class)));
+                    result.get(user).add(new WorkspaceId(rs.getObject(2, UUID.class)));
                 });
         result.replaceAll((user, orgs) -> Set.copyOf(orgs));
         return Map.copyOf(result);

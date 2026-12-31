@@ -93,9 +93,9 @@ public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
         Protocol.validate(event);
         assertThat(event.path("type").asString()).isEqualTo("session.ready");
         assertThat(UUID.fromString(event.path("eventId").asString()).version()).isEqualTo(7);
-        assertThat(event.path("orgId").isNull()).isTrue();
+        assertThat(event.path("workspaceId").isNull()).isTrue();
         assertThat(event.path("data").path("heartbeatIntervalMs").asInt()).isEqualTo(interval);
-        return event.path("data").path("organizationIds");
+        return event.path("data").path("workspaceIds");
     }
 
     public JsonNode next(String type) throws InterruptedException {

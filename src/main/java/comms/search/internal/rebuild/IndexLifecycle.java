@@ -5,7 +5,7 @@ import comms.search.internal.index.IndexState;
 import comms.search.internal.index.IndexVersions;
 import comms.search.internal.index.RebuildStatus;
 import comms.search.internal.store.IndexStateRepository;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.util.HashSet;
 import java.util.List;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -47,7 +47,7 @@ public class IndexLifecycle {
     }
 
     @Transactional
-    public IndexState advance(IndexState running, OrgId finished) {
+    public IndexState advance(IndexState running, WorkspaceId finished) {
         requireCurrent(running);
         states.update(running.kind(), running.currentVersion(), RebuildStatus.RUNNING, finished);
         return states.find(running.kind());

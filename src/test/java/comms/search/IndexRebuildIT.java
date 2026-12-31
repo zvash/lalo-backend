@@ -124,8 +124,8 @@ class IndexRebuildIT extends SearchFixture {
         assertMessagesMatch(index(IndexKind.MESSAGES), first);
     }
 
-    private OrgId organizationWithMessages(UUID id) {
-        var organization = new OrgId(id);
+    private WorkspaceId organizationWithMessages(UUID id) {
+        var organization = new WorkspaceId(id);
         rows.put(organization, a.user, OWNER, ACTIVE);
         var chats = new ChatRows(db);
         var group = chats.group(organization, a.user, false, false);

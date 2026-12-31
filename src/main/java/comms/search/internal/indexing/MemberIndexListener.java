@@ -23,26 +23,26 @@ class MemberIndexListener {
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.member-joined")
     void joined(MemberJoined event) {
-        indexer.member(event.orgId(), event.userId());
+        indexer.member(event.workspaceId(), event.userId());
     }
 
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.member-role-changed")
     void roleChanged(MemberRoleChanged event) {
-        indexer.member(event.orgId(), event.userId());
+        indexer.member(event.workspaceId(), event.userId());
     }
 
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.member-names-changed")
     void namesChanged(MemberNamesChanged event) {
-        indexer.member(event.orgId(), event.userId());
+        indexer.member(event.workspaceId(), event.userId());
     }
 
     /** A rejoin that already happened keeps the document: the current state wins. */
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.member-removed")
     void removed(MemberRemoved event) {
-        indexer.member(event.orgId(), event.userId());
+        indexer.member(event.workspaceId(), event.userId());
     }
 
     @Async("listenerExecutor")
@@ -54,6 +54,6 @@ class MemberIndexListener {
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.organization-deleted")
     void organizationDeleted(OrganizationDeleted event) {
-        indexer.purge(event.orgId());
+        indexer.purge(event.workspaceId());
     }
 }

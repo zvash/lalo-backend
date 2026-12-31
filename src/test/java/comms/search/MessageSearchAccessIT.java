@@ -5,7 +5,7 @@ import static comms.identity.spi.OrganizationRole.*;
 import static org.assertj.core.api.Assertions.*;
 
 import comms.organizations.events.MemberRole;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import fixture.chat.ChatRequests;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +31,7 @@ class MessageSearchAccessIT extends SearchFixture {
     ChatRequests c;
 
     String path() {
-        return "/v1/orgs/" + org.value() + "/search/messages?q=" + marker;
+        return "/v1/workspaces/" + org.value() + "/search/messages?q=" + marker;
     }
 
     JsonNode find(ChatRequests caller, String suffix) {
@@ -75,7 +75,7 @@ class MessageSearchAccessIT extends SearchFixture {
                 .asString());
     }
 
-    void postMarker(ChatRequests caller, OrgId tenant, UUID id) {
+    void postMarker(ChatRequests caller, WorkspaceId tenant, UUID id) {
         var reply = caller.send(tenant, id, Map.of("text", marker, "clientMessageId", UUID.randomUUID()));
         assertThat(reply.getStatusCode().value()).isEqualTo(201);
     }
@@ -165,7 +165,7 @@ class MessageSearchAccessIT extends SearchFixture {
     @DisplayName("SRC-07 Other organizations")
     void otherOrganizations() {
         var peer = new ChatRequests(port);
-        var tenant = peer.org;
+        var tenant = peer.workspace;
         rows.put(tenant, peer.user, OWNER, ACTIVE);
         rows.put(tenant, a.user, MEMBER, ACTIVE);
         var id =
@@ -189,9 +189,10 @@ class MessageSearchAccessIT extends SearchFixture {
         hits(b, 2);
         hold.fail();
         try {
-            memberships.leave(b.user, org);
+            memberships.leave(b.user, new comms.shared.OrgId(org.value()));
             assertThat(b.get(path()).getStatusCode().value()).isEqualTo(403);
-            tx.executeWithoutResult(s -> memberships.join(org, b.user, MemberRole.MEMBER));
+            tx.executeWithoutResult(
+                    s -> memberships.join(new comms.shared.OrgId(org.value()), b.user, MemberRole.MEMBER));
             hits(b, 1);
             assertThat(find(b, "").at("/items/0/conversationId").asString()).isEqualTo(dm.toString());
         } finally {
@@ -205,7 +206,7 @@ class MessageSearchAccessIT extends SearchFixture {
         postMarker(b, org, dm);
         refresh();
         hits(a, 1);
-        memberships.leave(b.user, org);
+        memberships.leave(b.user, new comms.shared.OrgId(org.value()));
         var page = find(a, "&with=" + b.user.value());
         assertThat(page.path("items").size()).isOne();
         assertThat(page.at("/people/0/status").asString()).isEqualTo("REMOVED");

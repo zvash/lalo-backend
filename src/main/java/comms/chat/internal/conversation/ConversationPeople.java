@@ -1,23 +1,23 @@
 package comms.chat.internal.conversation;
 
 import comms.organizations.MemberDirectory;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.*;
 import org.springframework.stereotype.Component;
 
 @Component
 record ConversationPeople(MemberDirectory directory) {
-    ConversationView attach(OrgId org, ConversationView v) {
-        return attach(org, List.of(v)).getFirst();
+    ConversationView attach(WorkspaceId workspace, ConversationView v) {
+        return attach(workspace, List.of(v)).getFirst();
     }
 
-    List<ConversationView> attach(OrgId org, List<ConversationView> views) {
+    List<ConversationView> attach(WorkspaceId workspace, List<ConversationView> views) {
         var ids = new LinkedHashSet<UserId>();
         for (var v : views) if (v.otherUserId() != null) ids.add(new UserId(v.otherUserId()));
         if (ids.isEmpty()) return views;
-        var active = directory.activeMembers(org, ids);
-        var names = directory.memberNames(org, active);
+        var active = directory.activeMembers(workspace, ids);
+        var names = directory.memberNames(workspace, active);
         return views.stream()
                 .map(v -> {
                     if (v.otherUserId() == null) return v;

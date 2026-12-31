@@ -37,7 +37,7 @@ class SystemEventsTests {
                         "membersAdded",
                         "memberRemoved",
                         "memberLeft",
-                        "memberLeftOrganization",
+                        "memberLeftWorkspace",
                         "creatorChanged",
                         "groupRenamed");
     }

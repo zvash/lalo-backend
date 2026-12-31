@@ -9,8 +9,8 @@ import comms.search.internal.query.MemberSearch;
 import comms.search.internal.query.MessageSearch;
 import comms.shared.ApiException;
 import comms.shared.CursorQuery;
-import comms.shared.OrgId;
 import comms.shared.RateLimited;
+import comms.shared.WorkspaceId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -61,10 +61,10 @@ class SearchController {
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.SEARCH_USE)
     @RateLimited("search") // TRD 9.6: 30/min per user, member and message search together
-    @GetMapping("/v1/orgs/{orgId}/search/members")
+    @GetMapping("/v1/workspaces/{workspaceId}/search/members")
     MemberSearchResponse members(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(
                             required = true,
                             description =
@@ -75,12 +75,12 @@ class SearchController {
                     String q,
             @ParameterObject @Valid CursorQuery page) {
         return available(() -> MemberSearchResponse.of(
-                members.search(me.userId(), new OrgId(orgId), q, page.cursor(), page.limitOrDefault())));
+                members.search(me.userId(), new WorkspaceId(workspaceId), q, page.cursor(), page.limitOrDefault())));
     }
 
     @Operation(operationId = "searchMessages", summary = "Search messages", description = """
-        Finds messages only in the DMs and groups that you are in now, in this organization (SRC-02, SRC-07). \
-        Each hit has conversationId and seq. Open it with GET /v1/orgs/{orgId}/conversations/{conversationId}/messages \
+        Finds messages only in the DMs and groups that you are in now, in this workspace (SRC-02, SRC-07). \
+        Each hit has conversationId and seq. Open it with GET /v1/workspaces/{workspaceId}/conversations/{conversationId}/messages \
         ?afterSeq={seq − 1}. A page can hold fewer items than limit; continue while nextCursor is not null.""")
     @ApiResponse(responseCode = "200", description = "Matching messages.", useReturnTypeSchema = true)
     @ApiResponse(
@@ -101,14 +101,14 @@ class SearchController {
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @RequiresPermission(Permission.SEARCH_USE)
     @RateLimited("search")
-    @GetMapping("/v1/orgs/{orgId}/search/messages")
+    @GetMapping("/v1/workspaces/{workspaceId}/search/messages")
     MessageSearchResponse messages(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @ParameterObject MessageSearchParams params,
             @ParameterObject @Valid CursorQuery page) {
         return available(() -> MessageSearchResponse.of(messages.search(
-                me.userId(), new OrgId(orgId), params.criteria(), page.cursor(), page.limitOrDefault())));
+                me.userId(), new WorkspaceId(workspaceId), params.criteria(), page.cursor(), page.limitOrDefault())));
     }
 
     private static <T> T available(Supplier<T> search) {

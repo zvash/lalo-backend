@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import comms.shared.*;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class SearchCursorsTests {
     final SearchCursors cursors = new SearchCursors(comms.shared.internal.web.TestCursors.codec());
-    final OrgId org = new OrgId(UUID.randomUUID());
+    final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     final UUID id = UUID.randomUUID();
 
     @Test
@@ -19,7 +19,8 @@ class SearchCursorsTests {
         var token = cursors.member(org, "x", key);
         assertThat(cursors.member(token, org, "x")).isEqualTo(key);
         assertThatThrownBy(() -> cursors.member(token, org, "y")).isInstanceOf(ApiException.class);
-        assertThatThrownBy(() -> cursors.member(token, new OrgId(id), "x")).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> cursors.member(token, new WorkspaceId(id), "x"))
+                .isInstanceOf(ApiException.class);
         var digest = SearchCursors.digest("x");
         for (var sort : MessageSort.values()) {
             var k = new MessageSortKey(

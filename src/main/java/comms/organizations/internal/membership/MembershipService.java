@@ -22,6 +22,7 @@ import comms.organizations.internal.store.OrganizationRepository;
 import comms.shared.ApiException;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
@@ -72,7 +73,7 @@ public class MembershipService {
                 USER,
                 target.value(),
                 Map.of("from", row.role().name(), "to", next.name())));
-        events.publishEvent(new MemberRoleChanged(org, target, row.role(), next));
+        events.publishEvent(new MemberRoleChanged(new WorkspaceId(org.value()), target, row.role(), next));
         return memberships.view(org, target);
     }
 
@@ -85,7 +86,7 @@ public class MembershipService {
         MembershipRules.requireRemainingOwner(row.role(), memberships.activeOwners(org));
         memberships.end(org, target, MemberStatus.REMOVED, caller);
         audit.append(new AuditEntry(MEMBER_REMOVED, org, caller, USER, target.value(), Map.of()));
-        events.publishEvent(new MemberRemoved(org, target, RemovalReason.REMOVED));
+        events.publishEvent(new MemberRemoved(new WorkspaceId(org.value()), target, RemovalReason.REMOVED));
     }
 
     @Transactional
@@ -95,7 +96,7 @@ public class MembershipService {
         MembershipRules.requireRemainingOwner(row.role(), memberships.activeOwners(org));
         memberships.end(org, caller, MemberStatus.LEFT, caller);
         audit.append(new AuditEntry(MEMBER_LEFT, org, caller, USER, caller.value(), Map.of()));
-        events.publishEvent(new MemberRemoved(org, caller, RemovalReason.LEFT));
+        events.publishEvent(new MemberRemoved(new WorkspaceId(org.value()), caller, RemovalReason.LEFT));
     }
 
     private void lockAndCheck(OrgId org, UserId caller, Permission permission) {
@@ -121,7 +122,7 @@ public class MembershipService {
                 ? chooser.choose(org, user, requested)
                 : stored.get().username();
         memberships.upsertActive(org, user, role, username); // reuses an ended row: new joined_at, clears ended_*
-        events.publishEvent(new MemberJoined(org, user, role));
+        events.publishEvent(new MemberJoined(new WorkspaceId(org.value()), user, role));
         return true;
     }
 
@@ -136,7 +137,7 @@ public class MembershipService {
             throw new ApiException(OrganizationsErrorCode.USERNAME_TAKEN);
         memberships.updateNames(org, caller, next);
         if (renamed) audit.append(new AuditEntry(MEMBER_USERNAME_CHANGED, org, caller, USER, caller.value(), Map.of()));
-        events.publishEvent(new MemberNamesChanged(org, caller));
+        events.publishEvent(new MemberNamesChanged(new WorkspaceId(org.value()), caller));
         return next;
     }
 }

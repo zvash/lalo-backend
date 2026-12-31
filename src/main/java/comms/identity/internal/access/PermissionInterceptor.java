@@ -42,11 +42,12 @@ final class PermissionInterceptor implements HandlerInterceptor {
     private static OrgId orgIdOf(HttpServletRequest request) {
 
         var variables = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
-        String text = variables instanceof Map<?, ?> map ? (String) map.get("orgId") : null;
+        String key = variables instanceof Map<?, ?> vars && vars.containsKey("workspaceId") ? "workspaceId" : "orgId";
+        String text = variables instanceof Map<?, ?> map ? (String) map.get(key) : null;
         if (text == null) throw new IllegalStateException("Missing organization variable");
         if (!UUID_TEXT.matcher(text).matches()) {
             throw ApiException.validation(
-                    List.of(new FieldViolation("orgId", "INVALID_FORMAT", "Use the correct format.")));
+                    List.of(new FieldViolation(key, "INVALID_FORMAT", "Use the correct format.")));
         }
         return new OrgId(UUID.fromString(text));
     }

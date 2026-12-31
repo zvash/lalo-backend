@@ -1,7 +1,7 @@
 package fixture.search;
 
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -49,9 +49,9 @@ public final class SearchEngine {
     }
 
     /** What a search sees: it depends on the refresh, unlike a GET by ID. */
-    public List<JsonNode> search(String index, OrgId org, String query) {
+    public List<JsonNode> search(String index, WorkspaceId org, String query) {
         var body = """
-                {"size":10000,"version":true,"query":{"bool":{"filter":[{"term":{"org_id":"%s"}}],"must":[%s]}}}
+                {"size":10000,"version":true,"query":{"bool":{"filter":[{"term":{"workspace_id":"%s"}}],"must":[%s]}}}
                 """.formatted(org.value(), query);
         return call("POST", "/" + index + "/_search?routing=" + org.value(), body)
                 .at("/hits/hits")
@@ -59,18 +59,18 @@ public final class SearchEngine {
                 .toList();
     }
 
-    public List<JsonNode> all(String index, OrgId org) {
+    public List<JsonNode> all(String index, WorkspaceId org) {
         return search(index, org, "{\"match_all\":{}}");
     }
 
-    public boolean finds(String index, OrgId org, UUID message) {
+    public boolean finds(String index, WorkspaceId org, UUID message) {
         return search(index, org, "{\"ids\":{\"values\":[\"" + message + "\"]}}")
                         .size()
                 == 1;
     }
 
     /** Empty when the document does not exist. Realtime: no refresh needed. */
-    public JsonNode document(String index, OrgId org, String id) {
+    public JsonNode document(String index, WorkspaceId org, String id) {
         return call("GET", "/" + index + "/_doc/" + id + "?routing=" + org.value(), null, 404);
     }
 
@@ -79,7 +79,7 @@ public final class SearchEngine {
     }
 
     /** Simulates a lost write. */
-    public void drop(String index, OrgId org, String id) {
+    public void drop(String index, WorkspaceId org, String id) {
         call("DELETE", "/" + index + "/_doc/" + id + "?refresh=true&routing=" + org.value(), null);
     }
 
@@ -97,7 +97,7 @@ public final class SearchEngine {
                 .toList();
     }
 
-    public static String member(OrgId org, UserId user) {
+    public static String member(WorkspaceId org, UserId user) {
         return org.value() + ":" + user.value();
     }
 }

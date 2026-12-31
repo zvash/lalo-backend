@@ -7,8 +7,8 @@ import comms.identity.AccessPolicy;
 import comms.identity.Permission;
 import comms.organizations.MemberDirectory;
 import comms.shared.*;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class MemberSearchTests {
     @Test
     void checksCurrentAccess() {
-        var org = new OrgId(UUID.randomUUID());
+        var org = new WorkspaceId(UUID.randomUUID());
         var user = new UserId(UUID.randomUUID());
         var access = mock(AccessPolicy.class);
         var directory = mock(MemberDirectory.class);

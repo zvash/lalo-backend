@@ -8,7 +8,7 @@ record MessagePosition(
         int v,
         String kind,
         String sort,
-        UUID orgId,
+        UUID workspaceId,
         String query,
         @Nullable Double score,
         long createdAt,

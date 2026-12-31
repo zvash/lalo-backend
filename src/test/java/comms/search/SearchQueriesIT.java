@@ -14,8 +14,8 @@ import comms.search.internal.query.SearchQueries;
 import comms.search.internal.query.TextPart;
 import comms.search.internal.rebuild.IndexLifecycle;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import fixture.search.SearchIndexTest;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,7 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 @SearchIndexTest
 class SearchQueriesIT {
-    final OrgId org = new OrgId(UUID.randomUUID());
+    final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     final ConversationId id = new ConversationId(UUID.randomUUID());
     final UserId user = new UserId(UUID.randomUUID());
 
@@ -44,7 +44,7 @@ class SearchQueriesIT {
     IndexVersions versions;
 
     final Instant now = Instant.ofEpochMilli(1750000000000L);
-    final OrgId foreign = new OrgId(UUID.randomUUID());
+    final WorkspaceId foreign = new WorkspaceId(UUID.randomUUID());
 
     void put(IndexKind kind, List<IndexWrite> rows) {
         lifecycle.ensure(kind);
@@ -56,7 +56,7 @@ class SearchQueriesIT {
         versions.refresh(kind, state.currentVersion());
     }
 
-    IndexWrite message(OrgId tenant, ConversationId conversation, long seq) {
+    IndexWrite message(WorkspaceId tenant, ConversationId conversation, long seq) {
         return new IndexWrite(
                 tenant,
                 UUID.randomUUID().toString(),
@@ -131,7 +131,7 @@ class SearchQueriesIT {
                 .isEmpty();
     }
 
-    IndexWrite member(OrgId tenant, UserId uid, String name) {
+    IndexWrite member(WorkspaceId tenant, UserId uid, String name) {
         return new IndexWrite(
                 tenant,
                 UUID.randomUUID().toString(),

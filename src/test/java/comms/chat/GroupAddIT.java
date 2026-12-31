@@ -34,7 +34,7 @@ class GroupAddIT extends GroupFixture {
         assertThat(detail(admin, id).get("unreadCount").asInt()).isEqualTo(2);
         assertThat(JSON.readTree(new java.io.File("api/openapi.json"))
                         .get("paths")
-                        .get("/v1/orgs/{orgId}/conversations/{id}/members")
+                        .get("/v1/workspaces/{workspaceId}/conversations/{id}/members")
                         .at("/post/description")
                         .asString())
                 .contains("full history", "GRP-06");
@@ -42,7 +42,7 @@ class GroupAddIT extends GroupFixture {
 
     @Test
     void readmission() {
-        for (var reason : List.of("LEFT", "LEFT_ORGANIZATION", "REMOVED_BY_CREATOR")) {
+        for (var reason : List.of("LEFT", "LEFT_WORKSPACE", "REMOVED_BY_CREATOR")) {
             var id = createGroup(a, b, admin);
             var actor = reason.equals("LEFT")
                     ? admin.user.value()

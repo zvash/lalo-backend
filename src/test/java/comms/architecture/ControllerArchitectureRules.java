@@ -23,6 +23,7 @@ import comms.shared.Idempotent;
 import comms.shared.NotIdempotent;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -48,8 +49,8 @@ final class ControllerArchitectureRules {
             "are Spring MVC controllers",
             type -> !type.isAnnotation() && AnnotatedElementUtils.hasAnnotation(type.reflect(), Controller.class));
     private static final Set<Class<?>> WRAPPERS = Set.of(ResponseEntity.class, List.class, CursorPage.class);
-    private static final Set<String> SHARED_IDS =
-            Set.of(OrgId.class.getName(), UserId.class.getName(), ConversationId.class.getName());
+    private static final Set<String> SHARED_IDS = Set.of(
+            WorkspaceId.class.getName(), OrgId.class.getName(), UserId.class.getName(), ConversationId.class.getName());
     private static final MethodFilter REQUEST_MAPPINGS =
             method -> AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class);
 

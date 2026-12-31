@@ -1,8 +1,8 @@
 package comms.chat.events;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -12,7 +12,7 @@ import java.util.UUID;
 public record MessageEdited(
         UUID messageId,
         ConversationId conversationId,
-        OrgId orgId,
+        WorkspaceId workspaceId,
         long seq,
         int version,
         List<UserId> participantIds,
@@ -21,7 +21,7 @@ public record MessageEdited(
     public MessageEdited {
         Objects.requireNonNull(messageId);
         Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(orgId);
+        Objects.requireNonNull(workspaceId);
         Objects.requireNonNull(body);
         Objects.requireNonNull(editedAt);
         if (seq < 1 || version < 2) throw new IllegalArgumentException("Expected a positive sequence and version >= 2");
@@ -30,8 +30,9 @@ public record MessageEdited(
 
     @Override
     public String toString() {
-        return "MessageEdited[messageId=" + messageId + ", conversationId=" + conversationId.value() + ", orgId="
-                + orgId.value() + ", seq=" + seq + ", version=" + version + ", participants=" + participantIds.size()
+        return "MessageEdited[messageId=" + messageId + ", conversationId=" + conversationId.value() + ", workspaceId="
+                + workspaceId.value() + ", seq=" + seq + ", version=" + version + ", participants="
+                + participantIds.size()
                 + ", body=<redacted>]";
     }
 }

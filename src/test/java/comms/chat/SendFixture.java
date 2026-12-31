@@ -44,7 +44,7 @@ abstract class SendFixture {
 
     JdbcClient owner;
     ChatRequests a, b, admin;
-    OrgId org;
+    WorkspaceId org;
     UUID dm;
     final UUID key = UUID.randomUUID();
 
@@ -54,7 +54,7 @@ abstract class SendFixture {
         a = new ChatRequests(port);
         b = new ChatRequests(port);
         admin = new ChatRequests(port);
-        org = a.org;
+        org = a.workspace;
         rows.put(org, admin.user, OWNER, ACTIVE);
         rows.put(org, a.user, MEMBER, ACTIVE);
         rows.put(org, b.user, MEMBER, ACTIVE);
@@ -72,7 +72,7 @@ abstract class SendFixture {
         owner.sql("update chat.conversation_member set role='CREATOR' where conversation_id=?")
                 .param(id)
                 .update();
-        owner.sql("insert into chat.conversation_member(conversation_id,org_id,user_id) values(?,?,?)")
+        owner.sql("insert into chat.conversation_member(conversation_id,workspace_id,user_id) values(?,?,?)")
                 .params(id, org.value(), a.user.value())
                 .update();
         owner.sql("update chat.conversation set member_count=2 where id=?")
@@ -119,8 +119,8 @@ abstract class SendFixture {
 
     void exit(boolean sender, boolean remove) {
         var target = sender ? a.user : b.user;
-        if (remove) memberships.remove(admin.user, org, target);
-        else memberships.leave(target, org);
+        if (remove) memberships.remove(admin.user, new comms.shared.OrgId(org.value()), target);
+        else memberships.leave(target, new comms.shared.OrgId(org.value()));
     }
 
     void awaitBlocked() {

@@ -7,8 +7,8 @@ import comms.search.internal.index.IndexWriteException;
 import comms.search.internal.index.MissingIndexException;
 import comms.search.internal.index.SearchIndex;
 import comms.search.internal.index.SearchUnavailableException;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -62,7 +62,7 @@ class OpenSearchIndex implements SearchIndex {
     }
 
     private static BulkOperation operation(String index, IndexWrite change) {
-        var routing = change.orgId().value().toString();
+        var routing = change.workspaceId().value().toString();
         if (change.document() == null)
             return BulkOperation.of(op -> op.delete(delete -> delete.index(index)
                     .id(change.id())
@@ -88,23 +88,24 @@ class OpenSearchIndex implements SearchIndex {
     }
 
     @Override
-    public void purge(IndexKind kind, Collection<Integer> versions, OrgId org) {
+    public void purge(IndexKind kind, Collection<Integer> versions, WorkspaceId workspace) {
         for (int version : versions) {
             var name = kind.index(version);
             // Delete by query uses a search snapshot. Include writes awaiting the next refresh.
             refresh(name);
             var response = gate.call(() -> administration.deleteByQuery(request -> request.index(kind.index(version))
-                    .routing(org.value().toString())
+                    .routing(workspace.value().toString())
                     .conflicts(Conflicts.Proceed)
                     .refresh(Refresh.True)
-                    .query(organization(org))));
+                    .query(workspace(workspace))));
             if (Boolean.TRUE.equals(response.timedOut()) || !response.failures().isEmpty())
                 throw new SearchUnavailableException("The purge did not finish");
             if (response.versionConflicts() != null && response.versionConflicts() > 0) {
                 // A concurrent delivery may have deleted the same documents.
                 refresh(name);
-                var remaining = gate.call(() -> administration.count(request ->
-                        request.index(name).routing(org.value().toString()).query(organization(org))));
+                var remaining = gate.call(() -> administration.count(request -> request.index(name)
+                        .routing(workspace.value().toString())
+                        .query(workspace(workspace))));
                 if (remaining.shards().failed() != 0 || remaining.count() != 0)
                     throw new SearchUnavailableException("Some documents changed during the purge");
             }
@@ -117,13 +118,13 @@ class OpenSearchIndex implements SearchIndex {
     }
 
     @Override
-    public Map<LocalDate, DayTotal> messagesByDay(int version, OrgId org, Instant from, Instant to) {
+    public Map<LocalDate, DayTotal> messagesByDay(int version, WorkspaceId workspace, Instant from, Instant to) {
         var days = new HashMap<LocalDate, DayTotal>();
         var response = gate.call(() -> administration.search(
                 search -> search.index(IndexKind.MESSAGES.index(version))
-                        .routing(org.value().toString())
+                        .routing(workspace.value().toString())
                         .size(0)
-                        .query(query -> query.bool(bool -> bool.filter(organization(org))
+                        .query(query -> query.bool(bool -> bool.filter(workspace(workspace))
                                 .filter(filter -> filter.range(range -> range.field("created_at")
                                         .gte(JsonData.of(from.toString()))
                                         .lt(JsonData.of(to.toString()))))))
@@ -145,7 +146,7 @@ class OpenSearchIndex implements SearchIndex {
     }
 
     @Override
-    public Set<UserId> memberIds(int version, OrgId org) {
+    public Set<UserId> memberIds(int version, WorkspaceId workspace) {
         var ids = new HashSet<UserId>();
         String after = null;
         while (true) {
@@ -153,10 +154,10 @@ class OpenSearchIndex implements SearchIndex {
             var hits = gate.call(() -> administration.search(
                             search -> {
                                 search.index(IndexKind.MEMBERS.index(version))
-                                        .routing(org.value().toString())
+                                        .routing(workspace.value().toString())
                                         .size(ID_PAGE)
                                         .source(source -> source.fetch(false))
-                                        .query(organization(org))
+                                        .query(workspace(workspace))
                                         .sort(sort -> sort.field(
                                                 field -> field.field("user_id").order(SortOrder.Asc)));
                                 return last == null ? search : search.searchAfter(FieldValue.of(last));
@@ -172,8 +173,8 @@ class OpenSearchIndex implements SearchIndex {
         }
     }
 
-    private static Query organization(OrgId org) {
-        return Query.of(query -> query.term(
-                term -> term.field("org_id").value(FieldValue.of(org.value().toString()))));
+    private static Query workspace(WorkspaceId workspace) {
+        return Query.of(query -> query.term(term ->
+                term.field("workspace_id").value(FieldValue.of(workspace.value().toString()))));
     }
 }

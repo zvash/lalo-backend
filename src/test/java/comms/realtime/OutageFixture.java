@@ -50,14 +50,17 @@ abstract class OutageFixture {
         sender = new ChatRequests(port);
         var peer = new ChatRequests(port);
         for (var member : List.of(sender, peer))
-            rows.put(sender.org, member.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
-        dm = UUID.fromString(
-                expect(sender.direct(sender.org, peer.user), 201).get("id").asString());
+            rows.put(sender.workspace, member.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        dm = UUID.fromString(expect(sender.direct(sender.workspace, peer.user), 201)
+                .get("id")
+                .asString());
         await().until(() -> publications.findIncompletePublications().isEmpty());
     }
 
     String send(String text) {
-        return expect(sender.send(sender.org, dm, Map.of("clientMessageId", UUID.randomUUID(), "text", text)), 201)
+        return expect(
+                        sender.send(sender.workspace, dm, Map.of("clientMessageId", UUID.randomUUID(), "text", text)),
+                        201)
                 .get("id")
                 .asString();
     }

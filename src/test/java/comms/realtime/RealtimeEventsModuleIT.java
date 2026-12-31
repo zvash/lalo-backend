@@ -40,7 +40,7 @@ class RealtimeEventsModuleIT {
             throws Exception {
         var a = new UserId(UUID.randomUUID());
         var b = new UserId(UUID.randomUUID());
-        var org = new OrgId(UUID.randomUUID());
+        var org = new WorkspaceId(UUID.randomUUID());
         var dm = new ConversationId(UUID.randomUUID());
         var id = UUID.randomUUID();
         var people = List.of(a, b);
@@ -71,7 +71,7 @@ class RealtimeEventsModuleIT {
                 for (var queue : i == 4 ? List.of(second) : List.of(first, second)) {
                     var frame = queue.poll(3, TimeUnit.SECONDS);
                     assertThat(frame).isNotNull();
-                    assertThat(frame.orgId()).isEqualTo(org);
+                    assertThat(frame.workspaceId()).isEqualTo(org);
                     assertThat(frame.type().wire()).isEqualTo(types.get(i));
                     Protocol.validate(json.readTree(frame.payload().asBytes()));
                 }
@@ -82,7 +82,7 @@ class RealtimeEventsModuleIT {
                         .andWaitForStateChange(() -> !controls.isEmpty())
                         .andVerify(done -> assertThat(done).isTrue());
                 var control = controls.remove();
-                assertThat(control.orgId()).isEqualTo(org.value());
+                assertThat(control.workspaceId()).isEqualTo(org.value());
                 assertThat(control.reason()).isEqualTo(change instanceof MemberJoined ? null : "left");
             }
             assertThat(first.poll(1, TimeUnit.SECONDS)).isNull();
@@ -107,7 +107,7 @@ class RealtimeEventsModuleIT {
         var a = new UserId(UUID.randomUUID());
         var b = new UserId(UUID.randomUUID());
         var c = new UserId(UUID.randomUUID());
-        var org = new OrgId(UUID.randomUUID());
+        var org = new WorkspaceId(UUID.randomUUID());
         var group = new ConversationId(UUID.randomUUID());
         var people = List.of(a, b);
         var all = List.of(a, b, c);

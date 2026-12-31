@@ -1,7 +1,7 @@
 package comms.search.internal.index;
 
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -17,12 +17,12 @@ public interface SearchIndex {
      *  Throws {@link MissingIndexException} when a version does not exist and never creates it. */
     void write(IndexKind kind, Collection<Integer> versions, List<IndexWrite> writes);
 
-    /** Delete every document of the organization from each index version. */
-    void purge(IndexKind kind, Collection<Integer> versions, OrgId orgId);
+    /** Delete every document of the workspace from each index version. */
+    void purge(IndexKind kind, Collection<Integer> versions, WorkspaceId workspaceId);
 
     /** Indexed messages per UTC day with {@code from <= created_at < to}. */
-    Map<LocalDate, DayTotal> messagesByDay(int version, OrgId orgId, Instant from, Instant to);
+    Map<LocalDate, DayTotal> messagesByDay(int version, WorkspaceId workspaceId, Instant from, Instant to);
 
-    /** Every user with a member document in this organization. */
-    Set<UserId> memberIds(int version, OrgId orgId);
+    /** Every user with a member document in this workspace. */
+    Set<UserId> memberIds(int version, WorkspaceId workspaceId);
 }

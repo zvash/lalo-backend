@@ -16,4 +16,12 @@ public interface AccessPolicy {
      * permission.
      */
     boolean allows(UserId userId, OrgId orgId, Permission permission);
+
+    default void check(UserId user, comms.shared.WorkspaceId workspace, Permission permission) {
+        check(user, new OrgId(workspace.value()), permission);
+    }
+
+    default boolean allows(UserId user, comms.shared.WorkspaceId workspace, Permission permission) {
+        return allows(user, new OrgId(workspace.value()), permission);
+    }
 }

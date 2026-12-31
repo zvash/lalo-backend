@@ -77,6 +77,7 @@ class DirectMessageFlowIT {
         assertThat(listedInes.get("username").asString()).isNotBlank();
         assertThat(listedInes.get("userId").asString()).isEqualTo(inesId);
 
+        base = "/v1/workspaces/" + organization.get("id").asString();
         var open = base + "/conversations/direct";
         var conversation = call(
                 client,

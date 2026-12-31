@@ -4,9 +4,9 @@ import comms.chat.internal.ChatErrorCode;
 import comms.chat.internal.group.GroupMembers;
 import comms.shared.ApiException;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.ReplayAccess;
 import comms.shared.UserPrincipal;
+import comms.shared.WorkspaceId;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.Set;
@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 record GroupReplayAccess(GroupMembers groups, JsonMapper json) implements ReplayAccess {
     public void check(HttpServletRequest request, int status, @Nullable String location, byte[] body) {
         var path = (Map<?, ?>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
-        var org = new OrgId(UUID.fromString((String) path.get("orgId")));
+        var workspace = new WorkspaceId(UUID.fromString((String) path.get("workspaceId")));
         var caller = ((UserPrincipal) request.getUserPrincipal()).userId();
         ConversationId target;
         try {
@@ -44,13 +44,13 @@ record GroupReplayAccess(GroupMembers groups, JsonMapper json) implements Replay
                     throw new IllegalStateException();
                 var value = data.required("id").stringValue();
                 target = ConversationIds.parse(value);
-                if (!("/v1/orgs/" + org.value() + "/conversations/" + target.value()).equals(location))
+                if (!("/v1/workspaces/" + workspace.value() + "/conversations/" + target.value()).equals(location))
                     throw new IllegalStateException();
             }
         } catch (RuntimeException invalid) {
             throw new IllegalStateException("Invalid group replay metadata");
         }
-        if (!groups.isActiveParticipant(org, caller, target))
+        if (!groups.isActiveParticipant(workspace, caller, target))
             throw new ApiException(ChatErrorCode.CONVERSATION_NOT_FOUND);
     }
 }

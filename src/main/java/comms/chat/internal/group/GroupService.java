@@ -16,14 +16,14 @@ import comms.chat.internal.store.ConversationLock;
 import comms.chat.internal.store.ConversationMemberRepository;
 import comms.chat.internal.store.ConversationRepository;
 import comms.chat.internal.store.MessageRepository;
-import comms.chat.internal.store.OrgScope;
+import comms.chat.internal.store.WorkspaceScope;
 import comms.shared.ApiException;
 import comms.shared.CommonErrorCode;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
 import comms.shared.UuidV7;
 import comms.shared.Visibility;
+import comms.shared.WorkspaceId;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.*;
 @Service
 public class GroupService {
     private final ConversationLock lock;
-    private final OrgScope scope;
+    private final WorkspaceScope scope;
     private final ChatWriteAccess writeAccess;
     private final ConversationRepository conversations;
     private final ConversationMemberRepository members;
@@ -50,7 +50,7 @@ public class GroupService {
 
     GroupService(
             ConversationLock lock,
-            OrgScope scope,
+            WorkspaceScope scope,
             ChatWriteAccess writeAccess,
             ConversationRepository conversations,
             ConversationMemberRepository members,
@@ -79,32 +79,33 @@ public class GroupService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ConversationView create(OrgId org, UserId creator, String name, List<UserId> memberIds) {
-        scope.enter(org);
+    public ConversationView create(WorkspaceId workspace, UserId creator, String name, List<UserId> memberIds) {
+        scope.enter(workspace);
         metrics.track("create");
         if (memberIds.size() >= limits.maxMembers()) throw full();
-        writeAccess.lockAndCheck(org, creator);
-        admission.check(org, "memberIds", memberIds);
+        writeAccess.lockAndCheck(workspace, creator);
+        admission.check(workspace, "memberIds", memberIds);
         var id = new ConversationId(ids.generateId());
-        var at = conversations.insertGroup(org, id, creator, name, memberIds.size() + 1);
-        members.insertGroup(org, id, creator, memberIds, at);
-        var all = members.activeIds(org, id);
+        var at = conversations.insertGroup(workspace, id, creator, name, memberIds.size() + 1);
+        members.insertGroup(workspace, id, creator, memberIds, at);
+        var all = members.activeIds(workspace, id);
         var others = all.stream().filter(u -> !u.equals(creator)).toList();
         var system = messages.insertSystem(
-                org, id, ids.generateId(), 1, at, new SystemEvent(GROUP_CREATED, creator, others, null));
-        events.publishEvent(new ConversationCreated(id, org, ConversationKind.GROUP, name, creator, all, system, at));
-        return conversations.view(org, id, creator).orElseThrow();
+                workspace, id, ids.generateId(), 1, at, new SystemEvent(GROUP_CREATED, creator, others, null));
+        events.publishEvent(
+                new ConversationCreated(id, workspace, ConversationKind.GROUP, name, creator, all, system, at));
+        return conversations.view(workspace, id, creator).orElseThrow();
     }
 
     private record Access(GroupRole role, int count) {}
 
-    private Access authorize(OrgId org, ConversationId id, UserId caller, GroupAction action) {
-        scope.enter(org);
+    private Access authorize(WorkspaceId workspace, ConversationId id, UserId caller, GroupAction action) {
+        scope.enter(workspace);
         metrics.track(action.name().toLowerCase(Locale.ROOT));
-        var locked = Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
-        writeAccess.lockAndCheck(org, caller);
-        if (!members.isParticipant(org, caller, id)) throw new ApiException(CONVERSATION_NOT_FOUND);
-        var role = members.role(org, id, caller).map(GroupRole::valueOf).orElse(null);
+        var locked = Visibility.orNotFound(lock.lock(workspace, id), CONVERSATION_NOT_FOUND);
+        writeAccess.lockAndCheck(workspace, caller);
+        if (!members.isParticipant(workspace, caller, id)) throw new ApiException(CONVERSATION_NOT_FOUND);
+        var role = members.role(workspace, id, caller).map(GroupRole::valueOf).orElse(null);
         var decision = GroupPolicy.decide(action, role);
         if (decision == GroupPolicy.Decision.HIDDEN) throw new ApiException(CONVERSATION_NOT_FOUND);
         if (locked.kind() != ConversationKind.GROUP) throw new ApiException(NOT_A_GROUP);
@@ -112,8 +113,9 @@ public class GroupService {
         return new Access(role, locked.memberCount());
     }
 
-    private SystemMessage system(OrgId org, ConversationId id, ConversationRepository.Change next, SystemEvent event) {
-        return messages.insertSystem(org, id, ids.generateId(), next.seq(), next.at(), event);
+    private SystemMessage system(
+            WorkspaceId workspace, ConversationId id, ConversationRepository.Change next, SystemEvent event) {
+        return messages.insertSystem(workspace, id, ids.generateId(), next.seq(), next.at(), event);
     }
 
     public record Added(
@@ -123,19 +125,24 @@ public class GroupService {
             @org.jspecify.annotations.Nullable Long seq) {}
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public Added add(OrgId org, UserId caller, ConversationId id, List<UserId> requested) {
-        var access = authorize(org, id, caller, GroupAction.ADD);
-        admission.check(org, "userIds", requested);
-        var current = members.currentIds(org, id);
+    public Added add(WorkspaceId workspace, UserId caller, ConversationId id, List<UserId> requested) {
+        var access = authorize(workspace, id, caller, GroupAction.ADD);
+        admission.check(workspace, "userIds", requested);
+        var current = members.currentIds(workspace, id);
         int count = access.count();
         var present = new HashSet<UserId>();
         var removed = new HashSet<UserId>();
-        for (var row : members.rowsFor(org, id, requested)) {
+        for (var row : members.rowsFor(workspace, id, requested)) {
             if (row.status().equals("ACTIVE")) {
                 var user = new UserId(row.userId());
                 if (current.contains(user)) present.add(user);
                 else {
-                    exit(org, id, user, members.activeRow(org, id, user).orElseThrow(), System.nanoTime());
+                    exit(
+                            workspace,
+                            id,
+                            user,
+                            members.activeRow(workspace, id, user).orElseThrow(),
+                            System.nanoTime());
                     count--;
                 }
             } else if ("REMOVED_BY_CREATOR".equals(row.endReason())) removed.add(new UserId(row.userId()));
@@ -146,92 +153,99 @@ public class GroupService {
         var already = requested.stream().filter(present::contains).toList();
         if (fresh.isEmpty()) return new Added(fresh, already, access.count(), null);
         if (fresh.size() > limits.maxMembers() - count) throw full();
-        var next = conversations.allocateChange(org, id, fresh.size());
-        members.admit(org, id, caller, fresh, next);
-        var active = members.activeIds(org, id);
+        var next = conversations.allocateChange(workspace, id, fresh.size());
+        members.admit(workspace, id, caller, fresh, next);
+        var active = members.activeIds(workspace, id);
         var ordered = active.stream().filter(fresh::contains).toList();
-        var message = system(org, id, next, new SystemEvent(MEMBERS_ADDED, caller, ordered, null));
-        members.markOwnMessageRead(org, id, caller, next.seq());
+        var message = system(workspace, id, next, new SystemEvent(MEMBERS_ADDED, caller, ordered, null));
+        members.markOwnMessageRead(workspace, id, caller, next.seq());
         events.publishEvent(new GroupMembersAdded(
                 id,
-                org,
+                workspace,
                 caller,
                 ordered,
-                members.currentIds(org, id),
+                members.currentIds(workspace, id),
                 message,
                 next.name(),
-                members.creator(org, id),
+                members.creator(workspace, id),
                 next.memberCount()));
         return new Added(fresh, already, next.memberCount(), next.seq());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void remove(OrgId org, UserId caller, ConversationId id, UserId target) {
-        authorize(org, id, caller, GroupAction.REMOVE);
+    public void remove(WorkspaceId workspace, UserId caller, ConversationId id, UserId target) {
+        authorize(workspace, id, caller, GroupAction.REMOVE);
         if (caller.equals(target)) throw new ApiException(CommonErrorCode.CANNOT_REMOVE_SELF);
-        if (members.role(org, id, target).isEmpty()) throw new ApiException(NOT_A_GROUP_MEMBER);
-        depart(org, caller, id, target, GroupRemovalReason.REMOVED_BY_CREATOR, false);
+        if (members.role(workspace, id, target).isEmpty()) throw new ApiException(NOT_A_GROUP_MEMBER);
+        depart(workspace, caller, id, target, GroupRemovalReason.REMOVED_BY_CREATOR, false);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void leave(OrgId org, UserId caller, ConversationId id) {
-        var access = authorize(org, id, caller, GroupAction.LEAVE);
-        depart(org, caller, id, caller, GroupRemovalReason.LEFT, access.role() == GroupRole.CREATOR);
+    public void leave(WorkspaceId workspace, UserId caller, ConversationId id) {
+        var access = authorize(workspace, id, caller, GroupAction.LEAVE);
+        depart(workspace, caller, id, caller, GroupRemovalReason.LEFT, access.role() == GroupRole.CREATOR);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
-    public boolean leaveOrganization(OrgId org, ConversationId id, UserId user) {
-        scope.enter(org);
+    public boolean leaveOrganization(WorkspaceId workspace, ConversationId id, UserId user) {
+        scope.enter(workspace);
         long start = System.nanoTime();
-        var locked = lock.lock(org, id);
+        var locked = lock.lock(workspace, id);
         if (locked.isEmpty() || locked.get().kind() != ConversationKind.GROUP) return false;
-        writeAccess.lockOrganization(org);
-        var row = members.activeRow(org, id, user);
-        if (row.isEmpty() || !members.currentMembers(org, List.of(row.get())).isEmpty()) return false;
-        exit(org, id, user, row.get(), start);
+        writeAccess.lockOrganization(workspace);
+        var row = members.activeRow(workspace, id, user);
+        if (row.isEmpty()
+                || !members.currentMembers(workspace, List.of(row.get())).isEmpty()) return false;
+        exit(workspace, id, user, row.get(), start);
         return true;
     }
 
-    private void exit(OrgId org, ConversationId id, UserId user, ConversationMemberRepository.Member row, long start) {
-        depart(org, null, id, user, GroupRemovalReason.LEFT_ORGANIZATION, "CREATOR".equals(row.role()));
-        metrics.track("org-exit", start);
+    private void exit(
+            WorkspaceId workspace,
+            ConversationId id,
+            UserId user,
+            ConversationMemberRepository.Member row,
+            long start) {
+        depart(workspace, null, id, user, GroupRemovalReason.LEFT_WORKSPACE, "CREATOR".equals(row.role()));
+        metrics.track("workspace-exit", start);
     }
 
     private void depart(
-            OrgId org,
+            WorkspaceId workspace,
             @org.jspecify.annotations.Nullable UserId caller,
             ConversationId id,
             UserId target,
             GroupRemovalReason reason,
             boolean creatorLeaves) {
-        var first = conversations.allocateChange(org, id, -1);
-        members.end(org, id, target, caller, reason, first.at());
+        var first = conversations.allocateChange(workspace, id, -1);
+        members.end(workspace, id, target, caller, reason, first.at());
         boolean removal = reason == GroupRemovalReason.REMOVED_BY_CREATOR;
         var changes = new ArrayList<SystemMessage>();
         changes.add(system(
-                org,
+                workspace,
                 id,
                 first,
                 new SystemEvent(
-                        caller == null ? MEMBER_LEFT_ORGANIZATION : removal ? MEMBER_REMOVED : MEMBER_LEFT,
+                        caller == null ? MEMBER_LEFT_WORKSPACE : removal ? MEMBER_REMOVED : MEMBER_LEFT,
                         caller,
                         List.of(target),
                         null)));
-        if (removal) members.markOwnMessageRead(org, id, caller, first.seq());
-        var recipients = members.currentIds(org, id);
+        if (removal) members.markOwnMessageRead(workspace, id, caller, first.seq());
+        var recipients = members.currentIds(workspace, id);
         UserId successor = null;
         if (creatorLeaves && first.memberCount() > 0) {
-            var candidates = members.candidates(org, id);
-            // Until organization cleanup, all remaining rows may be pending exit.
+            var candidates = members.candidates(workspace, id);
+            // Until workspace cleanup, all remaining rows may be pending exit.
             successor =
                     candidates.stream().filter(recipients::contains).findFirst().orElseGet(candidates::getFirst);
-            members.promote(org, id, successor);
-            var second = conversations.allocateChange(org, id, 0);
-            changes.add(system(org, id, second, new SystemEvent(CREATOR_CHANGED, null, List.of(successor), null)));
+            members.promote(workspace, id, successor);
+            var second = conversations.allocateChange(workspace, id, 0);
+            changes.add(
+                    system(workspace, id, second, new SystemEvent(CREATOR_CHANGED, null, List.of(successor), null)));
         }
         events.publishEvent(new GroupMembersRemoved(
                 id,
-                org,
+                workspace,
                 caller,
                 List.of(target),
                 reason,
@@ -239,26 +253,26 @@ public class GroupService {
                 recipients,
                 changes,
                 first.name(),
-                first.memberCount() == 0 ? null : members.creator(org, id),
+                first.memberCount() == 0 ? null : members.creator(workspace, id),
                 first.memberCount()));
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ConversationView rename(OrgId org, UserId caller, ConversationId id, String name) {
-        authorize(org, id, caller, GroupAction.RENAME);
-        var view = conversations.view(org, id, caller).orElseThrow();
+    public ConversationView rename(WorkspaceId workspace, UserId caller, ConversationId id, String name) {
+        authorize(workspace, id, caller, GroupAction.RENAME);
+        var view = conversations.view(workspace, id, caller).orElseThrow();
         if (name.equals(view.name())) return view;
-        var change = conversations.allocateChange(org, id, 0, name);
-        var message = system(org, id, change, new SystemEvent(GROUP_RENAMED, caller, List.of(), name));
-        members.markOwnMessageRead(org, id, caller, change.seq());
+        var change = conversations.allocateChange(workspace, id, 0, name);
+        var message = system(workspace, id, change, new SystemEvent(GROUP_RENAMED, caller, List.of(), name));
+        members.markOwnMessageRead(workspace, id, caller, change.seq());
         events.publishEvent(new GroupUpdated(
                 id,
-                org,
+                workspace,
                 change.name(),
-                members.creator(org, id),
-                members.currentIds(org, id),
+                members.creator(workspace, id),
+                members.currentIds(workspace, id),
                 message,
                 change.memberCount()));
-        return conversations.view(org, id, caller).orElseThrow();
+        return conversations.view(workspace, id, caller).orElseThrow();
     }
 }

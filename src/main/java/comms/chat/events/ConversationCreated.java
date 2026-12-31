@@ -1,8 +1,8 @@
 package comms.chat.events;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 
 public record ConversationCreated(
         ConversationId conversationId,
-        OrgId orgId,
+        WorkspaceId workspaceId,
         ConversationKind kind,
         @Nullable String name,
         UserId creatorId,
@@ -19,18 +19,18 @@ public record ConversationCreated(
         @Nullable Instant createdAt) {
     public ConversationCreated(
             ConversationId conversationId,
-            OrgId orgId,
+            WorkspaceId workspaceId,
             ConversationKind kind,
             @Nullable String name,
             UserId creatorId,
             List<UserId> memberIds,
             @Nullable SystemMessage systemMessage) {
-        this(conversationId, orgId, kind, name, creatorId, memberIds, systemMessage, null);
+        this(conversationId, workspaceId, kind, name, creatorId, memberIds, systemMessage, null);
     }
 
     public ConversationCreated {
         Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(orgId);
+        Objects.requireNonNull(workspaceId);
         Objects.requireNonNull(kind);
         Objects.requireNonNull(creatorId);
         memberIds = List.copyOf(memberIds);

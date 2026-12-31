@@ -103,11 +103,11 @@ class EventLogPrivacyIT {
             int start = output.getAll().length();
             var id = new UserId(UUID.randomUUID());
             var canary = "private-" + UUID.randomUUID();
-            var names =
-                    new comms.organizations.events.MemberNamesChanged(new comms.shared.OrgId(UUID.randomUUID()), id);
+            var names = new comms.organizations.events.MemberNamesChanged(
+                    new comms.shared.WorkspaceId(UUID.randomUUID()), id);
             assertThat(names.getClass().getRecordComponents())
                     .extracting(java.lang.reflect.RecordComponent::getName)
-                    .containsExactly("orgId", "userId");
+                    .containsExactly("workspaceId", "userId");
             probe.publish(names);
             var change = new AccountEmailChanged(id, canary + "@example.test", 1);
             probe.publish(change);

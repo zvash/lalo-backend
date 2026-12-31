@@ -3,14 +3,14 @@ package comms.search.internal.query;
 import static org.assertj.core.api.Assertions.*;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class MessageQueryTests {
-    final OrgId org = new OrgId(UUID.randomUUID());
+    final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     final ConversationId id = new ConversationId(UUID.randomUUID());
     final UserId user = new UserId(UUID.randomUUID());
 

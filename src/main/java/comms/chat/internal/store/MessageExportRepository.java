@@ -3,8 +3,8 @@ package comms.chat.internal.store;
 import comms.chat.ExportedMessage;
 import comms.chat.MessageExport.DayCount;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -19,27 +19,27 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Reads for the search index. {@code message_org_created_idx} (V17) serves the page and the day counts. */
+/** Reads for the search index. {@code message_workspace_created_idx} (V17) serves the page and the day counts. */
 @Repository
 public class MessageExportRepository {
     private static final String SELECT = """
             select id, conversation_id, sender_id, seq, version, body, created_at, edited_at
               from chat.message
-             where org_id = :org and kind = 'USER'
+             where workspace_id = :workspace and kind = 'USER'
             """;
 
-    private final OrgScope scope;
+    private final WorkspaceScope scope;
     private final JdbcClient jdbc;
 
-    MessageExportRepository(OrgScope scope, JdbcClient jdbc) {
+    MessageExportRepository(WorkspaceScope scope, JdbcClient jdbc) {
         this.scope = scope;
         this.jdbc = jdbc;
     }
 
-    public Optional<ExportedMessage> find(OrgId org, ConversationId conversation, UUID message) {
-        scope.require(org);
+    public Optional<ExportedMessage> find(WorkspaceId workspace, ConversationId conversation, UUID message) {
+        scope.require(workspace);
         return jdbc.sql(SELECT + " and conversation_id = :conversation and id = :message")
-                .param("org", org.value())
+                .param("workspace", workspace.value())
                 .param("conversation", conversation.value())
                 .param("message", message)
                 .query(MessageExportRepository::row)
@@ -47,15 +47,19 @@ public class MessageExportRepository {
     }
 
     public List<ExportedMessage> page(
-            OrgId org, @Nullable Instant from, @Nullable Instant to, @Nullable ExportedMessage after, int limit) {
-        scope.require(org);
+            WorkspaceId workspace,
+            @Nullable Instant from,
+            @Nullable Instant to,
+            @Nullable ExportedMessage after,
+            int limit) {
+        scope.require(workspace);
         // Build the predicate from the bounds that exist, so PostgreSQL can use the index range.
         var sql = new StringBuilder(SELECT);
         if (after != null) sql.append(" and (created_at, id) > (:afterTime, :afterId)");
         else if (from != null) sql.append(" and created_at >= :from");
         if (to != null) sql.append(" and created_at < :to");
         var query = jdbc.sql(sql.append(" order by created_at, id limit :limit").toString())
-                .param("org", org.value())
+                .param("workspace", workspace.value())
                 .param("limit", limit);
         if (after != null)
             query = query.param("afterTime", Timestamp.from(after.createdAt())).param("afterId", after.id());
@@ -64,32 +68,32 @@ public class MessageExportRepository {
         return query.query(MessageExportRepository::row).list();
     }
 
-    public List<ExportedMessage> deleted(OrgId org, List<ExportedMessage> batch) {
-        scope.require(org);
+    public List<ExportedMessage> deleted(WorkspaceId workspace, List<ExportedMessage> batch) {
+        scope.require(workspace);
         var conversations = batch.stream().map(m -> m.conversationId().value()).toList();
         var ids = batch.stream().map(ExportedMessage::id).toList();
         return jdbc.sql(SELECT + """
                  and deleted_at is not null and (conversation_id,id) in
                  (select * from unnest(cast(:conversations as uuid[]),cast(:ids as uuid[])))
                 """)
-                .param("org", org.value())
+                .param("workspace", workspace.value())
                 .param("conversations", conversations.toArray(UUID[]::new))
                 .param("ids", ids.toArray(UUID[]::new))
                 .query(MessageExportRepository::row)
                 .list();
     }
 
-    public Map<LocalDate, DayCount> countByDay(OrgId org, Instant from, Instant to) {
-        scope.require(org);
+    public Map<LocalDate, DayCount> countByDay(WorkspaceId workspace, Instant from, Instant to) {
+        scope.require(workspace);
         var days = new HashMap<LocalDate, DayCount>();
         jdbc.sql("""
                 select (created_at at time zone 'UTC')::date, count(*), sum(version)
                   from chat.message
-                 where org_id = :org and kind = 'USER' and deleted_at is null
+                 where workspace_id = :workspace and kind = 'USER' and deleted_at is null
                    and created_at >= :from and created_at < :to
                  group by 1
                 """)
-                .param("org", org.value())
+                .param("workspace", workspace.value())
                 .param("from", Timestamp.from(from))
                 .param("to", Timestamp.from(to))
                 .query(rs -> {

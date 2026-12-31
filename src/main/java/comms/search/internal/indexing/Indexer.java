@@ -9,8 +9,8 @@ import comms.search.internal.rebuild.IndexLifecycle;
 import comms.search.internal.rebuild.OrganizationReindexer;
 import comms.search.internal.store.IndexStateRepository;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -42,23 +42,23 @@ class Indexer {
         this.reindexer = reindexer;
     }
 
-    void member(OrgId org, UserId user) {
-        write(IndexKind.MEMBERS, versions -> reindexer.member(org, user, versions));
+    void member(WorkspaceId workspace, UserId user) {
+        write(IndexKind.MEMBERS, versions -> reindexer.member(workspace, user, versions));
     }
 
-    /** An email belongs to every organization of the person. */
+    /** An email belongs to every workspace of the person. */
     void profile(UserId user) {
-        for (var org : directory.activeOrganizations(user)) member(org, user);
+        for (var workspace : directory.activeWorkspaces(user)) member(workspace, user);
     }
 
-    void message(OrgId org, ConversationId conversation, UUID message) {
+    void message(WorkspaceId workspace, ConversationId conversation, UUID message) {
         // A purged message is gone from PostgreSQL. GroupPurged and OrganizationDeleted remove its document.
-        write(IndexKind.MESSAGES, versions -> messages.find(org, conversation, message)
-                .ifPresent(stored -> reindexer.writeMessages(org, versions, List.of(stored))));
+        write(IndexKind.MESSAGES, versions -> messages.find(workspace, conversation, message)
+                .ifPresent(stored -> reindexer.writeMessages(workspace, versions, List.of(stored))));
     }
 
-    void purge(OrgId org) {
-        for (var kind : IndexKind.values()) write(kind, versions -> index.purge(kind, versions, org));
+    void purge(WorkspaceId workspace) {
+        for (var kind : IndexKind.values()) write(kind, versions -> index.purge(kind, versions, workspace));
     }
 
     /** Read the row for every event: it says whether a rebuild needs the write too (TRD 11.4). */

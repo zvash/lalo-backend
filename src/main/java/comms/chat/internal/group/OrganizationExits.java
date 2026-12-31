@@ -8,11 +8,11 @@ import org.springframework.transaction.annotation.*;
 
 @Component
 public class OrganizationExits {
-    private final OrgScope scope;
+    private final WorkspaceScope scope;
     private final ConversationMemberRepository members;
     private final GroupService groups;
 
-    OrganizationExits(OrgScope scope, ConversationMemberRepository members, GroupService groups) {
+    OrganizationExits(WorkspaceScope scope, ConversationMemberRepository members, GroupService groups) {
         this.scope = scope;
         this.members = members;
         this.groups = groups;
@@ -23,12 +23,12 @@ public class OrganizationExits {
     /** Runs in the listener transaction. Each group commits on its own and is skipped on a retry. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void run(MemberRemoved event) {
-        var org = event.orgId();
-        scope.enter(org);
+        var workspace = event.workspaceId();
+        scope.enter(workspace);
         UUID after = null;
         while (true) {
-            var page = members.activeGroupsOf(org, event.userId(), after, PAGE);
-            for (var id : page) groups.leaveOrganization(org, id, event.userId());
+            var page = members.activeGroupsOf(workspace, event.userId(), after, PAGE);
+            for (var id : page) groups.leaveOrganization(workspace, id, event.userId());
             if (page.size() < PAGE) return;
             after = page.getLast().value();
         }

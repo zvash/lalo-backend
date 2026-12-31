@@ -16,6 +16,7 @@ import comms.shared.ApiException;
 import comms.shared.OrgId;
 import comms.shared.UserId;
 import comms.shared.UuidV7;
+import comms.shared.WorkspaceId;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -56,7 +57,7 @@ public class OrganizationService {
         audit.append(new AuditEntry(
                 AuditAction.ORGANIZATION_CREATED, id, creator, AuditTargetType.ORGANIZATION, id.value(), Map.of()));
         events.publishEvent(new OrganizationCreated(id, creator));
-        events.publishEvent(new MemberJoined(id, creator, MemberRole.OWNER));
+        events.publishEvent(new MemberJoined(new WorkspaceId(id.value()), creator, MemberRole.OWNER));
         return organizations.view(id, creator).orElseThrow();
     }
 

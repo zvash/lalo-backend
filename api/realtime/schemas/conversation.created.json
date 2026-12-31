@@ -4,7 +4,7 @@
   "required": [
     "type",
     "eventId",
-    "orgId",
+    "workspaceId",
     "occurredAt",
     "data"
   ],
@@ -16,7 +16,7 @@
       "type": "string",
       "format": "uuid"
     },
-    "orgId": {
+    "workspaceId": {
       "type": "string",
       "format": "uuid"
     },

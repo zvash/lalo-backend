@@ -15,7 +15,7 @@ class OrganizationExitIT extends GroupFixture {
         var id = createGroup(a, b);
         post(id);
         var before = snapshot(dm);
-        var base = "/v1/orgs/" + org.value();
+        var base = "/v1/workspaces/" + org.value();
         done(
                 remove
                         ? admin.client
@@ -35,14 +35,14 @@ class OrganizationExitIT extends GroupFixture {
         var view = detail(b, id);
         assertThat(view.path("memberCount").asInt()).isOne();
         assertThat(view.path("creatorId").asString()).isEqualTo(b.user.value().toString());
-        assertThat(history(b, id).at("/2/system/type").asString()).isEqualTo("memberLeftOrganization");
+        assertThat(history(b, id).at("/2/system/type").asString()).isEqualTo("memberLeftWorkspace");
         assertThat(body(b.get(path(org) + id + "/members"), 200).path("items").size())
                 .isOne();
         assertThat(body(b.get(path(org) + id + "/messages"), 200).path("people").toString())
                 .contains("REMOVED");
         for (var suffix : java.util.List.of("", "/members", "/messages"))
             problem(a.get(path(org) + id + suffix), 403, "NOT_A_MEMBER");
-        tx.executeWithoutResult(s -> memberships.join(org, a.user, MemberRole.MEMBER));
+        tx.executeWithoutResult(s -> memberships.join(new comms.shared.OrgId(org.value()), a.user, MemberRole.MEMBER));
         problem(a.get(path(org) + id), 404, "CONVERSATION_NOT_FOUND");
     }
 }

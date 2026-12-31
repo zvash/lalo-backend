@@ -3,8 +3,8 @@ package comms.chat.events;
 import static org.assertj.core.api.Assertions.*;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class ChatEventsTests {
     private final UUID message = UUID.randomUUID();
     private final ConversationId conversation = new ConversationId(UUID.randomUUID());
-    private final OrgId org = new OrgId(UUID.randomUUID());
+    private final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     private final UserId sender = new UserId(UUID.randomUUID());
     private final UserId peer = new UserId(UUID.randomUUID());
     private final Instant now = Instant.now();

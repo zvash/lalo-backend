@@ -5,7 +5,7 @@ public enum SystemEventType {
     MEMBERS_ADDED("membersAdded"),
     MEMBER_REMOVED("memberRemoved"),
     MEMBER_LEFT("memberLeft"),
-    MEMBER_LEFT_ORGANIZATION("memberLeftOrganization"),
+    MEMBER_LEFT_WORKSPACE("memberLeftWorkspace"),
     CREATOR_CHANGED("creatorChanged"),
     GROUP_RENAMED("groupRenamed");
 

@@ -2,4 +2,4 @@ package comms.organizations.events;
 
 import comms.shared.*;
 
-public record MemberNamesChanged(OrgId orgId, UserId userId) {}
+public record MemberNamesChanged(WorkspaceId workspaceId, UserId userId) {}

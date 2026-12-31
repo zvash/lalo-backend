@@ -1,8 +1,8 @@
 package comms.chat.events;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -12,7 +12,7 @@ import java.util.UUID;
 public record MessageDeleted(
         UUID messageId,
         ConversationId conversationId,
-        OrgId orgId,
+        WorkspaceId workspaceId,
         long seq,
         int version,
         List<UserId> participantIds,
@@ -20,7 +20,7 @@ public record MessageDeleted(
     public MessageDeleted {
         Objects.requireNonNull(messageId);
         Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(orgId);
+        Objects.requireNonNull(workspaceId);
         Objects.requireNonNull(deletedAt);
         if (seq < 1 || version < 2) throw new IllegalArgumentException("Expected a positive sequence and version >= 2");
         participantIds = List.copyOf(participantIds);

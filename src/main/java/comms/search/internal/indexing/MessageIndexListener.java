@@ -24,21 +24,21 @@ class MessageIndexListener {
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.message-posted")
     void posted(MessagePosted event) {
-        indexer.message(event.orgId(), event.conversationId(), event.messageId());
+        indexer.message(event.workspaceId(), event.conversationId(), event.messageId());
         lag.record(IndexKind.MESSAGES, event.createdAt());
     }
 
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.message-edited")
     void edited(MessageEdited event) {
-        indexer.message(event.orgId(), event.conversationId(), event.messageId());
+        indexer.message(event.workspaceId(), event.conversationId(), event.messageId());
         lag.record(IndexKind.MESSAGES, event.editedAt());
     }
 
     @Async("listenerExecutor")
     @ApplicationModuleListener(id = "search.message-deleted")
     void deleted(MessageDeleted event) {
-        indexer.message(event.orgId(), event.conversationId(), event.messageId());
+        indexer.message(event.workspaceId(), event.conversationId(), event.messageId());
         lag.record(IndexKind.MESSAGES, event.deletedAt());
     }
 }

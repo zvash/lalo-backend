@@ -26,7 +26,8 @@ class MessageExportIT extends SendFixture {
         assertThat(message.senderId()).isEqualTo(a.user);
         assertThat(message.version()).isOne();
         assertThat(message.toString()).doesNotContain("Private message");
-        assertThat(export.find(new OrgId(UUID.randomUUID()), conversation, id)).isEmpty();
+        assertThat(export.find(new WorkspaceId(UUID.randomUUID()), conversation, id))
+                .isEmpty();
         assertThat(export.find(org, new ConversationId(UUID.randomUUID()), id)).isEmpty();
 
         assertThat(edit(id, "Changed").getStatusCode().value()).isEqualTo(200);
@@ -103,12 +104,12 @@ class MessageExportIT extends SendFixture {
             var plan = String.join(
                     "\n", owner.sql("""
                             explain (costs off) select id from chat.message
-                             where org_id = ? and kind = 'USER'
+                             where workspace_id = ? and kind = 'USER'
                                and (created_at, id) > (now() - interval '1 day', '00000000-0000-4000-8000-000000000002')
                              order by created_at, id limit 500
                             """).param(org.value()).query(String.class).list());
             assertThat(plan)
-                    .contains("Merge Append", "org_id_created_at_id_idx")
+                    .contains("Merge Append", "workspace_id_created_at_id_idx")
                     .doesNotContain("Seq Scan", "Sort  ");
         });
     }

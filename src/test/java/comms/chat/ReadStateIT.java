@@ -136,7 +136,7 @@ class ReadStateIT extends SendFixture {
                 awaitBlocked();
                 rows.jdbc()
                         .sql(
-                                "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason='LEFT',ended_by=user_id where org_id=? and conversation_id=? and user_id=?")
+                                "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason='LEFT',ended_by=user_id where workspace_id=? and conversation_id=? and user_id=?")
                         .params(org.value(), id, a.user.value())
                         .update();
                 return pending;
@@ -147,7 +147,7 @@ class ReadStateIT extends SendFixture {
     }
 
     @Autowired
-    comms.chat.internal.store.OrgScope scope;
+    comms.chat.internal.store.WorkspaceScope scope;
 
     @Autowired
     comms.chat.internal.store.ConversationLock lock;

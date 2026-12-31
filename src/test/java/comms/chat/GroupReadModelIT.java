@@ -27,7 +27,7 @@ class GroupReadModelIT extends SendFixture {
         for (var type : SystemEventType.values()) {
             var event = new SystemEvent(
                     type,
-                    type == SystemEventType.CREATOR_CHANGED || type == SystemEventType.MEMBER_LEFT_ORGANIZATION
+                    type == SystemEventType.CREATOR_CHANGED || type == SystemEventType.MEMBER_LEFT_WORKSPACE
                             ? null
                             : b.user,
                     type == SystemEventType.GROUP_RENAMED ? List.of() : List.of(other),
@@ -44,7 +44,7 @@ class GroupReadModelIT extends SendFixture {
                 "membersAdded",
                 "memberRemoved",
                 "memberLeft",
-                "memberLeftOrganization",
+                "memberLeftWorkspace",
                 "creatorChanged",
                 "groupRenamed")) {
             var item = page.get("items").get(i++);

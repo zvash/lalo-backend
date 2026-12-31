@@ -18,9 +18,9 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @AccessWebTest
-class OrgScopeIT {
+class WorkspaceScopeIT {
     @Autowired
-    OrgScope scope;
+    WorkspaceScope scope;
 
     @Autowired
     ConversationMemberRepository members;
@@ -37,12 +37,12 @@ class OrgScopeIT {
     @Autowired
     JdbcClient jdbc;
 
-    private final OrgId org = new OrgId(UUID.randomUUID());
-    private final OrgId other = new OrgId(UUID.randomUUID());
+    private final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
+    private final WorkspaceId other = new WorkspaceId(UUID.randomUUID());
     private final UserId user = new UserId(UUID.randomUUID());
 
     private String setting() {
-        return jdbc.sql("select coalesce(current_setting('comms.org_id',true),'')")
+        return jdbc.sql("select coalesce(current_setting('comms.workspace_id',true),'')")
                 .query(String.class)
                 .single();
     }

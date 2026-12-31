@@ -31,14 +31,14 @@ class MessageController {
             description =
                     "Read messages newest first, or oldest first when afterSeq is set. Both bounds are exclusive. To fill a gap, advance afterSeq to the last returned sequence and keep beforeSeq fixed.")
     @RequiresPermission(Permission.CHAT_USE)
-    @GetMapping("/v1/orgs/{orgId}/conversations/{id}/messages")
+    @GetMapping("/v1/workspaces/{workspaceId}/conversations/{id}/messages")
     MessagePageResponse history(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @ParameterObject @Valid HistoryQuery query) {
         return MessagePageResponse.of(history.page(
-                new OrgId(orgId),
+                new WorkspaceId(workspaceId),
                 ConversationIds.parse(id),
                 me.userId(),
                 query.beforeSeq(),
@@ -53,7 +53,7 @@ class MessageController {
     @ApiResponse(responseCode = "200", description = "The stored message.", useReturnTypeSchema = true)
     @ApiResponse(
             responseCode = "409",
-            description = "PARTICIPANT_NOT_ACTIVE. The other person has left the organization.",
+            description = "PARTICIPANT_NOT_ACTIVE. The other person has left the workspace.",
             content =
                     @Content(
                             mediaType = "application/problem+json",
@@ -61,14 +61,20 @@ class MessageController {
     @RequiresPermission(Permission.CHAT_USE)
     @NotIdempotent(reason = "clientMessageId deduplicates sends in the database (TRD 8.3).")
     @RateLimited("message-send")
-    @PostMapping(path = "/v1/orgs/{orgId}/conversations/{id}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            path = "/v1/workspaces/{workspaceId}/conversations/{id}/messages",
+            consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<MessageResponse> send(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @Valid @RequestBody SendMessageRequest request) {
         var sent = messages.send(
-                new OrgId(orgId), me.userId(), ConversationIds.parse(id), request.clientMessageId(), request.text());
+                new WorkspaceId(workspaceId),
+                me.userId(),
+                ConversationIds.parse(id),
+                request.clientMessageId(),
+                request.text());
         return ResponseEntity.status(sent.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .body(MessageResponse.of(sent.message()));
     }
@@ -87,16 +93,16 @@ class MessageController {
     @RequiresPermission(Permission.CHAT_USE)
     @ApiResponse(responseCode = "200", description = "The current message.", useReturnTypeSchema = true)
     @PatchMapping(
-            path = "/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}",
+            path = "/v1/workspaces/{workspaceId}/conversations/{id}/messages/{messageId}",
             consumes = MediaType.APPLICATION_JSON_VALUE)
     MessageResponse edit(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String messageId,
             @Valid @RequestBody EditMessageRequest request) {
         return MessageResponse.of(changes.edit(
-                new OrgId(orgId),
+                new WorkspaceId(workspaceId),
                 me.userId(),
                 ConversationIds.parse(id),
                 ConversationIds.parse(messageId, "messageId"),
@@ -108,14 +114,14 @@ class MessageController {
                     + "Apps show \"This message was deleted\" when deletedAt is set.")
     @RateLimited("message-send") // Q11 b
     @RequiresPermission(Permission.CHAT_USE)
-    @DeleteMapping("/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}")
+    @DeleteMapping("/v1/workspaces/{workspaceId}/conversations/{id}/messages/{messageId}")
     MessageResponse delete(
             CurrentUser me,
-            @PathVariable UUID orgId,
+            @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String id,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String messageId) {
         return MessageResponse.of(changes.delete(
-                new OrgId(orgId),
+                new WorkspaceId(workspaceId),
                 me.userId(),
                 ConversationIds.parse(id),
                 ConversationIds.parse(messageId, "messageId")));

@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 record SystemEventResponse(
         @Schema(
-                description = "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftOrganization, "
+                description = "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftWorkspace, "
                         + "creatorChanged or groupRenamed. Clients must accept new values.")
         String type,
 

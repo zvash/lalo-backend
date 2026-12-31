@@ -19,6 +19,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import comms.identity.events.AccountProvisioned;
 import comms.shared.NotTenantScoped;
 import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
@@ -199,10 +200,12 @@ final class ArchitectureRules {
     }
 
     private static boolean carriesOrgId(JavaClass type) {
-        return type.isEquivalentTo(OrgId.class)
+        return type.isEquivalentTo(WorkspaceId.class)
+                || type.isEquivalentTo(OrgId.class)
                 || (type.isRecord()
                         && Arrays.stream(type.reflect().getRecordComponents())
-                                .anyMatch(component -> component.getType() == OrgId.class));
+                                .anyMatch(component -> component.getType() == OrgId.class
+                                        || component.getType() == WorkspaceId.class));
     }
 
     static ArchRule tenantScopeExceptions(String root) {

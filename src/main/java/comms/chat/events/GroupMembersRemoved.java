@@ -1,8 +1,8 @@
 package comms.chat.events;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 /** TRD 6.5. memberIds: the members after the change, read under the locks, ascending PostgreSQL order. */
 public record GroupMembersRemoved(
         ConversationId conversationId,
-        OrgId orgId,
+        WorkspaceId workspaceId,
         @Nullable UserId actorId,
         List<UserId> removedUserIds,
         GroupRemovalReason reason,
@@ -22,7 +22,7 @@ public record GroupMembersRemoved(
         int memberCount) {
     public GroupMembersRemoved {
         Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(orgId);
+        Objects.requireNonNull(workspaceId);
         Objects.requireNonNull(name);
         if ((creatorId == null) != (memberCount == 0) || (newCreatorId != null && !newCreatorId.equals(creatorId)))
             throw new IllegalArgumentException("Invalid group creator");
@@ -37,8 +37,8 @@ public record GroupMembersRemoved(
             throw new IllegalArgumentException("A removed person is still a member");
         if (newCreatorId != null && !memberIds.isEmpty() && !memberIds.contains(newCreatorId))
             throw new IllegalArgumentException("The new creator must be among eligible recipients when any remain");
-        if ((reason == GroupRemovalReason.LEFT_ORGANIZATION) != (actorId == null))
-            throw new IllegalArgumentException("Only an organization exit has no actor");
+        if ((reason == GroupRemovalReason.LEFT_WORKSPACE) != (actorId == null))
+            throw new IllegalArgumentException("Only a workspace exit has no actor");
         if (reason == GroupRemovalReason.LEFT && !removedUserIds.equals(List.of(actorId)))
             throw new IllegalArgumentException("A person can only leave by themselves");
 
@@ -46,7 +46,7 @@ public record GroupMembersRemoved(
         var expected =
                 switch (reason) {
                     case LEFT -> SystemEventType.MEMBER_LEFT;
-                    case LEFT_ORGANIZATION -> SystemEventType.MEMBER_LEFT_ORGANIZATION;
+                    case LEFT_WORKSPACE -> SystemEventType.MEMBER_LEFT_WORKSPACE;
                     case REMOVED_BY_CREATOR -> SystemEventType.MEMBER_REMOVED;
                 };
         if (first.type() != expected

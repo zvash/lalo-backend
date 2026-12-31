@@ -2,7 +2,7 @@ package fixture.chat;
 
 import comms.chat.events.*;
 import comms.chat.events.ConversationCreated;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import org.springframework.context.event.EventListener;
@@ -50,8 +50,8 @@ public class ChatEventRecorder {
         recordAfterCommit(events, event);
     }
 
-    public long count(OrgId org) {
-        return events.stream().filter(e -> e.orgId().equals(org)).count();
+    public long count(WorkspaceId org) {
+        return events.stream().filter(e -> e.workspaceId().equals(org)).count();
     }
 
     private final ConcurrentLinkedQueue<MessageEdited> edits = new ConcurrentLinkedQueue<>();
