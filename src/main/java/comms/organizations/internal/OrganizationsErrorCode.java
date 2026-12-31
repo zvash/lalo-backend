@@ -13,7 +13,7 @@ public enum OrganizationsErrorCode implements ErrorCode {
     PROFILE_EMAIL_CONFLICT(409, "We could not set up your profile. Contact support."),
     WORKSPACE_LIMIT_REACHED(409, "This organization has reached its workspace limit."),
     WORKSPACE_NAME_TAKEN(409, "This workspace name is already in use."),
-    WORKSPACE_NOT_FOUND(404, "We could not find this workspace."),
+    WORKSPACE_NOT_FOUND(422, "We could not find this workspace."),
     MEMBER_NOT_FOUND(404, "We could not find this member."),
     LAST_OWNER(409, "An organization needs at least one Owner."),
     MEMBER_LIMIT_REACHED(409, "This organization has reached its member limit."),

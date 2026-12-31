@@ -105,7 +105,15 @@ class InvitationFlowIT {
         assertThat(post(ines, path + "/accept", null, 200).get("role").asString())
                 .isEqualTo("MEMBER");
         assertThat(read(ines, "/v1/orgs").at("/items/0/id").asString()).isEqualTo(orgId);
-        var details = read(olivia, "/v1/workspaces/" + orgId + "/members")
+        var ws = read(olivia, "/v1/me/workspaces")
+                .valueStream()
+                .filter(w -> w.get("orgId").asString().equals(orgId))
+                .findFirst()
+                .orElseThrow()
+                .get("workspaceId")
+                .asString();
+        assertThat(ws).isNotEqualTo(orgId);
+        var details = read(olivia, "/v1/workspaces/" + ws + "/members")
                 .get("items")
                 .valueStream()
                 .map(m -> m.get("details"))

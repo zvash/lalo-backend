@@ -1,5 +1,6 @@
 package comms.organizations.internal.store;
 
+import comms.organizations.internal.invitation.*;
 import comms.shared.*;
 import java.util.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,6 +38,18 @@ public class WorkspaceLock {
                 .map(OrgId::new);
     }
 
+    public List<WorkspaceOffer> offered(OrgId org, UUID invitation) {
+        return jdbc.sql("""
+            select w.id,iw.role from org.invitation_workspace iw
+            join org.workspace w on w.id=iw.workspace_id and w.org_id=iw.org_id
+            where iw.org_id=? and iw.invitation_id=? and w.status='ACTIVE'
+            order by w.id for no key update of w
+            """)
+                .params(org.value(), invitation)
+                .query((r, n) -> new WorkspaceOffer(
+                        new WorkspaceId(r.getObject(1, UUID.class)), InvitationRole.valueOf(r.getString(2))))
+                .list();
+    }
     // Include deleting workspaces so that exits cannot leave any active rows behind.
     public List<WorkspaceId> all(OrgId org) {
         return jdbc

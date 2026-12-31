@@ -3,7 +3,7 @@ package comms.organizations.internal.invitation;
 import comms.identity.*;
 import comms.organizations.events.*;
 import comms.organizations.internal.*;
-import comms.organizations.internal.membership.MembershipService;
+import comms.organizations.internal.membership.*;
 import comms.organizations.internal.organization.OrganizationView;
 import comms.organizations.internal.store.*;
 import comms.shared.*;
@@ -25,10 +25,16 @@ public class InvitationService {
     private final OrganizationLimits limits;
     private final MembershipRepository membersRepo;
 
-    private final MembershipService membershipService;
+    private final WorkspaceService spaces;
+    private final OrganizationMemberService members;
+    private final WorkspaceRepository workspaces;
+    private final WorkspaceLock locks;
 
     InvitationService(
-            MembershipService membershipService,
+            WorkspaceService spaces,
+            OrganizationMemberService members,
+            WorkspaceRepository workspaces,
+            WorkspaceLock locks,
             OrganizationLimits limits,
             MembershipRepository membersRepo,
             OrganizationRepository organizations,
@@ -37,7 +43,10 @@ public class InvitationService {
             SecurityAuditLog audit,
             UuidV7 ids,
             ApplicationEventPublisher events) {
-        this.membershipService = membershipService;
+        this.spaces = spaces;
+        this.members = members;
+        this.workspaces = workspaces;
+        this.locks = locks;
         this.limits = limits;
         this.membersRepo = membersRepo;
         this.organizations = organizations;
@@ -55,6 +64,7 @@ public class InvitationService {
         var org = match.orgId();
         organizations.lock(org).orElseThrow(InvitationRules::notFound);
         if (!invitations.lock(org, match.id())) throw InvitationRules.notFound();
+        var active = locks.offered(org, match.id());
         var row = invitations.recheck(org, hash, me.email()).orElseThrow(InvitationRules::notFound);
         if (row.status() == InvitationStatus.ACCEPTED && me.userId().value().equals(row.acceptedBy()))
             return organizations
@@ -67,6 +77,16 @@ public class InvitationService {
                     "Sign in with the email address that got the invitation.",
                     Map.of(),
                     null);
+        if (active.isEmpty()) throw new ApiException(OrganizationsErrorCode.INVITATION_EXPIRED);
+        if (username != null) Usernames.require(username);
+        members.activate(org, me.userId(), MemberRole.valueOf(row.role().name()));
+        for (var offer : active)
+            spaces.activate(
+                    org,
+                    offer.workspaceId(),
+                    me.userId(),
+                    MemberRole.valueOf(offer.role().name()),
+                    username);
         invitations.markAccepted(org, row.id(), me.userId());
         audit.append(new AuditEntry(
                 AuditAction.INVITATION_ACCEPTED,
@@ -75,20 +95,30 @@ public class InvitationService {
                 AuditTargetType.INVITATION,
                 row.id(),
                 Map.of("role", row.role().name())));
-        membershipService.join(org, me.userId(), MemberRole.valueOf(row.role().name()), username);
         return organizations.view(org, me.userId()).orElseThrow();
     }
 
     @Transactional
     public List<InviteItem> invite(UserId caller, OrgId org, List<String> raw, InvitationRole role) {
+        return invite(caller, org, raw, role, null);
+    }
+
+    @Transactional
+    public List<InviteItem> invite(
+            UserId caller,
+            OrgId org,
+            List<String> raw,
+            InvitationRole role,
+            @org.jspecify.annotations.Nullable List<WorkspaceOffer> requested) {
         var addresses = InvitationAddresses.normalize(raw);
         var locked = organizations.lock(org);
         access.check(caller, org, OrgPermission.MEMBER_INVITE);
         locked.orElseThrow();
         if (role == InvitationRole.ADMIN) access.check(caller, org, OrgPermission.ADMIN_INVITE);
-        if (membersRepo.activeCount(org) >= limits.maxMembers())
+        var targets = targets(org, role, requested);
+        if (membersRepo.activeCount(org) >= limits.maxMembers() && invitations.includesNewMember(org, addresses))
             throw new ApiException(OrganizationsErrorCode.MEMBER_LIMIT_REACHED);
-        var members = invitations.activeMemberAddresses(org, addresses);
+        var members = invitations.activeMemberAddresses(org, addresses, targets);
         var at = invitations.databaseTime(org);
         var offers = invitations.livePending(org, addresses, at);
         var fresh = addresses.stream()
@@ -106,6 +136,7 @@ public class InvitationService {
         for (var address : fresh) {
             var id = ids.generateId();
             offers.put(address, invitations.insert(id, org, address, role, caller, at));
+            invitations.offer(org, id, targets);
             audit.append(new AuditEntry(
                     AuditAction.INVITATION_CREATED,
                     org,
@@ -121,6 +152,29 @@ public class InvitationService {
                         ? new InviteItem(a, InviteItem.Result.ALREADY_MEMBER, null, null)
                         : offers.get(a))
                 .toList();
+    }
+
+    private List<WorkspaceOffer> targets(
+            OrgId org, InvitationRole role, @org.jspecify.annotations.Nullable List<WorkspaceOffer> requested) {
+        if (requested == null) return List.of(new WorkspaceOffer(workspaces.first(org), role));
+        if (requested.isEmpty())
+            throw ApiException.validation(
+                    List.of(new FieldViolation("workspaces", "SIZE", "Choose at least one workspace.")));
+        var unique = new LinkedHashMap<WorkspaceId, WorkspaceOffer>();
+        var errors = new ArrayList<FieldViolation>();
+        for (int n = 0; n < requested.size(); n++) {
+            var item = requested.get(n);
+            if (!workspaces.parent(item.workspaceId()).filter(org::equals).isPresent()) {
+                errors.add(new FieldViolation(
+                        "workspaces[" + n + "].workspaceId",
+                        "WORKSPACE_NOT_FOUND",
+                        "Choose an active workspace in this organization."));
+            }
+            unique.putIfAbsent(item.workspaceId(), item);
+        }
+        if (!errors.isEmpty())
+            throw new ApiException(OrganizationsErrorCode.WORKSPACE_NOT_FOUND, null, Map.of("errors", errors), null);
+        return List.copyOf(unique.values());
     }
 
     private StoredInvitation lockManaged(UserId caller, OrgId org, UUID id) {

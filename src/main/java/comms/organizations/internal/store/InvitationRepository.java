@@ -110,12 +110,41 @@ returning i.email, o.name, p.full_name, i.expires_at
                 .toInstant();
     }
 
-    public Set<String> activeMemberAddresses(OrgId org, List<String> addresses) {
+    public void offer(OrgId org, UUID invitation, List<WorkspaceOffer> workspaces) {
+        for (var offer : workspaces)
+            jdbc.sql("insert into org.invitation_workspace(invitation_id,workspace_id,org_id,role) values(?,?,?,?)")
+                    .params(
+                            invitation,
+                            offer.workspaceId().value(),
+                            org.value(),
+                            offer.role().name())
+                    .update();
+    }
+
+    public boolean includesNewMember(OrgId org, List<String> addresses) {
+        return jdbc.sql("""
+            select count(*) from org.organization_member m join org.user_profile p using(user_id)
+            where m.org_id=:org and m.status='ACTIVE' and lower(p.email::text collate "C") in (:emails)
+            """)
+                        .param("org", org.value())
+                        .param("emails", addresses)
+                        .query(Integer.class)
+                        .single()
+                < addresses.size();
+    }
+
+    public Set<String> activeMemberAddresses(OrgId org, List<String> addresses, List<WorkspaceOffer> workspaces) {
         return new HashSet<>(jdbc.sql("""
  select lower(p.email::text collate "C") from org.organization_member m join org.user_profile p on m.user_id=p.user_id
  where m.org_id=:org and m.status='ACTIVE' and lower(p.email::text collate "C") in (:emails)
- """)
+ and (select count(*) from org.workspace_member wm where wm.org_id=m.org_id and wm.user_id=m.user_id
+      and wm.status='ACTIVE' and wm.workspace_id in (:ids))=:size
+ """.strip())
                 .param("org", org.value())
+                .param(
+                        "ids",
+                        workspaces.stream().map(w -> w.workspaceId().value()).toList())
+                .param("size", workspaces.size())
                 .param("emails", addresses)
                 .query(String.class)
                 .list());
