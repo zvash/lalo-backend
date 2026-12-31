@@ -207,7 +207,7 @@ public class GroupService {
             ConversationMemberRepository.Member row,
             long start) {
         depart(workspace, null, id, user, GroupRemovalReason.LEFT_WORKSPACE, "CREATOR".equals(row.role()));
-        metrics.track("workspace-exit", start);
+        metrics.track("org-exit", start);
     }
 
     private void depart(

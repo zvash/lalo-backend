@@ -119,6 +119,6 @@ class ConversationAccessIT {
                     scope.enter(org);
                     access.activeConversationIds(other, user);
                 }))
-                .withMessage("One organization per chat transaction");
+                .withMessage("One workspace per chat transaction");
     }
 }

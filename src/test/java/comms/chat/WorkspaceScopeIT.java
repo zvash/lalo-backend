@@ -55,7 +55,7 @@ class WorkspaceScopeIT {
         assertThat(setting()).isEmpty();
         assertThatIllegalStateException()
                 .isThrownBy(() -> members.activeConversationIds(org, user))
-                .withMessage("Enter the organization scope first");
+                .withMessage("Enter the workspace scope first");
     }
 
     @Test
