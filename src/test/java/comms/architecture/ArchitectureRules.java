@@ -168,7 +168,41 @@ final class ArchitectureRules {
                 .areAssignableTo(AccessDeniedException.class);
     }
 
-    static ArchRule repositoryMethodsRequireOrgId(String root) {
+    static ArchRule workspaceOnly(String root) {
+        return classes()
+                .that()
+                .resideInAnyPackage(root + ".chat..", root + ".search..", root + ".realtime..")
+                .should(new ArchCondition<>("use only workspace tenant keys") {
+                    @Override
+                    public void check(JavaClass type, ConditionEvents events) {
+                        if (type.getDirectDependenciesFromSelf().stream()
+                                .anyMatch(dep -> dep.getTargetClass().isEquivalentTo(OrgId.class))) {
+                            events.add(SimpleConditionEvent.violated(type, type.getName() + " depends on OrgId"));
+                        }
+                        // ArchUnit dependencies do not expose SQL literals. Include constants used in concatenations
+                        // too.
+                        try (var bytes =
+                                type.getSource().orElseThrow().getUri().toURL().openStream()) {
+                            for (var entry : java.lang.classfile.ClassFile.of()
+                                    .parse(bytes.readAllBytes())
+                                    .constantPool()) {
+                                if (entry instanceof java.lang.classfile.constantpool.Utf8Entry text
+                                        && text.stringValue()
+                                                .toLowerCase(java.util.Locale.ROOT)
+                                                .contains("org_id")) {
+                                    events.add(
+                                            SimpleConditionEvent.violated(type, type.getName() + " contains org_id"));
+                                    break;
+                                }
+                            }
+                        } catch (java.io.IOException failure) {
+                            throw new java.io.UncheckedIOException(failure);
+                        }
+                    }
+                });
+    }
+
+    static ArchRule repositoryMethodsRequireTenantId(String root) {
         var jdbcPackage = resideInAnyPackage(JDBC_PACKAGES);
         DescribedPredicate<JavaClass> usesJdbc =
                 describe("use JDBC", type -> type.getDirectDependenciesFromSelf().stream()
@@ -187,19 +221,19 @@ final class ArchitectureRules {
                 .and()
                 .areDeclaredInClassesThat()
                 .areNotAnnotatedWith(NotTenantScoped.class)
-                .should(new ArchCondition<>("take an OrgId directly or as a record component") {
+                .should(new ArchCondition<>("take an OrgId or WorkspaceId directly or as a record component") {
                     @Override
                     public void check(JavaMethod method, ConditionEvents events) {
-                        if (method.getRawParameterTypes().stream().noneMatch(ArchitectureRules::carriesOrgId)) {
+                        if (method.getRawParameterTypes().stream().noneMatch(ArchitectureRules::carriesTenantId)) {
                             events.add(SimpleConditionEvent.violated(
-                                    method, method.getFullName() + " has no OrgId parameter"));
+                                    method, method.getFullName() + " has no tenant ID parameter"));
                         }
                     }
                 })
                 .allowEmptyShould(true);
     }
 
-    private static boolean carriesOrgId(JavaClass type) {
+    private static boolean carriesTenantId(JavaClass type) {
         return type.isEquivalentTo(WorkspaceId.class)
                 || type.isEquivalentTo(OrgId.class)
                 || (type.isRecord()

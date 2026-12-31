@@ -1,13 +1,13 @@
 package fixture.arch.good.chat.internal.store;
 
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 abstract class MessageRepository {
     private JdbcClient jdbc;
 
-    abstract MessageRow find(OrgId orgId, UUID id);
+    abstract MessageRow find(WorkspaceId workspaceId, UUID id);
 
     abstract void insert(MessageRow row);
 
@@ -15,5 +15,5 @@ abstract class MessageRepository {
 
     static void staticHelper() {}
 
-    record MessageRow(UUID id, OrgId orgId) {}
+    record MessageRow(UUID id, WorkspaceId workspaceId) {}
 }

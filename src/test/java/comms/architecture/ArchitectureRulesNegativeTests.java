@@ -23,6 +23,17 @@ class ArchitectureRulesNegativeTests {
     }
 
     @Test
+    void rejectsOrganizationKeysInContent() {
+        var violations = ArchitectureRules.workspaceOnly(BAD)
+                .evaluate(BAD_CLASSES)
+                .getFailureReport()
+                .getDetails();
+        assertThat(violations)
+                .anySatisfy(line -> assertThat(line).contains("LegacyTenant depends on OrgId"))
+                .anySatisfy(line -> assertThat(line).contains("LegacyTenant contains org_id"));
+    }
+
+    @Test
     void synchronousProvisioning() {
         assertThat(ArchitectureRules.synchronousProvisioning(BAD)
                         .evaluate(BAD_CLASSES)
@@ -142,7 +153,7 @@ class ArchitectureRulesNegativeTests {
         var classes = new ClassFileImporter().importPackages(GOOD);
         ArchitectureRules.jdbcOnlyInStorePackages(GOOD).check(classes);
         ArchitectureRules.noJdbcIn(GOOD, "realtime", "shared").check(classes);
-        ArchitectureRules.repositoryMethodsRequireOrgId(GOOD).check(classes);
+        ArchitectureRules.repositoryMethodsRequireTenantId(GOOD).check(classes);
         ArchitectureRules.tenantScopeExceptions(GOOD).check(classes);
         ArchitectureRules.rootCannotUseModuleInternals(GOOD).check(classes);
         ArchitectureRules.modulesCannotUseRoot(GOOD).check(classes);
@@ -150,7 +161,7 @@ class ArchitectureRulesNegativeTests {
 
     @Test
     void rejectsUnscopedRepositoryAndJdbcStoreMethods() {
-        var violations = ArchitectureRules.repositoryMethodsRequireOrgId(BAD)
+        var violations = ArchitectureRules.repositoryMethodsRequireTenantId(BAD)
                 .evaluate(BAD_CLASSES)
                 .getFailureReport()
                 .getDetails();

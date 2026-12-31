@@ -13,6 +13,11 @@ class ArchitectureTests {
             .importPackages(ROOT);
 
     @Test
+    void contentUsesWorkspaceOnly() {
+        ArchitectureRules.workspaceOnly(ROOT).check(CLASSES);
+    }
+
+    @Test
     void synchronousProvisioning() {
         ArchitectureRules.synchronousProvisioning(ROOT).check(CLASSES);
     }
@@ -57,8 +62,8 @@ class ArchitectureTests {
     }
 
     @Test
-    void repositoryMethodsRequireOrgId() {
-        ArchitectureRules.repositoryMethodsRequireOrgId(ROOT).check(CLASSES);
+    void repositoryMethodsRequireTenantId() {
+        ArchitectureRules.repositoryMethodsRequireTenantId(ROOT).check(CLASSES);
     }
 
     @Test
