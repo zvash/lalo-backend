@@ -1,7 +1,7 @@
 package comms.search.internal.index;
 
 import comms.organizations.DirectoryMember;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -11,7 +11,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 /** TRD 11.1. Membership names and email only. Never add profile names (ORG-19). */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record MemberDocument(
-        UUID orgId,
+        UUID workspaceId,
         UUID userId,
         String role,
         String username,
@@ -19,9 +19,9 @@ public record MemberDocument(
         String email,
         Instant joinedAt)
         implements IndexDocument {
-    public static MemberDocument of(OrgId org, DirectoryMember member) {
+    public static MemberDocument of(WorkspaceId workspace, DirectoryMember member) {
         return new MemberDocument(
-                org.value(),
+                workspace.value(),
                 member.userId().value(),
                 member.role().name(),
                 member.username(),
@@ -32,6 +32,6 @@ public record MemberDocument(
 
     @Override
     public String toString() {
-        return "MemberDocument[orgId=" + orgId + ", userId=" + userId + "]";
+        return "MemberDocument[workspaceId=" + workspaceId + ", userId=" + userId + "]";
     }
 }

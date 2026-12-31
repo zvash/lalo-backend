@@ -44,7 +44,7 @@ class SendRetryAccessIT extends SendFixture {
         body(send(dm, key), 201);
         a.client
                 .post()
-                .uri("/v1/orgs/" + org.value() + "/leave")
+                .uri("/v1/workspaces/" + org.value() + "/leave")
                 .headers(h -> h.setBearerAuth(a.token))
                 .retrieve()
                 .toBodilessEntity();

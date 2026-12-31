@@ -6,6 +6,19 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {
+            "acceptedAt",
+            "acceptedBy",
+            "createdAt",
+            "email",
+            "expiresAt",
+            "id",
+            "invitedBy",
+            "lastSentAt",
+            "role",
+            "status"
+        })
 record InvitationResponse(
         UUID id,
         String email,

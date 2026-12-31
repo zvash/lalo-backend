@@ -1,8 +1,8 @@
 package comms.chat.events;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -12,7 +12,7 @@ import java.util.UUID;
 public record MessagePosted(
         UUID messageId,
         ConversationId conversationId,
-        OrgId orgId,
+        WorkspaceId workspaceId,
         long seq,
         int version,
         UserId senderId,
@@ -22,7 +22,7 @@ public record MessagePosted(
     public MessagePosted {
         Objects.requireNonNull(messageId);
         Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(orgId);
+        Objects.requireNonNull(workspaceId);
         Objects.requireNonNull(senderId);
         Objects.requireNonNull(body);
         Objects.requireNonNull(createdAt);
@@ -34,8 +34,9 @@ public record MessagePosted(
 
     @Override
     public String toString() {
-        return "MessagePosted[messageId=" + messageId + ", conversationId=" + conversationId.value() + ", orgId="
-                + orgId.value() + ", seq=" + seq + ", version=" + version + ", participants=" + participantIds.size()
+        return "MessagePosted[messageId=" + messageId + ", conversationId=" + conversationId.value() + ", workspaceId="
+                + workspaceId.value() + ", seq=" + seq + ", version=" + version + ", participants="
+                + participantIds.size()
                 + ", body=<redacted>]";
     }
 }

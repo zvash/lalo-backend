@@ -1,7 +1,7 @@
 package comms.search.internal.index;
 
 import comms.chat.ExportedMessage;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -12,7 +12,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 /** TRD 11.1. One live USER message. No participants (ADR-020). {@code version} serves reconciliation (Q4). */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record MessageDocument(
-        UUID orgId,
+        UUID workspaceId,
         UUID conversationId,
         UUID senderId,
         String body,
@@ -21,9 +21,9 @@ public record MessageDocument(
         Instant createdAt,
         @Nullable Instant editedAt)
         implements IndexDocument {
-    public static MessageDocument of(OrgId org, ExportedMessage message) {
+    public static MessageDocument of(WorkspaceId workspace, ExportedMessage message) {
         return new MessageDocument(
-                org.value(),
+                workspace.value(),
                 message.conversationId().value(),
                 message.senderId().value(),
                 Objects.requireNonNull(message.body(), "body"),
@@ -35,6 +35,7 @@ public record MessageDocument(
 
     @Override
     public String toString() {
-        return "MessageDocument[orgId=" + orgId + ", conversationId=" + conversationId + ", seq=" + seq + "]";
+        return "MessageDocument[workspaceId=" + workspaceId + ", conversationId=" + conversationId + ", seq=" + seq
+                + "]";
     }
 }

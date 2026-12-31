@@ -17,7 +17,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** TRD 11.4. Picks up requested rebuilds and continues interrupted ones after the last finished organization.
+/** TRD 11.4. Picks up requested rebuilds and continues interrupted ones after the last finished workspace.
  *  A cron trigger hands each run to its own thread. A fixed delay would block the shared scheduler thread. */
 @Component
 public class RebuildJob {
@@ -50,17 +50,17 @@ public class RebuildJob {
         try {
             // Live listeners write to both versions, so this copy goes to the new one only.
             var target = List.of(state.nextVersion());
-            reindexer.organizations(state.cursor(), org -> {
-                if (kind == IndexKind.MEMBERS) reindexer.members(org, target, this::keepLock);
-                else reindexer.messages(org, null, null, target, this::keepLock);
+            reindexer.organizations(state.cursor(), workspace -> {
+                if (kind == IndexKind.MEMBERS) reindexer.members(workspace, target, this::keepLock);
+                else reindexer.messages(workspace, null, null, target, this::keepLock);
                 keepLock();
-                progress.set(lifecycle.advance(progress.get(), org));
+                progress.set(lifecycle.advance(progress.get(), workspace));
             });
             keepLock();
             lifecycle.finish(progress.get());
             log.info("Search index {} now uses version {}", kind.key(), state.nextVersion());
         } catch (SearchUnavailableException | DataAccessException | LockExtender.LockExtensionException unavailable) {
-            // Keep RUNNING. The next tick, here or on another instance, continues after the last organization.
+            // Keep RUNNING. The next tick, here or on another instance, continues after the last workspace.
             log.warn(
                     "Search rebuild of {} waits: {}",
                     kind.key(),

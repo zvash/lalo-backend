@@ -6,6 +6,7 @@ import comms.identity.spi.OrganizationRole;
 import comms.organizations.internal.store.MembershipRepository;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.Optional;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
@@ -19,7 +20,12 @@ class JdbcMembershipProvider implements MembershipProvider {
     }
 
     @Override
-    public Optional<Membership> find(OrgId orgId, UserId userId) {
+    public Optional<Membership> findWorkspace(WorkspaceId workspaceId, UserId userId) {
+        return findOrganization(new OrgId(workspaceId.value()), userId);
+    }
+
+    @Override
+    public Optional<Membership> findOrganization(OrgId orgId, UserId userId) {
         return memberships
                 .find(orgId, userId)
                 .map(row -> new Membership(

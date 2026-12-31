@@ -50,8 +50,8 @@ export function setup() {
   const {api,issuer,local} = target(profile);
   const data = {api,run:crypto.randomUUID(),groups:[]};
   if (local) data.tokens = localTokens(issuer);
-  data.org = local ? request(data,0,'GET','orgs',null,200).json('items').find(x=>x.slug==='acme-design').id : __ENV.LOAD_ORG;
-  data.base = 'orgs/'+data.org+'/conversations/';
+  data.workspaceId = local ? request(data,0,'GET','me/workspaces',null,200).json().find(x=>x.slug==='acme-design').workspaceId : __ENV.LOAD_ORG;
+  data.base = 'workspaces/'+data.workspaceId+'/conversations/';
   let offset = 0;
   for (const size of sizes) {
     // Sara is the last local account. Staging assigns consecutive, disjoint slices.

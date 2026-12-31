@@ -1,7 +1,7 @@
 package comms.chat;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -16,17 +16,17 @@ import org.jspecify.annotations.Nullable;
 public interface MessageExport {
 
     /** The current state of one message. Empty if it does not exist, was purged or is a system message. */
-    Optional<ExportedMessage> find(OrgId orgId, ConversationId conversationId, UUID messageId);
+    Optional<ExportedMessage> find(WorkspaceId workspaceId, ConversationId conversationId, UUID messageId);
 
     /** Messages with {@code from <= created_at < to} by creation time, deleted ones included. A null bound is open.
-     *  Reads pages of 500 lazily, each in its own short transaction for this organization (TRD 7.4). */
-    Stream<ExportedMessage> stream(OrgId orgId, @Nullable Instant from, @Nullable Instant to);
+     *  Reads pages of 500 lazily, each in its own short transaction for this workspace (TRD 7.4). */
+    Stream<ExportedMessage> stream(WorkspaceId workspaceId, @Nullable Instant from, @Nullable Instant to);
 
     /** Recheck a batch of up to 1,000 exported messages after an index write or before returning search hits. Return current tombstones only. */
-    List<ExportedMessage> deleted(OrgId orgId, List<ExportedMessage> batch);
+    List<ExportedMessage> deleted(WorkspaceId workspaceId, List<ExportedMessage> batch);
 
     /** Live messages per UTC day in the same range. Days without messages are absent. */
-    Map<LocalDate, DayCount> countByDay(OrgId orgId, Instant from, Instant to);
+    Map<LocalDate, DayCount> countByDay(WorkspaceId workspaceId, Instant from, Instant to);
 
     record DayCount(long messages, long versions) {}
 }

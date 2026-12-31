@@ -59,7 +59,7 @@ abstract class SearchFixture {
 
     JdbcClient owner;
     ChatRequests a, b;
-    OrgId org;
+    WorkspaceId org;
     UUID dm;
 
     @BeforeEach
@@ -67,7 +67,7 @@ abstract class SearchFixture {
         owner = new OwnerJdbc(db).client();
         a = new ChatRequests(port);
         b = new ChatRequests(port);
-        org = a.org;
+        org = a.workspace;
         rows.put(org, a.user, OWNER, ACTIVE);
         rows.put(org, b.user, MEMBER, ACTIVE);
         dm = UUID.fromString(body(a.direct(org, b.user), 201).get("id").asString());
@@ -109,9 +109,9 @@ abstract class SearchFixture {
     }
 
     /** Message ID to version, as PostgreSQL holds them. */
-    Map<String, Integer> storedMessages(OrgId organization) {
+    Map<String, Integer> storedMessages(WorkspaceId organization) {
         var stored = new HashMap<String, Integer>();
-        owner.sql("select id, version from chat.message where org_id=? and kind='USER' and deleted_at is null")
+        owner.sql("select id, version from chat.message where workspace_id=? and kind='USER' and deleted_at is null")
                 .param(organization.value())
                 .query(rs -> {
                     stored.put(rs.getString(1), rs.getInt(2));
@@ -119,7 +119,7 @@ abstract class SearchFixture {
         return stored;
     }
 
-    Map<String, Integer> indexedMessages(String index, OrgId organization) {
+    Map<String, Integer> indexedMessages(String index, WorkspaceId organization) {
         engine.refresh(index);
         var indexed = new HashMap<String, Integer>();
         for (var hit : engine.all(index, organization))
@@ -127,7 +127,7 @@ abstract class SearchFixture {
         return indexed;
     }
 
-    void assertMessagesMatch(String index, OrgId organization) {
+    void assertMessagesMatch(String index, WorkspaceId organization) {
         assertThat(indexedMessages(index, organization)).isEqualTo(storedMessages(organization));
     }
 }

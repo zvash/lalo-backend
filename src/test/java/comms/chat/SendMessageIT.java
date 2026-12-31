@@ -119,8 +119,8 @@ class SendMessageIT extends SendFixture {
             assertThat(problem(admin.send(org, dm, data), 404, "CONVERSATION_NOT_FOUND"))
                     .isEqualTo(problem(admin.send(org, UUID.randomUUID(), data), 404, "CONVERSATION_NOT_FOUND"));
         }
-        rows.put(b.org, a.user, OWNER, ACTIVE);
-        problem(a.send(b.org, dm, data), 404, "CONVERSATION_NOT_FOUND");
+        rows.put(b.workspace, a.user, OWNER, ACTIVE);
+        problem(a.send(b.workspace, dm, data), 404, "CONVERSATION_NOT_FOUND");
         assertThat(snapshot(dm)).isEqualTo(before);
     }
 }

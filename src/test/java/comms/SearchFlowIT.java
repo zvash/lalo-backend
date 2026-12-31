@@ -41,6 +41,7 @@ class SearchFlowIT {
 
     private org.springframework.web.client.RestClient client;
     private String base;
+    private String organization;
 
     private JsonNode get(String token, String path) {
         return call(client, token, HttpMethod.GET, base + path, null, false, 200);
@@ -51,9 +52,17 @@ class SearchFlowIT {
     }
 
     private String org(String owner, String slug) {
-        return "/v1/orgs/"
+        organization = "/v1/orgs/"
                 + call(client, owner, HttpMethod.POST, "/v1/orgs", Map.of("name", "Test", "slug", slug), true, 201)
                         .get("id")
+                        .asString();
+        return "/v1/workspaces/"
+                + call(client, owner, HttpMethod.GET, "/v1/me/workspaces", null, false, 200)
+                        .valueStream()
+                        .filter(row -> row.get("slug").asString().equals(slug))
+                        .findFirst()
+                        .orElseThrow()
+                        .get("workspaceId")
                         .asString();
     }
 
@@ -62,7 +71,7 @@ class SearchFlowIT {
                 client,
                 owner,
                 HttpMethod.POST,
-                base + "/invitations",
+                organization + "/invitations",
                 Map.of("emails", List.of(address), "role", "MEMBER"),
                 true,
                 200);

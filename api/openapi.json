@@ -156,6 +156,7 @@
             "type" : [ "integer", "null" ]
           }
         },
+        "required" : [ "added", "alreadyMembers", "memberCount", "seq" ],
         "type" : "object"
       },
       "AuditEntryResponse" : {
@@ -193,6 +194,7 @@
             "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "action", "actorUserId", "details", "id", "occurredAt", "targetId", "targetType" ],
         "type" : "object"
       },
       "ChangeRoleRequest" : {
@@ -265,6 +267,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "createdAt", "creatorId", "id", "kind", "lastMessage", "lastMessageAt", "lastReadSeq", "lastSeq", "memberCount", "name", "otherUser", "otherUserId", "unreadCount" ],
         "type" : "object"
       },
       "CreateDirectRequest" : {
@@ -336,9 +339,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "items", "nextCursor" ],
         "type" : "object"
       },
       "CursorPageConversationResponse" : {
@@ -350,9 +354,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "items", "nextCursor" ],
         "type" : "object"
       },
       "CursorPageGroupMemberResponse" : {
@@ -364,9 +369,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "items", "nextCursor" ],
         "type" : "object"
       },
       "CursorPageInvitationResponse" : {
@@ -378,9 +384,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "items", "nextCursor" ],
         "type" : "object"
       },
       "CursorPageMemberResponse" : {
@@ -392,9 +399,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "items", "nextCursor" ],
         "type" : "object"
       },
       "CursorPageMyOrganizationResponse" : {
@@ -406,9 +414,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "items", "nextCursor" ],
         "type" : "object"
       },
       "EditMessageRequest" : {
@@ -444,7 +453,7 @@
             "type" : "string"
           },
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "role" : {
@@ -463,6 +472,7 @@
             "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "joinedAt", "nickname", "role", "status", "userId", "username" ],
         "type" : "object"
       },
       "InvitationPreviewResponse" : {
@@ -478,6 +488,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "expiresAt", "inviterName", "organizationName" ],
         "type" : "object"
       },
       "InvitationResponse" : {
@@ -522,6 +533,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "acceptedAt", "acceptedBy", "createdAt", "email", "expiresAt", "id", "invitedBy", "lastSentAt", "role", "status" ],
         "type" : "object"
       },
       "InvitationResultItem" : {
@@ -542,6 +554,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "email", "expiresAt", "invitationId", "result" ],
         "type" : "object"
       },
       "InviteRequest" : {
@@ -575,6 +588,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "items", "role" ],
         "type" : "object"
       },
       "MeResponse" : {
@@ -606,6 +620,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "displayName", "email", "fullName", "locale", "memberships", "timeZone", "userId" ],
         "type" : "object"
       },
       "MemberDetailsResponse" : {
@@ -630,6 +645,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "email", "endedAt", "joinedAt", "role", "status" ],
         "type" : "object"
       },
       "MemberHighlightsResponse" : {
@@ -667,7 +683,7 @@
             "$ref" : "#/components/schemas/MemberHighlightsResponse"
           },
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "userId" : {
@@ -678,12 +694,13 @@
             "type" : "string"
           }
         },
+        "required" : [ "highlights", "nickname", "userId", "username" ],
         "type" : "object"
       },
       "MemberNamesResponse" : {
         "properties" : {
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "userId" : {
@@ -694,6 +711,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "nickname", "userId", "username" ],
         "type" : "object"
       },
       "MemberResponse" : {
@@ -703,7 +721,7 @@
             "$ref" : "#/components/schemas/MemberDetailsResponse"
           },
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "userId" : {
@@ -714,6 +732,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "nickname", "userId", "username" ],
         "type" : "object"
       },
       "MemberSearchResponse" : {
@@ -725,9 +744,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "items", "nextCursor" ],
         "type" : "object"
       },
       "MessageHitResponse" : {
@@ -764,6 +784,7 @@
             "type" : "array"
           }
         },
+        "required" : [ "conversationId", "createdAt", "editedAt", "messageId", "senderId", "seq", "snippet" ],
         "type" : "object"
       },
       "MessagePageResponse" : {
@@ -784,6 +805,7 @@
             "type" : "array"
           }
         },
+        "required" : [ "hasMore", "items", "people" ],
         "type" : "object"
       },
       "MessagePreviewResponse" : {
@@ -835,6 +857,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "createdAt", "deletedAt", "editedAt", "id", "kind", "senderId", "seq", "system", "text", "textTruncated", "version" ],
         "type" : "object"
       },
       "MessageResponse" : {
@@ -886,6 +909,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "clientMessageId", "createdAt", "deletedAt", "editedAt", "id", "kind", "senderId", "seq", "system", "text", "version" ],
         "type" : "object"
       },
       "MessageSearchResponse" : {
@@ -897,7 +921,7 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "people" : {
             "items" : {
@@ -906,6 +930,7 @@
             "type" : "array"
           }
         },
+        "required" : [ "items", "nextCursor", "people" ],
         "type" : "object"
       },
       "MyMembershipResponse" : {
@@ -914,7 +939,7 @@
             "type" : "string"
           },
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "orgId" : {
@@ -932,6 +957,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "name", "nickname", "orgId", "role", "slug", "username" ],
         "type" : "object"
       },
       "MyOrganizationResponse" : {
@@ -955,6 +981,47 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "joinedAt", "name", "role", "slug" ],
+        "type" : "object"
+      },
+      "MyWorkspaceResponse" : {
+        "properties" : {
+          "displayName" : {
+            "type" : [ "string", "null" ]
+          },
+          "fullName" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "orgId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "organizationName" : {
+            "type" : "string"
+          },
+          "organizationRole" : {
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "OWNER", "ADMIN", "MEMBER" ],
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "workspaceId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "displayName", "fullName", "name", "orgId", "organizationName", "organizationRole", "role", "slug", "username", "workspaceId" ],
         "type" : "object"
       },
       "OrganizationResponse" : {
@@ -974,7 +1041,7 @@
             "type" : "string"
           },
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "role" : {
@@ -988,12 +1055,13 @@
             "type" : "string"
           }
         },
+        "required" : [ "createdAt", "description", "id", "name", "nickname", "role", "slug", "username" ],
         "type" : "object"
       },
       "PersonResponse" : {
         "properties" : {
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "status" : {
@@ -1009,6 +1077,7 @@
             "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "nickname", "status", "userId", "username" ],
         "type" : "object"
       },
       "Problem" : {
@@ -1084,7 +1153,7 @@
       "SearchPersonResponse" : {
         "properties" : {
           "nickname" : {
-            "description" : "The nickname in this organization, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
+            "description" : "The nickname in this workspace, or null. Show the nickname in its own bidirectional isolate. Show @username instead when the nickname is null or has fewer than 2 visible characters. Count a code point as visible unless it is White_Space, Default_Ignorable_Code_Point, Cc, Cf, Cs, M or U+2800. Apps refuse nicknames with fewer than 2 visible characters before sending. The server accepts otherwise valid nicknames and preserves invisible marks.",
             "type" : [ "string", "null" ]
           },
           "status" : {
@@ -1095,9 +1164,10 @@
             "type" : "string"
           },
           "username" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "nickname", "status", "userId", "username" ],
         "type" : "object"
       },
       "SendMessageRequest" : {
@@ -1126,7 +1196,7 @@
             "type" : [ "string", "null" ]
           },
           "type" : {
-            "description" : "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftOrganization, creatorChanged or groupRenamed. Clients must accept new values.",
+            "description" : "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftWorkspace, creatorChanged or groupRenamed. Clients must accept new values.",
             "type" : "string"
           },
           "userIds" : {
@@ -1137,6 +1207,7 @@
             "type" : "array"
           }
         },
+        "required" : [ "actorId", "name", "type", "userIds" ],
         "type" : "object"
       },
       "TextPartResponse" : {
@@ -1148,6 +1219,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "match", "text" ],
         "type" : "object"
       },
       "UpdateMeRequest" : {
@@ -1225,6 +1297,7 @@
             "type" : "array"
           }
         },
+        "required" : [ "errors" ],
         "type" : "object"
       }
     },
@@ -1246,7 +1319,7 @@
     "/v1/invitations/{token}" : {
       "get" : {
         "description" : "Public. Shows the organization name, inviter display name and expiry only (ORG-06).",
-        "operationId" : "preview",
+        "operationId" : "previewInvitation",
         "parameters" : [ {
           "description" : "Secret from the invitation email. Do not log it.",
           "in" : "path",
@@ -1332,7 +1405,7 @@
     },
     "/v1/invitations/{token}/accept" : {
       "post" : {
-        "operationId" : "accept",
+        "operationId" : "acceptInvitation",
         "parameters" : [ {
           "description" : "Secret from the invitation email. Do not log it.",
           "in" : "path",
@@ -1421,7 +1494,7 @@
     },
     "/v1/me" : {
       "get" : {
-        "operationId" : "get_2",
+        "operationId" : "getMe",
         "responses" : {
           "200" : {
             "content" : {
@@ -1452,7 +1525,7 @@
         "tags" : [ "me-controller" ]
       },
       "patch" : {
-        "operationId" : "update_1",
+        "operationId" : "updateMe",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1496,9 +1569,45 @@
         "tags" : [ "me-controller" ]
       }
     },
+    "/v1/me/workspaces" : {
+      "get" : {
+        "operationId" : "listMyWorkspaces",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/MyWorkspaceResponse"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "me-controller" ]
+      }
+    },
     "/v1/orgs" : {
       "get" : {
-        "operationId" : "mine",
+        "operationId" : "listMyOrganizations",
         "parameters" : [ {
           "description" : "Use nextCursor from the previous page.",
           "in" : "query",
@@ -1553,7 +1662,7 @@
       },
       "post" : {
         "description" : "Creates an organization with the caller as Owner. A duplicate slug returns 409 SLUG_TAKEN.",
-        "operationId" : "create",
+        "operationId" : "createOrganization",
         "parameters" : [ {
           "description" : "Use one UUID for each request. Send the same UUID when you retry.",
           "in" : "header",
@@ -1660,7 +1769,7 @@
     "/v1/orgs/{orgId}" : {
       "get" : {
         "description" : "Requires the ORG_READ permission (Owner, Admin, Member).",
-        "operationId" : "get",
+        "operationId" : "getOrganization",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
@@ -1706,7 +1815,7 @@
       },
       "patch" : {
         "description" : "Requires the ORG_UPDATE permission (Owner, Admin). Changing the slug also requires ORG_UPDATE_SLUG.",
-        "operationId" : "update",
+        "operationId" : "updateOrganization",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
@@ -1774,7 +1883,7 @@
     "/v1/orgs/{orgId}/audit-log" : {
       "get" : {
         "description" : "Returns the last year of organization activity, newest first. Use nextCursor to continue. Requires the AUDIT_READ permission (Owner, Admin).",
-        "operationId" : "list_3",
+        "operationId" : "listAuditEntries",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
@@ -1842,13 +1951,457 @@
         "x-permission" : "AUDIT_READ"
       }
     },
-    "/v1/orgs/{orgId}/conversations" : {
+    "/v1/orgs/{orgId}/invitations" : {
       "get" : {
-        "description" : "Your conversations, newest message first. Conversations without messages come last. New messages can move a conversation above your cursor. Refresh from the first page. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "list_2",
+        "description" : "Requires the INVITATION_MANAGE permission (Owner, Admin).",
+        "operationId" : "listInvitations",
         "parameters" : [ {
           "in" : "path",
           "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use nextCursor from the previous page.",
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "description" : "Use nextCursor from the previous page.",
+            "maxLength" : 512,
+            "minLength" : 0,
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "limit",
+          "required" : false,
+          "schema" : {
+            "default" : 50,
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "PENDING", "ACCEPTED", "REVOKED", "EXPIRED" ],
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CursorPageInvitationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "invitation-controller" ],
+        "x-permission" : "INVITATION_MANAGE"
+      },
+      "post" : {
+        "description" : "Invites 1 to 50 email addresses with one role. Active members and addresses with a pending invitation are skipped and reported. Only Owners may invite Admins. Other callers receive 403 FORBIDDEN. Requires the MEMBER_INVITE permission (Owner, Admin). Inviting an Admin also requires ADMIN_INVITE.",
+        "operationId" : "inviteMembers",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use one UUID for each request. Send the same UUID when you retry.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/InviteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InviteResponse"
+                }
+              }
+            },
+            "description" : "Results in request order."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "MEMBER_LIMIT_REACHED or IDEMPOTENCY_KEY_IN_USE. This can also mean PROFILE_EMAIL_CONFLICT.",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "413" : {
+            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_BATCH_TOO_LARGE or IDEMPOTENCY_KEY_REUSED."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED. Wait until all new invitations fit in the daily limit.",
+            "headers" : {
+              "Retry-After" : {
+                "schema" : {
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "invitation-controller" ],
+        "x-permission" : "MEMBER_INVITE"
+      }
+    },
+    "/v1/orgs/{orgId}/invitations/{id}" : {
+      "delete" : {
+        "description" : "Requires the INVITATION_MANAGE permission (Owner, Admin).",
+        "operationId" : "revokeInvitation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "The invitation is no longer pending."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_NOT_PENDING. This can also mean PROFILE_EMAIL_CONFLICT."
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "invitation-controller" ],
+        "x-permission" : "INVITATION_MANAGE"
+      }
+    },
+    "/v1/orgs/{orgId}/invitations/{id}/resend" : {
+      "post" : {
+        "description" : "Sends a new link. The old link stops working. Resending an Admin invitation also requires ADMIN_INVITE. Requires the INVITATION_MANAGE permission (Owner, Admin).",
+        "operationId" : "resendInvitation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "orgId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Use one UUID for each request. Send the same UUID when you retry.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/InvitationResponse"
+                }
+              }
+            },
+            "description" : "Renewed invitation."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/NOT_A_MEMBER",
+            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "INVITATION_NOT_PENDING, INVITATION_SEND_LIMIT or IDEMPOTENCY_KEY_IN_USE. This can also mean PROFILE_EMAIL_CONFLICT.",
+            "headers" : {
+              "Retry-After" : {
+                "required" : false,
+                "schema" : {
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "422" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "This key was already used for a different request."
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED. Wait five minutes between sends.",
+            "headers" : {
+              "Retry-After" : {
+                "schema" : {
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          }
+        },
+        "tags" : [ "invitation-controller" ],
+        "x-permission" : "INVITATION_MANAGE"
+      }
+    },
+    "/v1/realtime/tickets" : {
+      "post" : {
+        "operationId" : "issueRealtimeTicket",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RealtimeTicket"
+                }
+              }
+            },
+            "description" : "Success."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/VALIDATION_FAILED"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/UNAUTHENTICATED"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Too many requests. Wait and try again.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          },
+          "500" : {
+            "$ref" : "#/components/responses/INTERNAL_ERROR"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "Real-time updates are not available right now. Try again later.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "required" : true,
+                "schema" : {
+                  "format" : "int32",
+                  "minimum" : 1,
+                  "type" : "integer"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "ticket-controller" ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/conversations" : {
+      "get" : {
+        "description" : "Your conversations, newest message first. Conversations without messages come last. New messages can move a conversation above your cursor. Refresh from the first page. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "listConversations",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -1920,13 +2473,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/direct" : {
+    "/v1/workspaces/{workspaceId}/conversations/direct" : {
       "post" : {
         "description" : "Returns your direct conversation or creates it. You can still open it after the other person leaves. Choosing yourself gives 400 VALIDATION_FAILED (SELF). Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "direct",
+        "operationId" : "openDirectConversation",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2009,13 +2562,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/groups" : {
+    "/v1/workspaces/{workspaceId}/conversations/groups" : {
       "post" : {
         "description" : "Creates a group with you as the group creator and 1 or more other active members. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "create_1",
+        "operationId" : "createGroup",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2136,13 +2689,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/{id}" : {
+    "/v1/workspaces/{workspaceId}/conversations/{id}" : {
       "get" : {
         "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "get_1",
+        "operationId" : "getConversation",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2194,10 +2747,10 @@
       },
       "patch" : {
         "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "rename",
+        "operationId" : "renameGroup",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2268,13 +2821,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/{id}/leave" : {
+    "/v1/workspaces/{workspaceId}/conversations/{id}/leave" : {
       "post" : {
         "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "leave_1",
+        "operationId" : "leaveGroup",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2325,13 +2878,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/{id}/members" : {
+    "/v1/workspaces/{workspaceId}/conversations/{id}/members" : {
       "get" : {
         "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "members",
+        "operationId" : "listGroupMembers",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2411,11 +2964,11 @@
         "x-permission" : "CHAT_USE"
       },
       "post" : {
-        "description" : "Adds 1 to 50 active members of this organization to the group. Every group member can add people.\nAdded people can read the full history of the group, including messages from before they joined.\nApps must warn the person before they send this request (GRP-06). People who are already in the\ngroup are listed in alreadyMembers and are not added again. Only the group creator can add back a\nperson whom the group creator removed. Each requested ID uses one unit of the group-add limit,\nincluding people who are already in the group. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "add",
+        "description" : "Adds 1 to 50 active members of this workspace to the group. Every group member can add people.\nAdded people can read the full history of the group, including messages from before they joined.\nApps must warn the person before they send this request (GRP-06). People who are already in the\ngroup are listed in alreadyMembers and are not added again. Only the group creator can add back a\nperson whom the group creator removed. Each requested ID uses one unit of the group-add limit,\nincluding people who are already in the group. Requires the CHAT_USE permission (Owner, Admin, Member).",
+        "operationId" : "addGroupMembers",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2534,13 +3087,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/{id}/members/{userId}" : {
+    "/v1/workspaces/{workspaceId}/conversations/{id}/members/{userId}" : {
       "delete" : {
         "description" : "Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "remove_1",
+        "operationId" : "removeGroupMember",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2599,13 +3152,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/{id}/messages" : {
+    "/v1/workspaces/{workspaceId}/conversations/{id}/messages" : {
       "get" : {
         "description" : "Read messages newest first, or oldest first when afterSeq is set. Both bounds are exclusive. To fill a gap, advance afterSeq to the last returned sequence and keep beforeSeq fixed. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "history",
+        "operationId" : "listMessages",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2690,10 +3243,10 @@
       },
       "post" : {
         "description" : "Send plain text in UTF-8. Leave non-ASCII characters unescaped to stay within the request size limit. Reuse the clientMessageId to retrieve an earlier send, even if the new text differs. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "send",
+        "operationId" : "sendMessage",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2761,7 +3314,7 @@
                 }
               }
             },
-            "description" : "PARTICIPANT_NOT_ACTIVE. The other person has left the organization. This can also mean PROFILE_EMAIL_CONFLICT."
+            "description" : "PARTICIPANT_NOT_ACTIVE. The other person has left the workspace. This can also mean PROFILE_EMAIL_CONFLICT."
           },
           "413" : {
             "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
@@ -2795,13 +3348,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/{id}/messages/{messageId}" : {
+    "/v1/workspaces/{workspaceId}/conversations/{id}/messages/{messageId}" : {
       "delete" : {
         "description" : "Deletes the text of your own message. The message keeps its place. Apps show \"This message was deleted\" when deletedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "delete",
+        "operationId" : "deleteMessage",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2882,10 +3435,10 @@
       },
       "patch" : {
         "description" : "Changes the text of your own message. The same text rules as a send apply. Apps show the label \"edited\" when editedAt is set. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "edit",
+        "operationId" : "editMessage",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -2985,13 +3538,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/conversations/{id}/read" : {
+    "/v1/workspaces/{workspaceId}/conversations/{id}/read" : {
       "put" : {
         "description" : "Marks messages up to lastReadSeq as read. Read state only moves forward. A value above lastSeq stores lastSeq. Only you can see your read state. Requires the CHAT_USE permission (Owner, Admin, Member).",
-        "operationId" : "read",
+        "operationId" : "markConversationRead",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3055,382 +3608,13 @@
         "x-permission" : "CHAT_USE"
       }
     },
-    "/v1/orgs/{orgId}/invitations" : {
-      "get" : {
-        "description" : "Requires the INVITATION_MANAGE permission (Owner, Admin).",
-        "operationId" : "list",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "orgId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "description" : "Use nextCursor from the previous page.",
-          "in" : "query",
-          "name" : "cursor",
-          "required" : false,
-          "schema" : {
-            "description" : "Use nextCursor from the previous page.",
-            "maxLength" : 512,
-            "minLength" : 0,
-            "type" : [ "string", "null" ]
-          }
-        }, {
-          "in" : "query",
-          "name" : "limit",
-          "required" : false,
-          "schema" : {
-            "default" : 50,
-            "format" : "int32",
-            "maximum" : 100,
-            "minimum" : 1,
-            "type" : [ "integer", "null" ]
-          }
-        }, {
-          "in" : "query",
-          "name" : "status",
-          "required" : false,
-          "schema" : {
-            "enum" : [ "PENDING", "ACCEPTED", "REVOKED", "EXPIRED" ],
-            "type" : [ "string", "null" ]
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CursorPageInvitationResponse"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "400" : {
-            "$ref" : "#/components/responses/VALIDATION_FAILED"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/UNAUTHENTICATED"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/NOT_A_MEMBER",
-            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
-          },
-          "404" : {
-            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
-          },
-          "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
-          },
-          "500" : {
-            "$ref" : "#/components/responses/INTERNAL_ERROR"
-          }
-        },
-        "tags" : [ "invitation-controller" ],
-        "x-permission" : "INVITATION_MANAGE"
-      },
+    "/v1/workspaces/{workspaceId}/leave" : {
       "post" : {
-        "description" : "Invites 1 to 50 email addresses with one role. Active members and addresses with a pending invitation are skipped and reported. Only Owners may invite Admins. Other callers receive 403 FORBIDDEN. Requires the MEMBER_INVITE permission (Owner, Admin). Inviting an Admin also requires ADMIN_INVITE.",
-        "operationId" : "invite",
+        "description" : "Requires the WORKSPACE_LEAVE permission (Owner, Admin, Member).",
+        "operationId" : "leaveWorkspace",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "description" : "Use one UUID for each request. Send the same UUID when you retry.",
-          "in" : "header",
-          "name" : "Idempotency-Key",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/InviteRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/InviteResponse"
-                }
-              }
-            },
-            "description" : "Results in request order."
-          },
-          "400" : {
-            "$ref" : "#/components/responses/VALIDATION_FAILED"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/UNAUTHENTICATED"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/NOT_A_MEMBER",
-            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
-          },
-          "404" : {
-            "$ref" : "#/components/responses/ORGANIZATION_NOT_FOUND"
-          },
-          "409" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "MEMBER_LIMIT_REACHED or IDEMPOTENCY_KEY_IN_USE. This can also mean PROFILE_EMAIL_CONFLICT.",
-            "headers" : {
-              "Retry-After" : {
-                "required" : false,
-                "schema" : {
-                  "type" : "integer"
-                },
-                "style" : "simple"
-              }
-            }
-          },
-          "413" : {
-            "$ref" : "#/components/responses/PAYLOAD_TOO_LARGE"
-          },
-          "422" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "INVITATION_BATCH_TOO_LARGE or IDEMPOTENCY_KEY_REUSED."
-          },
-          "429" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "RATE_LIMITED. Wait until all new invitations fit in the daily limit.",
-            "headers" : {
-              "Retry-After" : {
-                "schema" : {
-                  "type" : "integer"
-                },
-                "style" : "simple"
-              }
-            }
-          },
-          "500" : {
-            "$ref" : "#/components/responses/INTERNAL_ERROR"
-          }
-        },
-        "tags" : [ "invitation-controller" ],
-        "x-permission" : "MEMBER_INVITE"
-      }
-    },
-    "/v1/orgs/{orgId}/invitations/{id}" : {
-      "delete" : {
-        "description" : "Requires the INVITATION_MANAGE permission (Owner, Admin).",
-        "operationId" : "revoke",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "orgId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "The invitation is no longer pending."
-          },
-          "400" : {
-            "$ref" : "#/components/responses/VALIDATION_FAILED"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/UNAUTHENTICATED"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/NOT_A_MEMBER",
-            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "INVITATION_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
-          },
-          "409" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "INVITATION_NOT_PENDING. This can also mean PROFILE_EMAIL_CONFLICT."
-          },
-          "500" : {
-            "$ref" : "#/components/responses/INTERNAL_ERROR"
-          }
-        },
-        "tags" : [ "invitation-controller" ],
-        "x-permission" : "INVITATION_MANAGE"
-      }
-    },
-    "/v1/orgs/{orgId}/invitations/{id}/resend" : {
-      "post" : {
-        "description" : "Sends a new link. The old link stops working. Resending an Admin invitation also requires ADMIN_INVITE. Requires the INVITATION_MANAGE permission (Owner, Admin).",
-        "operationId" : "resend",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "orgId",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        }, {
-          "description" : "Use one UUID for each request. Send the same UUID when you retry.",
-          "in" : "header",
-          "name" : "Idempotency-Key",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/InvitationResponse"
-                }
-              }
-            },
-            "description" : "Renewed invitation."
-          },
-          "400" : {
-            "$ref" : "#/components/responses/VALIDATION_FAILED"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/UNAUTHENTICATED"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/NOT_A_MEMBER",
-            "description" : "NOT_A_MEMBER. This can also mean FORBIDDEN. This can also mean EMAIL_NOT_VERIFIED."
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "INVITATION_NOT_FOUND. This can also mean ORGANIZATION_NOT_FOUND."
-          },
-          "409" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "INVITATION_NOT_PENDING, INVITATION_SEND_LIMIT or IDEMPOTENCY_KEY_IN_USE. This can also mean PROFILE_EMAIL_CONFLICT.",
-            "headers" : {
-              "Retry-After" : {
-                "required" : false,
-                "schema" : {
-                  "type" : "integer"
-                },
-                "style" : "simple"
-              }
-            }
-          },
-          "422" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "This key was already used for a different request."
-          },
-          "429" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "RATE_LIMITED. Wait five minutes between sends.",
-            "headers" : {
-              "Retry-After" : {
-                "schema" : {
-                  "type" : "integer"
-                },
-                "style" : "simple"
-              }
-            }
-          },
-          "500" : {
-            "$ref" : "#/components/responses/INTERNAL_ERROR"
-          }
-        },
-        "tags" : [ "invitation-controller" ],
-        "x-permission" : "INVITATION_MANAGE"
-      }
-    },
-    "/v1/orgs/{orgId}/leave" : {
-      "post" : {
-        "description" : "Requires the ORG_LEAVE permission (Owner, Admin, Member).",
-        "operationId" : "leave",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3469,16 +3653,16 @@
           }
         },
         "tags" : [ "organization-controller" ],
-        "x-permission" : "ORG_LEAVE"
+        "x-permission" : "WORKSPACE_LEAVE"
       }
     },
-    "/v1/orgs/{orgId}/members" : {
+    "/v1/workspaces/{workspaceId}/members" : {
       "get" : {
-        "description" : "Member details require MEMBER_DETAILS_READ. Members see active users only. Owners and Admins see all statuses by default. Requires the ORG_READ permission (Owner, Admin, Member).",
-        "operationId" : "list_1",
+        "description" : "Member details require MEMBER_DETAILS_READ. Members see active users only. Owners and Admins see all statuses by default. Requires the WORKSPACE_READ permission (Owner, Admin, Member).",
+        "operationId" : "listWorkspaceMembers",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3553,16 +3737,16 @@
           }
         },
         "tags" : [ "member-controller" ],
-        "x-permission" : "ORG_READ"
+        "x-permission" : "WORKSPACE_READ"
       }
     },
-    "/v1/orgs/{orgId}/members/me" : {
+    "/v1/workspaces/{workspaceId}/members/me" : {
       "patch" : {
         "description" : "Requires the OWN_NAMES_UPDATE permission (Owner, Admin, Member).",
         "operationId" : "updateOwnNames",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3588,7 +3772,7 @@
                 }
               }
             },
-            "description" : "Your names in this organization."
+            "description" : "Your names in this workspace."
           },
           "400" : {
             "$ref" : "#/components/responses/VALIDATION_FAILED"
@@ -3655,13 +3839,13 @@
         "x-permission" : "OWN_NAMES_UPDATE"
       }
     },
-    "/v1/orgs/{orgId}/members/{userId}" : {
+    "/v1/workspaces/{workspaceId}/members/{userId}" : {
       "delete" : {
         "description" : "Requires the MEMBER_REMOVE permission (Owner, Admin). Removing an Admin or Owner also requires ADMIN_REMOVE.",
-        "operationId" : "remove",
+        "operationId" : "removeWorkspaceMember",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3719,10 +3903,10 @@
       },
       "patch" : {
         "description" : "Requires the ROLE_CHANGE permission (Owner).",
-        "operationId" : "changeRole",
+        "operationId" : "changeMemberRole",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3799,13 +3983,13 @@
         "x-permission" : "ROLE_CHANGE"
       }
     },
-    "/v1/orgs/{orgId}/search/members" : {
+    "/v1/workspaces/{workspaceId}/search/members" : {
       "get" : {
         "description" : "Finds active members whose username, nickname or email address starts with the words in q (SRC-01). Nicknames also match with small spelling errors (SRC-08). Only Owners and Admins get email addresses and email highlights. Results never contain profile names (ORG-19). Requires the SEARCH_USE permission (Owner, Admin, Member).",
         "operationId" : "searchMembers",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -3915,18 +4099,18 @@
             }
           }
         },
-        "summary" : "Find members of this organization",
+        "summary" : "Find members of this workspace",
         "tags" : [ "search-controller" ],
         "x-permission" : "SEARCH_USE"
       }
     },
-    "/v1/orgs/{orgId}/search/messages" : {
+    "/v1/workspaces/{workspaceId}/search/messages" : {
       "get" : {
-        "description" : "Finds messages only in the DMs and groups that you are in now, in this organization (SRC-02, SRC-07). Each hit has conversationId and seq. Open it with GET /v1/orgs/{orgId}/conversations/{conversationId}/messages ?afterSeq={seq − 1}. A page can hold fewer items than limit; continue while nextCursor is not null. Requires the SEARCH_USE permission (Owner, Admin, Member).",
+        "description" : "Finds messages only in the DMs and groups that you are in now, in this workspace (SRC-02, SRC-07). Each hit has conversationId and seq. Open it with GET /v1/workspaces/{workspaceId}/conversations/{conversationId}/messages ?afterSeq={seq − 1}. A page can hold fewer items than limit; continue while nextCursor is not null. Requires the SEARCH_USE permission (Owner, Admin, Member).",
         "operationId" : "searchMessages",
         "parameters" : [ {
           "in" : "path",
-          "name" : "orgId",
+          "name" : "workspaceId",
           "required" : true,
           "schema" : {
             "format" : "uuid",
@@ -4091,81 +4275,6 @@
         "summary" : "Search messages",
         "tags" : [ "search-controller" ],
         "x-permission" : "SEARCH_USE"
-      }
-    },
-    "/v1/realtime/tickets" : {
-      "post" : {
-        "operationId" : "issue",
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RealtimeTicket"
-                }
-              }
-            },
-            "description" : "Success."
-          },
-          "400" : {
-            "$ref" : "#/components/responses/VALIDATION_FAILED"
-          },
-          "401" : {
-            "$ref" : "#/components/responses/UNAUTHENTICATED"
-          },
-          "403" : {
-            "$ref" : "#/components/responses/EMAIL_NOT_VERIFIED"
-          },
-          "409" : {
-            "$ref" : "#/components/responses/PROFILE_EMAIL_CONFLICT"
-          },
-          "429" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "Too many requests. Wait and try again.",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds to wait before retrying.",
-                "required" : true,
-                "schema" : {
-                  "format" : "int32",
-                  "minimum" : 1,
-                  "type" : "integer"
-                }
-              }
-            }
-          },
-          "500" : {
-            "$ref" : "#/components/responses/INTERNAL_ERROR"
-          },
-          "503" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description" : "Real-time updates are not available right now. Try again later.",
-            "headers" : {
-              "Retry-After" : {
-                "description" : "Seconds to wait before retrying.",
-                "required" : true,
-                "schema" : {
-                  "format" : "int32",
-                  "minimum" : 1,
-                  "type" : "integer"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "ticket-controller" ]
       }
     }
   },

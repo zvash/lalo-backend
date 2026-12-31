@@ -192,7 +192,7 @@ class SendConcurrencyIT extends HighQuotaSendFixture {
     }
 
     @Autowired
-    comms.chat.internal.store.OrgScope scope;
+    comms.chat.internal.store.WorkspaceScope scope;
 
     @Autowired
     comms.chat.internal.store.ConversationLock lock;

@@ -53,13 +53,13 @@ class SearchOutageIT {
             assertThat(LoggerFactory.getLogger(logger).isDebugEnabled()).isFalse();
         var a = new ChatRequests(port);
         var b = new ChatRequests(port);
-        rows.put(a.org, a.user, OWNER, ACTIVE);
-        rows.put(a.org, b.user, MEMBER, ACTIVE);
-        var path = "/v1/orgs/" + a.org.value() + "/search/";
+        rows.put(a.workspace, a.user, OWNER, ACTIVE);
+        rows.put(a.workspace, b.user, MEMBER, ACTIVE);
+        var path = "/v1/workspaces/" + a.workspace.value() + "/search/";
         assertThat(a.get(path + "messages?q=from:unknown").getStatusCode().value())
                 .isEqualTo(200);
         var dm = new JsonMapper()
-                .readTree(a.direct(a.org, b.user).getBody())
+                .readTree(a.direct(a.workspace, b.user).getBody())
                 .get("id")
                 .asString();
         for (var kind : List.of("members", "messages")) {
@@ -70,7 +70,7 @@ class SearchOutageIT {
                     .isEqualTo("SEARCH_UNAVAILABLE");
         }
         var text = "Canary outage text";
-        var sent = a.send(a.org, UUID.fromString(dm), Map.of("clientMessageId", UUID.randomUUID(), "text", text));
+        var sent = a.send(a.workspace, UUID.fromString(dm), Map.of("clientMessageId", UUID.randomUUID(), "text", text));
         assertThat(sent.getStatusCode().value()).isEqualTo(201);
         await().untilAsserted(() -> assertThat(events.countWithStatus("search.message-posted", "FAILED"))
                 .isOne());

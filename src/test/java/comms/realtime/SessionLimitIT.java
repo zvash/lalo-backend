@@ -116,7 +116,7 @@ class SessionLimitIT {
         try (var existing = open()) {
             existing.ready();
             var original = redis.opsForZSet().range(key, 0, -1);
-            when(directory.activeOrganizations(any(UserId.class)))
+            when(directory.activeWorkspaces(any(UserId.class)))
                     .thenReturn(Set.of())
                     .thenThrow(new IllegalStateException("dependency"));
             try (var failed = open()) {

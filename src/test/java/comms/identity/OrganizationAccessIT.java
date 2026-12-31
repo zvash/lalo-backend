@@ -118,7 +118,10 @@ class OrganizationAccessIT {
         var stored = "comms:idem:"
                 + RequestKeys.digest(new byte[0], "https://issuer.example", r.token.substring(5), key.toString());
         for (int i = 0; i < 5; i++) {
-            denied(r.post(path, key), path, caller.expected(restricted ? Permission.AUDIT_READ : Permission.CHAT_USE));
+            denied(
+                    r.post(path, key),
+                    path,
+                    caller.expected(restricted ? OrgPermission.AUDIT_READ : OrgPermission.ORG_READ));
             assertThat(redis.hasKey(stored)).isFalse();
         }
         members.put(r.org, r.user, ADMIN, ACTIVE);

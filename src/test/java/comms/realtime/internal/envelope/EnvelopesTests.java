@@ -19,7 +19,7 @@ class EnvelopesTests {
     private final Envelopes frames = new Envelopes(Clock.fixed(at.plusSeconds(5), ZoneOffset.UTC));
     private final ConversationId group = new ConversationId(UUID.randomUUID());
     private final UUID id = group.value();
-    private final OrgId org = new OrgId(UUID.randomUUID());
+    private final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     private final UserId creator = new UserId(UUID.randomUUID());
     private final UserId peer = new UserId(UUID.randomUUID());
     private final List<UserId> people = List.of(creator, peer);
@@ -30,7 +30,7 @@ class EnvelopesTests {
         assertThat(build.get()).isEqualTo(frame);
         assertThat(frame.type()).isEqualTo(type.wire());
         assertThat(frame.eventId()).isEqualTo(eventId);
-        assertThat(frame.orgId()).isEqualTo(org.value());
+        assertThat(frame.workspaceId()).isEqualTo(org.value());
         assertThat(frame.occurredAt()).isEqualTo(at);
         assertThat(frame.toString()).doesNotContain(name);
         var data = json.valueToTree(frame.data());

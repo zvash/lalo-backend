@@ -2,16 +2,16 @@ package comms.search.internal.query;
 
 import comms.chat.ConversationAccess;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 public record MessageQuery(
-        OrgId org,
-        List<ConversationId> conversations, // TRD 8.9 step 5: always sent as a terms filter with org_id
+        WorkspaceId workspace,
+        List<ConversationId> conversations, // TRD 8.9 step 5: always sent as a terms filter with workspace_id
         @Nullable String text, // simple_query_string input; null for a filter-only search
         @Nullable UserId sender,
         @Nullable Instant notBefore, // created_at >= notBefore  (after:)
@@ -23,7 +23,7 @@ public record MessageQuery(
     public MessageQuery {
         Objects.requireNonNull(caller);
         Objects.requireNonNull(sort);
-        Objects.requireNonNull(org, "org");
+        Objects.requireNonNull(workspace, "workspace");
         conversations = List.copyOf(conversations);
         if (conversations.isEmpty() || conversations.size() > ConversationAccess.MAX_IDS)
             throw new IllegalArgumentException("A message query needs 1 to 10,000 conversations");
@@ -34,6 +34,7 @@ public record MessageQuery(
 
     @Override
     public String toString() { // never the text (NFR-11)
-        return "MessageQuery[org=" + org.value() + ", conversations=" + conversations.size() + ", sort=" + sort + "]";
+        return "MessageQuery[workspace=" + workspace.value() + ", conversations=" + conversations.size() + ", sort="
+                + sort + "]";
     }
 }

@@ -20,7 +20,7 @@ public record IsolationCatalog(List<IsolationCase> cases) {
                 continue;
             }
             if (op.tenant() != (entry instanceof Tenant))
-                issues.add(key + (op.tenant() ? " has orgId and needs a tenant case." : " has no orgId."));
+                issues.add(key + (op.tenant() ? " has a tenant ID and needs a tenant case." : " has no tenant ID."));
             if (op.anonymous() && !(entry instanceof Token))
                 issues.add(key + " is public and needs a token case with a reason.");
             for (var p : op.parameters())

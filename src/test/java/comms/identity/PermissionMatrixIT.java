@@ -22,7 +22,10 @@ class PermissionMatrixIT {
     void matrix(PermissionMatrix.Caller caller, Permission permission) {
         var req = new AccessRequests(port);
         caller.setup(memberships, req.org, req.user);
-        var path = req.base + "/permissions/" + permission;
+        var path = (permission instanceof WorkspacePermission
+                        ? "/v1/workspaces/" + req.workspace.value() + "/probe"
+                        : req.base)
+                + "/permissions/" + permission;
         var result = req.get(path);
         if (caller.expected(permission).equals("OK"))
             assertThat(result.getStatusCode().value()).as(result.getBody()).isEqualTo(204);

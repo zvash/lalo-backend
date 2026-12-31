@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"email", "endedAt", "joinedAt", "role", "status"})
 record MemberDetailsResponse(
         MemberRole role,
         MemberStatus status,

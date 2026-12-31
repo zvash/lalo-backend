@@ -13,8 +13,9 @@ class SearchErrorCodesContractTests {
                 .readTree(new java.io.File("api/openapi.json"))
                 .path("paths");
         for (var route : List.of("members", "messages")) {
-            var responses =
-                    paths.path("/v1/orgs/{orgId}/search/" + route).path("get").path("responses");
+            var responses = paths.path("/v1/workspaces/{workspaceId}/search/" + route)
+                    .path("get")
+                    .path("responses");
             for (var code :
                     Map.of("429", "RATE_LIMITED", "503", "SEARCH_UNAVAILABLE").entrySet()) {
                 var response = responses.path(code.getKey());

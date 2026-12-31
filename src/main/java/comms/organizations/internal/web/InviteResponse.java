@@ -6,8 +6,11 @@ import java.time.Instant;
 import java.util.*;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"items", "role"})
 record InviteResponse(InvitationRole role, List<Item> items) {
-    @Schema(name = "InvitationResultItem")
+    @Schema(
+            name = "InvitationResultItem",
+            requiredProperties = {"email", "expiresAt", "invitationId", "result"})
     record Item(
             String email,
             InviteItem.Result result,

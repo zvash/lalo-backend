@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 
 class MessageSearchIT extends SearchFixture {
     String path() {
-        return "/v1/orgs/" + org.value() + "/search/messages?";
+        return "/v1/workspaces/" + org.value() + "/search/messages?";
     }
 
     JsonNode page(String query) {

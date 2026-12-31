@@ -55,7 +55,7 @@ class SearchLogPrivacyIT {
     void check(int port, MembershipRows rows, CapturedOutput output) {
         var r = new AccessRequests(port);
         rows.put(r.org, r.user, OWNER, ACTIVE);
-        String path = "/v1/orgs/" + r.org.value() + "/search/";
+        String path = "/v1/workspaces/" + r.org.value() + "/search/";
         assertThat(r.get(path + "messages?q=CanaryWord+from:@canaryname")
                         .getStatusCode()
                         .value())

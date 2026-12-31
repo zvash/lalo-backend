@@ -68,6 +68,14 @@ class DirectMessageFlowIT {
         var inesProfile = call(client, ines, HttpMethod.GET, "/v1/me", null, false, 200);
         var inesId = inesProfile.get("userId").asString();
         var mehmetProfile = call(client, mehmet, HttpMethod.GET, "/v1/me", null, false, 200);
+        base = "/v1/workspaces/"
+                + call(client, mehmet, HttpMethod.GET, "/v1/me/workspaces", null, false, 200)
+                        .valueStream()
+                        .filter(row -> row.get("slug").asString().equals("acme-design"))
+                        .findFirst()
+                        .orElseThrow()
+                        .get("workspaceId")
+                        .asString();
         var members = call(client, mehmet, HttpMethod.GET, base + "/members?status=ACTIVE", null, false, 200);
         var listedInes = members.get("items")
                 .valueStream()

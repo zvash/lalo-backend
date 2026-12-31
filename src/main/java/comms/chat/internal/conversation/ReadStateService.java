@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.*;
 
 @Service
 public class ReadStateService {
-    private final OrgScope scope;
+    private final WorkspaceScope scope;
     private final ConversationLock lock;
     private final ChatWriteAccess writeAccess;
     private final ConversationMemberRepository members;
@@ -21,7 +21,7 @@ public class ReadStateService {
     private final ConversationPeople people;
 
     ReadStateService(
-            OrgScope scope,
+            WorkspaceScope scope,
             ConversationLock lock,
             ChatWriteAccess writeAccess,
             ConversationMemberRepository members,
@@ -38,14 +38,14 @@ public class ReadStateService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ConversationView markRead(OrgId org, UserId caller, ConversationId id, long requested) {
-        scope.enter(org);
-        Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
-        writeAccess.lockAndCheck(org, caller);
-        if (!members.isParticipant(org, caller, id)) throw new ApiException(CONVERSATION_NOT_FOUND);
-        members.advanceRead(org, id, caller, requested)
-                .ifPresent(seq -> events.publishEvent(new ConversationRead(id, org, caller, seq))); // Q6 e
-        var view = Visibility.orNotFound(conversations.view(org, id, caller), CONVERSATION_NOT_FOUND);
-        return people.attach(org, view);
+    public ConversationView markRead(WorkspaceId workspace, UserId caller, ConversationId id, long requested) {
+        scope.enter(workspace);
+        Visibility.orNotFound(lock.lock(workspace, id), CONVERSATION_NOT_FOUND);
+        writeAccess.lockAndCheck(workspace, caller);
+        if (!members.isParticipant(workspace, caller, id)) throw new ApiException(CONVERSATION_NOT_FOUND);
+        members.advanceRead(workspace, id, caller, requested)
+                .ifPresent(seq -> events.publishEvent(new ConversationRead(id, workspace, caller, seq))); // Q6 e
+        var view = Visibility.orNotFound(conversations.view(workspace, id, caller), CONVERSATION_NOT_FOUND);
+        return people.attach(workspace, view);
     }
 }

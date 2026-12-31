@@ -4,8 +4,8 @@ import static comms.realtime.internal.envelope.EventType.*;
 
 import comms.chat.events.*;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -26,6 +26,7 @@ public final class Envelopes {
     private record Posted(
             UUID id,
             long seq,
+            long previousSeq,
             int version,
             String kind,
             UUID senderId,
@@ -91,6 +92,7 @@ public final class Envelopes {
     private record SystemPosted(
             UUID id,
             long seq,
+            long previousSeq,
             int version,
             String kind,
             @Nullable UUID senderId,
@@ -115,11 +117,20 @@ public final class Envelopes {
 
     public Envelope<?> posted(MessagePosted e) {
         var message = new Posted(
-                e.messageId(), e.seq(), e.version(), "USER", e.senderId().value(), e.body(), e.createdAt(), null, null);
+                e.messageId(),
+                e.seq(),
+                e.seq() - 1,
+                e.version(),
+                "USER",
+                e.senderId().value(),
+                e.body(),
+                e.createdAt(),
+                null,
+                null);
         return new Envelope<>(
                 POSTED.wire(),
                 EventIds.of(POSTED, e.messageId(), e.version()),
-                e.orgId().value(),
+                e.workspaceId().value(),
                 e.createdAt(),
                 new Message(e.conversationId().value(), message));
     }
@@ -129,7 +140,7 @@ public final class Envelopes {
         return new Envelope<>(
                 EDITED.wire(),
                 EventIds.of(EDITED, e.messageId(), e.version()),
-                e.orgId().value(),
+                e.workspaceId().value(),
                 e.editedAt(),
                 new Message(e.conversationId().value(), message));
     }
@@ -139,7 +150,7 @@ public final class Envelopes {
         return new Envelope<>(
                 DELETED.wire(),
                 EventIds.of(DELETED, e.messageId(), e.version()),
-                e.orgId().value(),
+                e.workspaceId().value(),
                 e.deletedAt(),
                 new Message(e.conversationId().value(), message));
     }
@@ -151,7 +162,7 @@ public final class Envelopes {
             return new Envelope<>(
                     CREATED.wire(),
                     EventIds.of(CREATED, id),
-                    e.orgId().value(),
+                    e.workspaceId().value(),
                     at,
                     new GroupCreated(
                             id,
@@ -166,7 +177,7 @@ public final class Envelopes {
         return new Envelope<>(
                 CREATED.wire(),
                 EventIds.of(CREATED, id),
-                e.orgId().value(),
+                e.workspaceId().value(),
                 time,
                 new Created(
                         id,
@@ -182,7 +193,7 @@ public final class Envelopes {
         return new Envelope<>(
                 JOINED.wire(),
                 EventIds.of(JOINED, id, message.seq()),
-                e.orgId().value(),
+                e.workspaceId().value(),
                 message.createdAt(),
                 new Joined(
                         id,
@@ -200,24 +211,25 @@ public final class Envelopes {
         var reason =
                 switch (e.reason()) {
                     case LEFT -> "left";
-                    case LEFT_ORGANIZATION -> "leftOrganization";
+                    case LEFT_WORKSPACE -> "leftWorkspace";
                     case REMOVED_BY_CREATOR -> "removed";
                 };
         return new Envelope<>(
                 LEFT.wire(),
                 EventIds.of(LEFT, id, e.systemMessages().getLast().seq()),
-                e.orgId().value(),
+                e.workspaceId().value(),
                 departure.createdAt(),
                 new Left(id, reason, departure.seq()));
     }
 
     public Envelope<?> updated(GroupMembersAdded e) {
-        return updated(e.orgId(), e.conversationId(), e.name(), e.creatorId(), e.memberCount(), e.systemMessage());
+        return updated(
+                e.workspaceId(), e.conversationId(), e.name(), e.creatorId(), e.memberCount(), e.systemMessage());
     }
 
     public Envelope<?> updated(GroupMembersRemoved e) {
         return updated(
-                e.orgId(),
+                e.workspaceId(),
                 e.conversationId(),
                 e.name(),
                 e.creatorId(),
@@ -226,11 +238,12 @@ public final class Envelopes {
     }
 
     public Envelope<?> updated(GroupUpdated e) {
-        return updated(e.orgId(), e.conversationId(), e.name(), e.creatorId(), e.memberCount(), e.systemMessage());
+        return updated(
+                e.workspaceId(), e.conversationId(), e.name(), e.creatorId(), e.memberCount(), e.systemMessage());
     }
 
     private Envelope<?> updated(
-            OrgId org,
+            WorkspaceId workspace,
             ConversationId conversation,
             String name,
             @Nullable UserId creator,
@@ -240,23 +253,33 @@ public final class Envelopes {
         return new Envelope<>(
                 UPDATED.wire(),
                 EventIds.of(UPDATED, id, message.seq()),
-                org.value(),
+                workspace.value(),
                 message.createdAt(),
                 new Updated(id, name, creator == null ? null : creator.value(), count, message.seq()));
     }
 
-    public Envelope<?> systemPosted(OrgId org, ConversationId conversation, SystemMessage message) {
+    public Envelope<?> systemPosted(WorkspaceId workspace, ConversationId conversation, SystemMessage message) {
         var system = new SystemData(
                 message.type().apiName(),
                 message.actorId() == null ? null : message.actorId().value(),
                 message.userIds().stream().map(UserId::value).toList(),
                 message.name());
         var posted = new SystemPosted(
-                message.messageId(), message.seq(), 1, "SYSTEM", null, null, system, message.createdAt(), null, null);
+                message.messageId(),
+                message.seq(),
+                message.seq() - 1,
+                1,
+                "SYSTEM",
+                null,
+                null,
+                system,
+                message.createdAt(),
+                null,
+                null);
         return new Envelope<>(
                 POSTED.wire(),
                 EventIds.of(POSTED, message.messageId(), 1),
-                org.value(),
+                workspace.value(),
                 message.createdAt(),
                 new Message(conversation.value(), posted));
     }
@@ -266,7 +289,7 @@ public final class Envelopes {
         return new Envelope<>(
                 READ.wire(),
                 EventIds.of(READ, id, e.userId().value(), e.lastReadSeq()),
-                e.orgId().value(),
+                e.workspaceId().value(),
                 clock.instant(),
                 new Read(id, e.lastReadSeq()));
     }

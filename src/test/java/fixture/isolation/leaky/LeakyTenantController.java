@@ -22,7 +22,7 @@ class LeakyTenantController {
     record Organization(String name) {}
 
     @GetMapping("/v1/orgs/{orgId}/isolation-leak/members/{userId}")
-    @RequiresPermission(Permission.ORG_READ)
+    @RequiresOrg(OrgPermission.ORG_READ)
     Member member(@PathVariable UUID orgId, @PathVariable UUID userId) {
         return jdbc.sql("select display_name,email from org.user_profile where user_id=?")
                 .param(userId)
@@ -46,7 +46,7 @@ class LeakyTenantController {
     }
 
     @GetMapping("/v1/orgs/{orgId}/isolation-leak/unlisted")
-    @RequiresPermission(Permission.ORG_READ)
+    @RequiresOrg(OrgPermission.ORG_READ)
     Map<String, String> unlisted(@PathVariable UUID orgId) {
         return Map.of();
     }

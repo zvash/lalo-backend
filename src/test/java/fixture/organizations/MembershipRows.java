@@ -12,6 +12,14 @@ values (?,?,'Fixture User','Fixture','UTC','en') on conflict(user_id) do nothing
 """).params(user.value(), user.value() + "@fixture.test").update();
     }
 
+    public void put(comms.shared.WorkspaceId workspace, UserId user, OrganizationRole role, MembershipStatus status) {
+        put(new OrgId(workspace.value()), user, role, status);
+    }
+
+    public void organizationStatus(comms.shared.WorkspaceId workspace, String status) {
+        organizationStatus(new OrgId(workspace.value()), status);
+    }
+
     public void put(OrgId org, UserId user, OrganizationRole role, MembershipStatus status) {
         profile(user);
         jdbc.sql("""

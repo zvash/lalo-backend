@@ -31,7 +31,7 @@
     "dynamic": "strict",
     "_routing": { "required": true },
     "properties": {
-      "org_id": { "type": "keyword" },
+      "workspace_id": { "type": "keyword" },
       "conversation_id": { "type": "keyword" },
       "sender_id": { "type": "keyword" },
       "body": {

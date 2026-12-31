@@ -22,9 +22,9 @@ class GroupReplayAccessTests {
         var access = new GroupReplayAccess(groups, json);
         var org = UUID.randomUUID();
         var id = UUID.randomUUID();
-        var location = "/v1/orgs/" + org + "/conversations/" + id;
+        var location = "/v1/workspaces/" + org + "/conversations/" + id;
         var request = new MockHttpServletRequest();
-        request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, Map.of("orgId", org.toString()));
+        request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, Map.of("workspaceId", org.toString()));
         var principal = mock(UserPrincipal.class);
         when(principal.userId()).thenReturn(new UserId(UUID.randomUUID()));
         request.setUserPrincipal(principal);
@@ -47,7 +47,8 @@ class GroupReplayAccessTests {
                         json.writeValueAsBytes(Map.of("status", 400, "code", "VALIDATION_FAILED", "id", id))));
         access.check(request, 400, null, json.writeValueAsBytes(Map.of("status", 400, "code", "VALIDATION_FAILED")));
         request.setAttribute(
-                HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, Map.of("orgId", org.toString(), "id", id.toString()));
+                HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE,
+                Map.of("workspaceId", org.toString(), "id", id.toString()));
         assertThatIllegalStateException().isThrownBy(() -> access.check(request, 200, location, data));
         assertThatIllegalStateException().isThrownBy(() -> access.check(request, 201, null, data));
         verifyNoInteractions(groups);

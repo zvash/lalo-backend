@@ -15,14 +15,16 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
-import comms.identity.RequiresPermission;
-import comms.identity.internal.access.OrganizationRoute;
+import comms.identity.RequiresOrg;
+import comms.identity.RequiresWorkspace;
+import comms.identity.internal.access.TenantRoute;
 import comms.shared.ConversationId;
 import comms.shared.CursorPage;
 import comms.shared.Idempotent;
 import comms.shared.NotIdempotent;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
@@ -48,8 +50,8 @@ final class ControllerArchitectureRules {
             "are Spring MVC controllers",
             type -> !type.isAnnotation() && AnnotatedElementUtils.hasAnnotation(type.reflect(), Controller.class));
     private static final Set<Class<?>> WRAPPERS = Set.of(ResponseEntity.class, List.class, CursorPage.class);
-    private static final Set<String> SHARED_IDS =
-            Set.of(OrgId.class.getName(), UserId.class.getName(), ConversationId.class.getName());
+    private static final Set<String> SHARED_IDS = Set.of(
+            WorkspaceId.class.getName(), OrgId.class.getName(), UserId.class.getName(), ConversationId.class.getName());
     private static final MethodFilter REQUEST_MAPPINGS =
             method -> AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class);
 
@@ -63,17 +65,20 @@ final class ControllerArchitectureRules {
         }
     }
 
-    static ArchRule organizationRoutesRequirePermission() {
+    static ArchRule tenantRoutesRequirePermission() {
         var mappings = new Mappings();
         return classes()
                 .that(CONTROLLERS)
-                .should(new ArchCondition<>("protect every organization route with @RequiresPermission") {
+                .should(new ArchCondition<>("protect each tenant route with its matching permission") {
                     @Override
                     public void check(JavaClass controller, ConditionEvents events) {
                         mappings.forController(controller.reflect()).forEach((method, mapping) -> {
-                            boolean annotated = AnnotatedElementUtils.hasAnnotation(method, RequiresPermission.class);
+                            boolean annotated = AnnotatedElementUtils.hasAnnotation(method, RequiresOrg.class);
                             for (var path : mapping.getPatternValues()) {
-                                OrganizationRoute.violation(path, annotated)
+                                TenantRoute.violation(
+                                                path,
+                                                annotated,
+                                                AnnotatedElementUtils.hasAnnotation(method, RequiresWorkspace.class))
                                         .ifPresent(reason -> events.add(SimpleConditionEvent.violated(
                                                 method, method + " " + path + " " + reason)));
                             }

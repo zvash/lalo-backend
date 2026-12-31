@@ -13,6 +13,7 @@ import org.springframework.web.client.RestClient;
 public class AccessRequests {
     public final String token = "test-" + UUID.randomUUID();
     public final OrgId org = new OrgId(UUID.randomUUID());
+    public final comms.shared.WorkspaceId workspace = new comms.shared.WorkspaceId(org.value());
     public final String base = "/v1/orgs/" + org.value() + "/probe";
     public final RestClient client;
     public final UserId user;

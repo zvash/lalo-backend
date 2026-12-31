@@ -184,12 +184,12 @@ def accept(person, org):
     raise SeedError("Invitation delivery timed out.")
 
 
-def members(owner, org):
-    return {row["details"]["email"].lower(): row for row in owner.pages(f"orgs/{org}/members?status=ACTIVE")}
+def members(owner, workspace):
+    return {row["details"]["email"].lower(): row for row in owner.pages(f"workspaces/{workspace}/members?status=ACTIVE")}
 
 
-def ensure_members(owner, org, people):
-    rows = members(owner, org)
+def ensure_members(owner, org, workspace, people):
+    rows = members(owner, workspace)
     missing = [p for p in people if p.email not in rows]
     for start in range(0, len(missing), 50):
         batch = missing[start:start + 50]
@@ -198,20 +198,20 @@ def ensure_members(owner, org, people):
             list(pool.map(lambda p: accept(p, org), batch))
         report("Joined", start + len(batch))
     if missing:
-        rows = members(owner, org)
+        rows = members(owner, workspace)
     if len(rows) != ACCOUNTS + 1:
         raise SeedError("Unexpected member count.")
     report("Memberships", len(missing))
     return rows
 
 
-def ensure_names(org, people, rows):
+def ensure_names(workspace, people, rows):
     changed = 0
     for person in people:
         row = rows[person.email]
         person.user_id = row["userId"]
         if row["username"] != person.username or (row.get("nickname") or "") != person.nickname:
-            person.call(f"orgs/{org}/members/me", "PATCH", dict(username=person.username, nickname=person.nickname))
+            person.call(f"workspaces/{workspace}/members/me", "PATCH", dict(username=person.username, nickname=person.nickname))
             changed += 1
     report("Names", changed)
 
@@ -224,8 +224,8 @@ class Conversation:
     lines: int
 
 
-def ensure_groups(org, people):
-    base = f"orgs/{org}/conversations"
+def ensure_groups(workspace, people):
+    base = f"workspaces/{workspace}/conversations"
     groups, offset, created = [], 0, 0
     for i, size in enumerate(GROUP_SIZES):
         users = [people[j % len(people)] for j in range(offset, offset + size)]
@@ -249,9 +249,9 @@ def ensure_groups(org, people):
     return groups
 
 
-def ensure_dms(org, people):
+def ensure_dms(workspace, people):
     result, created = [], 0
-    base = f"orgs/{org}/conversations"
+    base = f"workspaces/{workspace}/conversations"
     for i in range(DIRECT_PAIRS):
         left, right = people[i], people[i + DIRECT_PAIRS]
         dm = next((c for c in left.pages(base + "?kind=DIRECT") if c["otherUserId"] == right.user_id), None)
@@ -302,8 +302,8 @@ def watch_listeners(bucket):
     print(f"Sent {bucket.sent}, rejected {rejected:g}, oldest {age:.1f}s, rate {bucket.rate:g}", flush=True)
 
 
-def message_id(org, conversation, line):
-    value = f"{org}:{conversation.key}:{line}".encode()
+def message_id(workspace, conversation, line):
+    value = f"{workspace}:{conversation.key}:{line}".encode()
     return str(uuid.UUID(bytes=hashlib.sha256(value).digest()[:16], version=4))
 
 
@@ -323,8 +323,8 @@ def message(words, key):
     return text
 
 
-def position(org, conversation):
-    path = f"orgs/{org}/conversations/{conversation.id}/messages?limit=1"
+def position(workspace, conversation):
+    path = f"workspaces/{workspace}/conversations/{conversation.id}/messages?limit=1"
     items = conversation.users[0].call(path)["items"]
     if not items:
         return 0
@@ -332,26 +332,26 @@ def position(org, conversation):
     line = last["seq"] - int(conversation.key.startswith("group-"))
     if not line and last["kind"] == "SYSTEM":
         return 0
-    if not 1 <= line <= conversation.lines or last.get("clientMessageId") != message_id(org, conversation, line):
+    if not 1 <= line <= conversation.lines or last.get("clientMessageId") != message_id(workspace, conversation, line):
         raise SeedError("Unexpected conversation history.")
     return line
 
 
-def send_conversation(org, conversation, words, bucket):
-    path = f"orgs/{org}/conversations/{conversation.id}/messages"
-    for line in range(position(org, conversation) + 1, conversation.lines + 1):
-        key = message_id(org, conversation, line)
+def send_conversation(workspace, conversation, words, bucket):
+    path = f"workspaces/{workspace}/conversations/{conversation.id}/messages"
+    for line in range(position(workspace, conversation) + 1, conversation.lines + 1):
+        key = message_id(workspace, conversation, line)
         sender = conversation.users[(line - 1) % len(conversation.users)]
         payload = dict(clientMessageId=key, text=message(words, key))
         bucket.take()
         sender.call(path, "POST", payload)
-    return position(org, conversation)
+    return position(workspace, conversation)
 
 
-def send(org, conversations, words):
+def send(workspace, conversations, words):
     bucket = TokenBucket(RATE)
     with ThreadPoolExecutor(8) as pool:
-        jobs = [pool.submit(send_conversation, org, c, words, bucket) for c in conversations]
+        jobs = [pool.submit(send_conversation, workspace, c, words, bucket) for c in conversations]
         try:
             total = sum(job.result() for job in as_completed(jobs))
         except Exception:
@@ -366,9 +366,9 @@ def send(org, conversations, words):
     return total
 
 
-def wait_until_indexed(org, total):
-    path = "/comms-messages/_count?routing=" + org
-    body = {"query": {"term": {"org_id": org}}}
+def wait_until_indexed(workspace, total):
+    path = "/comms-messages/_count?routing=" + workspace
+    body = {"query": {"term": {"workspace_id": workspace}}}
     deadline = time.monotonic() + 600
     while True:
         count = checked(request(SEARCH, path, data=body), "Index count")["count"]
@@ -388,12 +388,14 @@ def main():
     owner = Account("olivia@acme.test")
     org = ensure_org(owner, "Search Load", "search-load")
     people = ensure_keycloak_accounts(words)
-    rows = ensure_members(owner, org, people)
-    ensure_names(org, people, rows)
-    groups = ensure_groups(org, people)
-    dms = ensure_dms(org, people)
-    total = send(org, groups + dms, words)
-    wait_until_indexed(org, total)
+    workspace = next(row["workspaceId"] for row in owner.call("me/workspaces")
+                     if row["orgId"] == org and row["slug"] == "search-load")
+    rows = ensure_members(owner, org, workspace, people)
+    ensure_names(workspace, people, rows)
+    groups = ensure_groups(workspace, people)
+    dms = ensure_dms(workspace, people)
+    total = send(workspace, groups + dms, words)
+    wait_until_indexed(workspace, total)
 
 
 if __name__ == "__main__":

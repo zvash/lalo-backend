@@ -45,15 +45,15 @@ class ChatRowLevelSecurityIT {
         for (var org : List.of(a, b)) {
             UUID conversation = UUID.randomUUID();
             jdbc.sql("""
-                insert into chat.conversation(id,org_id,kind,name,created_by,member_count)
+                insert into chat.conversation(id,workspace_id,kind,name,created_by,member_count)
                 values (?,?,'GROUP','Test',uuidv7(),1)
                 """).params(conversation, org).update();
             jdbc.sql("""
-                insert into chat.conversation_member(conversation_id,org_id,user_id)
-                select id,org_id,created_by from chat.conversation where id=?
+                insert into chat.conversation_member(conversation_id,workspace_id,user_id)
+                select id,workspace_id,created_by from chat.conversation where id=?
                 """).param(conversation).update();
             jdbc.sql("""
-                insert into chat.message(conversation_id,org_id,id,seq,kind,system_event)
+                insert into chat.message(conversation_id,workspace_id,id,seq,kind,system_event)
                 values (?,?,uuidv7(),1,'SYSTEM','{}')
                 """).params(conversation, org).update();
         }
@@ -63,7 +63,7 @@ class ChatRowLevelSecurityIT {
     void cleanup() {
         var jdbc = new OwnerJdbc(db).client();
         for (String table : TABLES) {
-            jdbc.sql("delete from " + table + " where org_id in (?,?)")
+            jdbc.sql("delete from " + table + " where workspace_id in (?,?)")
                     .params(a, b)
                     .update();
         }
@@ -74,12 +74,12 @@ class ChatRowLevelSecurityIT {
     }
 
     private static void scope(Statement s, UUID org) throws SQLException {
-        s.execute("select set_config('comms.org_id','" + org + "',true)");
+        s.execute("select set_config('comms.workspace_id','" + org + "',true)");
     }
 
     private static void visible(Statement s, UUID... expected) throws SQLException {
         for (String table : TABLES) {
-            try (var rows = s.executeQuery("select org_id from " + table)) {
+            try (var rows = s.executeQuery("select workspace_id from " + table)) {
                 for (UUID org : expected) {
                     assertThat(rows.next()).as(table).isTrue();
                     assertThat(rows.getObject(1, UUID.class)).isEqualTo(org);
@@ -97,7 +97,7 @@ class ChatRowLevelSecurityIT {
 
     private String insertA() {
         return """
-            insert into chat.conversation(id,org_id,kind,name,created_by,member_count)
+            insert into chat.conversation(id,workspace_id,kind,name,created_by,member_count)
             values (uuidv7(),'%s','GROUP','Test',uuidv7(),1)
             """.formatted(a);
     }
@@ -108,7 +108,7 @@ class ChatRowLevelSecurityIT {
                 var s = c.createStatement()) {
             visible(s);
             try (var page = s.executeQuery(
-                    "select c.id from chat.conversation_member m join chat.conversation c on c.id=m.conversation_id and c.org_id=m.org_id where c.kind='GROUP' and c.status='ACTIVE' and m.status='ACTIVE' order by c.id limit 500")) {
+                    "select c.id from chat.conversation_member m join chat.conversation c on c.id=m.conversation_id and c.workspace_id=m.workspace_id where c.kind='GROUP' and c.status='ACTIVE' and m.status='ACTIVE' order by c.id limit 500")) {
                 assertThat(page.next()).isFalse();
             }
             denied(s, insertA());
@@ -142,23 +142,23 @@ class ChatRowLevelSecurityIT {
             c.setAutoCommit(false);
             scope(s, b);
             visible(s, b);
-            String filter = " where org_id='" + a + "'";
+            String filter = " where workspace_id='" + a + "'";
             for (String table : TABLES) {
                 try (var rows = s.executeQuery("select * from " + table + filter + " for update")) {
                     assertThat(rows.next()).isFalse();
                 }
-                assertThat(s.executeUpdate("update " + table + " set org_id=org_id" + filter))
+                assertThat(s.executeUpdate("update " + table + " set workspace_id=workspace_id" + filter))
                         .isZero();
             }
             try (var rows = s.executeQuery(
-                    "select m.id from chat.message m join chat.conversation c on c.id=m.conversation_id where c.org_id='"
+                    "select m.id from chat.message m join chat.conversation c on c.id=m.conversation_id where c.workspace_id='"
                             + a + "'")) {
                 assertThat(rows.next()).isFalse();
             }
             denied(s, insertA());
             c.rollback();
             scope(s, b);
-            denied(s, "update chat.conversation set org_id='" + a + "'");
+            denied(s, "update chat.conversation set workspace_id='" + a + "'");
             c.rollback();
         }
     }
@@ -171,7 +171,7 @@ class ChatRowLevelSecurityIT {
             scope(s, a);
             denied(s, "select * from chat.message_p00");
             c.rollback();
-            s.execute("select set_config('comms.org_id','malformed',true)");
+            s.execute("select set_config('comms.workspace_id','malformed',true)");
             assertThatThrownBy(() -> s.executeQuery("select * from chat.message"))
                     .isInstanceOfSatisfying(
                             SQLException.class, e -> assertThat(e.getSQLState()).isEqualTo("22P02"));
@@ -186,10 +186,10 @@ class ChatRowLevelSecurityIT {
             c.setAutoCommit(false);
             scope(s, a);
             String open = """
-                insert into chat.conversation(id,org_id,kind,created_by,member_count,user_low,user_high)
-                select uuidv7(),org_id,'DIRECT',created_by,2,least(created_by,id),greatest(created_by,id)
+                insert into chat.conversation(id,workspace_id,kind,created_by,member_count,user_low,user_high)
+                select uuidv7(),workspace_id,'DIRECT',created_by,2,least(created_by,id),greatest(created_by,id)
                 from chat.conversation where kind='GROUP'
-                on conflict (org_id,user_low,user_high) where kind='DIRECT' do nothing returning id
+                on conflict (workspace_id,user_low,user_high) where kind='DIRECT' do nothing returning id
                 """;
             try (var first = s.executeQuery(open)) {
                 assertThat(first.next()).isTrue();

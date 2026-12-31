@@ -37,7 +37,7 @@ class RealtimeDeliveryIT {
         var a = new ChatRequests(port);
         var b = new ChatRequests(port);
         var c = new ChatRequests(port);
-        var org = a.org;
+        var org = a.workspace;
         for (var member : List.of(a, b, c))
             rows.put(org, member.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
         try (var first = open(a);
@@ -51,7 +51,7 @@ class RealtimeDeliveryIT {
                 var created = client.next("conversation.created");
                 assertThat(created.at("/data/conversationId")).isEqualTo(view.get("id"));
                 assertThat(created.at("/data/createdAt")).isEqualTo(view.get("createdAt"));
-                assertThat(created.get("orgId").asString())
+                assertThat(created.get("workspaceId").asString())
                         .isEqualTo(org.value().toString());
             }
             expect(a.direct(org, b.user), 200);
@@ -60,6 +60,8 @@ class RealtimeDeliveryIT {
             var sent = expect(a.send(org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "hello 🚀")), 201);
             for (var client : participants) {
                 var message = client.next("message.created").at("/data/message");
+                assertThat(message.get("previousSeq").asLong())
+                        .isEqualTo(message.get("seq").asLong() - 1);
                 for (String key : List.of("id", "seq", "version", "text", "createdAt", "senderId"))
                     assertThat(message.get(key)).isEqualTo(sent.get(key));
             }
@@ -91,7 +93,7 @@ class RealtimeDeliveryIT {
             var hidden = meters.counter("comms.realtime.dropped", "reason", "organization");
             double previous = hidden.count();
             var header = """
-                    {"v":1,"kind":"event","type":"message.created","orgId":"%s","sourceTime":"2026-12-16T00:00:00Z"}
+                    {"v":1,"kind":"event","type":"message.created","workspaceId":"%s","sourceTime":"2026-12-16T00:00:00Z"}
                     """.formatted(UUID.randomUUID());
             redis.convertAndSend("rt:u:{" + a.user.value() + "}", header + "{\"hidden\":true}");
             await().until(() -> hidden.count() > previous);
@@ -107,7 +109,7 @@ class RealtimeDeliveryIT {
         var a = new ChatRequests(port);
         var b = new ChatRequests(port);
         var c = new ChatRequests(port);
-        var org = a.org;
+        var org = a.workspace;
         for (var member : List.of(a, b, c))
             rows.put(org, member.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
         try (var one = open(a);

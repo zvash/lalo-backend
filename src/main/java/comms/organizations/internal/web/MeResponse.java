@@ -5,6 +5,8 @@ import comms.organizations.internal.profile.UserProfile;
 import java.util.List;
 import java.util.UUID;
 
+@io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {"displayName", "email", "fullName", "locale", "memberships", "timeZone", "userId"})
 record MeResponse(
         UUID userId,
         String email,

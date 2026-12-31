@@ -7,19 +7,20 @@ import java.util.UUID;
 import org.springframework.http.*;
 
 public class ChatRequests extends AccessRequests {
+
     public ChatRequests(int port) {
         super(port);
     }
 
-    public static String path(OrgId org) {
-        return "/v1/orgs/" + org.value() + "/conversations/";
+    public static String path(WorkspaceId org) {
+        return "/v1/workspaces/" + org.value() + "/conversations/";
     }
 
-    public ResponseEntity<String> direct(OrgId org, UserId peer) {
+    public ResponseEntity<String> direct(WorkspaceId org, UserId peer) {
         return open(org, Map.of("userId", peer.value()), MediaType.APPLICATION_JSON);
     }
 
-    public ResponseEntity<String> send(OrgId org, java.util.UUID id, Object body) {
+    public ResponseEntity<String> send(WorkspaceId org, java.util.UUID id, Object body) {
         return client.post()
                 .uri(path(org) + id + "/messages")
                 .headers(h -> h.setBearerAuth(token))
@@ -29,7 +30,7 @@ public class ChatRequests extends AccessRequests {
                 .toEntity(String.class);
     }
 
-    public ResponseEntity<String> open(OrgId org, Object body, MediaType type) {
+    public ResponseEntity<String> open(WorkspaceId org, Object body, MediaType type) {
         return client.post()
                 .uri(path(org) + "direct")
                 .headers(h -> h.setBearerAuth(token))
@@ -39,7 +40,7 @@ public class ChatRequests extends AccessRequests {
                 .toEntity(String.class);
     }
 
-    public ResponseEntity<String> read(OrgId org, Object id, Object payload) {
+    public ResponseEntity<String> read(WorkspaceId org, Object id, Object payload) {
         return client.put()
                 .uri(path(org) + id + "/read")
                 .headers(h -> h.setBearerAuth(token))
@@ -49,7 +50,7 @@ public class ChatRequests extends AccessRequests {
                 .toEntity(String.class);
     }
 
-    public ResponseEntity<String> edit(OrgId org, UUID id, Object message, Object data) {
+    public ResponseEntity<String> edit(WorkspaceId org, UUID id, Object message, Object data) {
         return client.patch()
                 .uri(path(org) + id + "/messages/" + message)
                 .headers(h -> h.setBearerAuth(token))
@@ -59,7 +60,7 @@ public class ChatRequests extends AccessRequests {
                 .toEntity(String.class);
     }
 
-    public ResponseEntity<String> deleteMessage(OrgId org, UUID id, Object message) {
+    public ResponseEntity<String> deleteMessage(WorkspaceId org, UUID id, Object message) {
         return client.delete()
                 .uri(path(org) + id + "/messages/" + message)
                 .headers(h -> h.setBearerAuth(token))

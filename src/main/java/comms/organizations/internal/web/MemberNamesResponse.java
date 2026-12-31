@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"nickname", "userId", "username"})
 record MemberNamesResponse(
         UUID userId,
         String username,

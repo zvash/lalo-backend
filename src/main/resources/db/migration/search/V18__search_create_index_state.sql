@@ -15,8 +15,9 @@ CREATE TABLE search.index_state
     CONSTRAINT index_state_rebuild_cursor_check CHECK (rebuild_cursor IS NULL OR rebuild_status <> 'IDLE')
 );
 
-INSERT INTO search.index_state (index_name, alias)
-VALUES ('members', 'comms-members'), ('messages', 'comms-messages');
+-- Version 2 uses workspace routing and mappings (ADR-023).
+INSERT INTO search.index_state (index_name, alias, current_version)
+VALUES ('members', 'comms-members', 2), ('messages', 'comms-messages', 2);
 
 -- Orders the writes of member documents, which have no version of their own.
 CREATE SEQUENCE search.document_version AS BIGINT;
@@ -29,7 +30,7 @@ COMMENT ON COLUMN search.index_state.index_name IS 'Name of the index in the ope
 COMMENT ON COLUMN search.index_state.alias IS 'OpenSearch alias that searches use.';
 COMMENT ON COLUMN search.index_state.current_version IS 'Version behind the alias. The index name is the alias, -v and this number.';
 COMMENT ON COLUMN search.index_state.rebuild_status IS 'IDLE, RUNNING (writes go to this version and the next one) or FAILED.';
-COMMENT ON COLUMN search.index_state.rebuild_cursor IS 'Last organization that the rebuild finished. Empty at the start and when idle.';
+COMMENT ON COLUMN search.index_state.rebuild_cursor IS 'Last workspace that the rebuild finished. Empty at the start and when idle.';
 COMMENT ON COLUMN search.index_state.updated_at IS 'Time of the last change to this row.';
 COMMENT ON CONSTRAINT index_state_index_name_nn ON search.index_state IS 'Every row names an index.';
 COMMENT ON CONSTRAINT index_state_alias_nn ON search.index_state IS 'Every index has an alias.';

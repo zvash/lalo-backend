@@ -41,12 +41,19 @@ public final class TenantIsolationEngine {
             else {
                 var check = entry instanceof Token t ? t.check() : ((OwnData) entry).check();
                 switch (check) {
-                    case PROFILE, MY_ORGS -> {
+                    case PROFILE, MY_WORKSPACES, MY_ORGS -> {
                         for (var actor : List.of(GUS, MEHMET, SARA))
                             add(op, "USR-01 USR-04 " + actor, () -> {
                                 var r = w.http.send(actor, "GET", op.path(), null);
                                 var b = r.expect(200);
-                                if (check == Check.PROFILE)
+                                if (check == Check.MY_WORKSPACES)
+                                    require(
+                                            b.isArray()
+                                                    && b.size() == 1
+                                                    && w.b.equals(b.at("/0/workspaceId")
+                                                            .asString("")),
+                                            "own workspaces");
+                                else if (check == Check.PROFILE)
                                     require(
                                             w.id(actor).equals(b.path("userId").asString(""))
                                                     && w.b.equals(b.at("/memberships/0/orgId")
@@ -214,7 +221,7 @@ public final class TenantIsolationEngine {
                 });
         });
         if (!op.method().equals("GET") || !a.isEmpty() && !op.path().endsWith("/search/messages")) return;
-        String path = op.path().replace("{orgId}", w.b);
+        String path = op.path().replace("{orgId}", w.b).replace("{workspaceId}", w.b);
         add(op, "P6 GUS", () -> {
             if (path.endsWith("/search/messages")) {
                 var result = w.http.send(GUS, "GET", path + "?q=Test", null);
@@ -248,7 +255,9 @@ public final class TenantIsolationEngine {
                 String sample = path.endsWith("/search/members")
                         ? "&q=Nick"
                         : path.endsWith("/search/messages") ? "&q=Test" : "";
-                String cursor = w.http.get(AHMED, op.path().replace("{orgId}", w.a) + "?limit=1" + sample)
+                String cursor = w.http.get(
+                                AHMED,
+                                op.path().replace("{orgId}", w.a).replace("{workspaceId}", w.a) + "?limit=1" + sample)
                         .path("nextCursor")
                         .asString("");
                 require(!cursor.isBlank(), "A cursor");
@@ -283,8 +292,8 @@ public final class TenantIsolationEngine {
             ids = new HashSet<>(w.state
                     .db
                     .sql("""
-select c.id::text from chat.conversation c join chat.conversation_member m on m.conversation_id=c.id and m.org_id=c.org_id
-where c.org_id=?::uuid and m.user_id=?::uuid and c.status='ACTIVE' and m.status='ACTIVE'
+select c.id::text from chat.conversation c join chat.conversation_member m on m.conversation_id=c.id and m.workspace_id=c.workspace_id
+where c.workspace_id=?::uuid and m.user_id=?::uuid and c.status='ACTIVE' and m.status='ACTIVE'
 """)
                     .params(w.b, w.id(GUS))
                     .query(String.class)

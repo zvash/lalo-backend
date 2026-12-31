@@ -35,7 +35,7 @@ class StaleDeliveryIT {
     @Test
     void versionsAndRepeatedPosts(@Autowired TransactionTemplate tx) throws Exception {
         var user = new ChatRequests(port);
-        var org = new OrgId(UUID.fromString(RealtimeClient.organization(port, user.token)));
+        var org = new WorkspaceId(UUID.fromString(RealtimeClient.createWorkspace(port, user.token)));
         var dm = new ConversationId(UUID.randomUUID());
         var id = UUID.randomUUID();
         var people = List.of(user.user);
@@ -87,7 +87,7 @@ class StaleDeliveryIT {
     @Test
     void exactPrivateReadMaximum() throws Exception {
         var user = new ChatRequests(port);
-        var org = new OrgId(UUID.fromString(RealtimeClient.organization(port, user.token)));
+        var org = new WorkspaceId(UUID.fromString(RealtimeClient.createWorkspace(port, user.token)));
         var dm = new ConversationId(UUID.randomUUID());
         var listener = new ConversationEventsListener(frames, fanout, new GroupFrames(frames));
         long high = (1L << 53) + 2;
@@ -114,7 +114,7 @@ class StaleDeliveryIT {
     @Test
     void repeatedRename() throws Exception {
         var user = new ChatRequests(port);
-        var org = new OrgId(UUID.fromString(RealtimeClient.organization(port, user.token)));
+        var org = new WorkspaceId(UUID.fromString(RealtimeClient.createWorkspace(port, user.token)));
         var group = new ConversationId(UUID.randomUUID());
         var rename = new SystemMessage(
                 UUID.randomUUID(), 2, SystemEventType.GROUP_RENAMED, user.user, List.of(), "New", Instant.now());

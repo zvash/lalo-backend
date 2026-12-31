@@ -25,16 +25,16 @@ class MembershipProviderIT {
 
     @Test
     void readsCurrentState() {
-        assertThat(provider.find(org, user)).isEmpty();
+        assertThat(provider.findOrganization(org, user)).isEmpty();
         rows.put(org, new UserId(UUID.randomUUID()), OWNER, ACTIVE);
-        assertThat(provider.find(org, user)).isEmpty();
+        assertThat(provider.findOrganization(org, user)).isEmpty();
         for (var status : MembershipStatus.values()) {
             rows.put(org, user, ADMIN, status);
-            assertThat(provider.find(org, user)).contains(new MembershipProvider.Membership(ADMIN, status));
+            assertThat(provider.findOrganization(org, user)).contains(new MembershipProvider.Membership(ADMIN, status));
         }
         for (String hidden : List.of("SUSPENDED", "DELETING")) {
             rows.organizationStatus(org, hidden);
-            assertThat(provider.find(org, user)).isEmpty();
+            assertThat(provider.findOrganization(org, user)).isEmpty();
         }
     }
 }

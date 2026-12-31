@@ -38,8 +38,8 @@ export function setup() {
   const {api, issuer, local} = target(profile);
   const data = {api, users:[]};
   if (local) data.tokens = largeTokens(issuer, p.accounts);
-  const org = local ? get(data, 0, 'orgs', 'setup').items.find(x => x.slug === 'search-load').id : __ENV.LOAD_ORG;
-  data.base = 'orgs/' + org + '/';
+  const workspaceId = local ? get(data, 0, 'me/workspaces', 'setup').find(x => x.slug === 'search-load').workspaceId : __ENV.LOAD_ORG;
+  data.base = 'workspaces/' + workspaceId + '/';
   for (let user = 0; user < p.accounts; user++) {
     const ids = get(data, user, data.base + 'conversations', 'setup').items.map(c => c.id);
     if (!ids.length) throw Error('Missing conversations');

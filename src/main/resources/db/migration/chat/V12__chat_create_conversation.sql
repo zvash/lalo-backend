@@ -1,7 +1,7 @@
 CREATE TABLE chat.conversation
 (
     id              UUID        CONSTRAINT conversation_id_nn           NOT NULL,
-    org_id          UUID        CONSTRAINT conversation_org_id_nn       NOT NULL,
+    workspace_id          UUID        CONSTRAINT conversation_workspace_id_nn       NOT NULL,
     kind            TEXT        CONSTRAINT conversation_kind_nn         NOT NULL,
     name            TEXT,
     status          TEXT        CONSTRAINT conversation_status_nn       NOT NULL DEFAULT 'ACTIVE',
@@ -15,7 +15,7 @@ CREATE TABLE chat.conversation
     updated_at      TIMESTAMPTZ CONSTRAINT conversation_updated_at_nn   NOT NULL DEFAULT now(),
     closed_at       TIMESTAMPTZ,
     CONSTRAINT conversation_pkey PRIMARY KEY (id),
-    CONSTRAINT conversation_id_org_id_key UNIQUE (id, org_id),
+    CONSTRAINT conversation_id_workspace_id_key UNIQUE (id, workspace_id),
     CONSTRAINT conversation_kind_check CHECK (kind IN ('DIRECT', 'GROUP')),
     CONSTRAINT conversation_status_check CHECK (status IN ('ACTIVE', 'CLOSED')),
     CONSTRAINT conversation_direct_check CHECK (kind <> 'DIRECT' OR (
@@ -29,23 +29,23 @@ CREATE TABLE chat.conversation
     CONSTRAINT conversation_counts_check CHECK (member_count >= 0 AND last_seq >= 0)
 );
 
--- CHT-01: one DM for each pair in each organization.
+-- CHT-01: one DM for each pair in each workspace.
 CREATE UNIQUE INDEX conversation_direct_pair_key
-    ON chat.conversation (org_id, user_low, user_high) WHERE kind = 'DIRECT';
+    ON chat.conversation (workspace_id, user_low, user_high) WHERE kind = 'DIRECT';
 
 -- GRP-24: milestone 14 sets closed_at. Milestone 20 finds groups due for purge.
 CREATE INDEX conversation_closed_at_idx ON chat.conversation (closed_at) WHERE status = 'CLOSED';
 
 ALTER TABLE chat.conversation ENABLE ROW LEVEL SECURITY;
-CREATE POLICY conversation_org_isolation ON chat.conversation FOR ALL TO comms_app
-    USING (org_id = nullif(current_setting('comms.org_id', true), '')::uuid)
-    WITH CHECK (org_id = nullif(current_setting('comms.org_id', true), '')::uuid);
+CREATE POLICY conversation_workspace_isolation ON chat.conversation FOR ALL TO comms_app
+    USING (workspace_id = nullif(current_setting('comms.workspace_id', true), '')::uuid)
+    WITH CHECK (workspace_id = nullif(current_setting('comms.workspace_id', true), '')::uuid);
 
 GRANT SELECT, INSERT, UPDATE ON chat.conversation TO comms_app;
 
 COMMENT ON TABLE chat.conversation IS 'Stores direct conversations and groups.';
 COMMENT ON COLUMN chat.conversation.id IS 'Conversation ID.';
-COMMENT ON COLUMN chat.conversation.org_id IS 'Organization that owns the conversation.';
+COMMENT ON COLUMN chat.conversation.workspace_id IS 'Workspace that owns the conversation.';
 COMMENT ON COLUMN chat.conversation.kind IS 'DIRECT for a pair or GROUP for a named group.';
 COMMENT ON COLUMN chat.conversation.name IS 'Group name, absent for direct conversations.';
 COMMENT ON COLUMN chat.conversation.status IS 'ACTIVE while open or CLOSED after the last group member leaves.';
@@ -60,7 +60,7 @@ COMMENT ON COLUMN chat.conversation.updated_at IS 'Time the details last changed
 COMMENT ON COLUMN chat.conversation.closed_at IS 'Time the last member left the group.';
 
 COMMENT ON CONSTRAINT conversation_id_nn ON chat.conversation IS 'Requires a value for id.';
-COMMENT ON CONSTRAINT conversation_org_id_nn ON chat.conversation IS 'Requires a value for org_id.';
+COMMENT ON CONSTRAINT conversation_workspace_id_nn ON chat.conversation IS 'Requires a value for workspace_id.';
 COMMENT ON CONSTRAINT conversation_kind_nn ON chat.conversation IS 'Requires a value for kind.';
 COMMENT ON CONSTRAINT conversation_status_nn ON chat.conversation IS 'Requires a value for status.';
 COMMENT ON CONSTRAINT conversation_created_by_nn ON chat.conversation IS 'Requires a value for created_by.';
@@ -69,7 +69,7 @@ COMMENT ON CONSTRAINT conversation_last_seq_nn ON chat.conversation IS 'Requires
 COMMENT ON CONSTRAINT conversation_created_at_nn ON chat.conversation IS 'Requires a value for created_at.';
 COMMENT ON CONSTRAINT conversation_updated_at_nn ON chat.conversation IS 'Requires a value for updated_at.';
 COMMENT ON CONSTRAINT conversation_pkey ON chat.conversation IS 'Identifies each conversation.';
-COMMENT ON CONSTRAINT conversation_id_org_id_key ON chat.conversation IS 'Lets member and message references verify the organization.';
+COMMENT ON CONSTRAINT conversation_id_workspace_id_key ON chat.conversation IS 'Lets member and message references verify the workspace.';
 COMMENT ON CONSTRAINT conversation_kind_check ON chat.conversation IS 'Allows only direct conversations and groups.';
 COMMENT ON CONSTRAINT conversation_status_check ON chat.conversation IS 'Allows only active and closed states.';
 COMMENT ON CONSTRAINT conversation_direct_check ON chat.conversation IS 'Requires two distinct ordered users and no name for a direct conversation.';
@@ -79,8 +79,8 @@ COMMENT ON CONSTRAINT conversation_closed_check ON chat.conversation IS 'Only em
 COMMENT ON CONSTRAINT conversation_counts_check ON chat.conversation IS 'Prevents negative member counts and message sequences.';
 
 COMMENT ON INDEX chat.conversation_pkey IS 'Finds a conversation by ID.';
-COMMENT ON INDEX chat.conversation_id_org_id_key IS 'Checks references within the organization.';
-COMMENT ON INDEX chat.conversation_direct_pair_key IS 'Keeps one direct conversation per pair in each organization.';
+COMMENT ON INDEX chat.conversation_id_workspace_id_key IS 'Checks references within the workspace.';
+COMMENT ON INDEX chat.conversation_direct_pair_key IS 'Keeps one direct conversation per pair in each workspace.';
 COMMENT ON INDEX chat.conversation_closed_at_idx IS 'Finds closed groups due for deletion.';
-COMMENT ON POLICY conversation_org_isolation ON chat.conversation IS
-    'Limits reads and writes to the organization in comms.org_id. An empty scope allows no rows.';
+COMMENT ON POLICY conversation_workspace_isolation ON chat.conversation IS
+    'Limits reads and writes to the workspace in comms.workspace_id. An empty scope allows no rows.';

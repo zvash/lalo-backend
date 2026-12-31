@@ -32,7 +32,7 @@ class AccountRecheckIT {
                         return call.callRealMethod();
                     })
                     .when(directory)
-                    .activeOrganizations(org.mockito.Mockito.anyCollection());
+                    .activeWorkspaces(org.mockito.Mockito.anyCollection());
 
             assertThat(entered.await(6, TimeUnit.SECONDS)).isTrue();
             assertThat(socket.closeCode()).isEqualTo(1013);

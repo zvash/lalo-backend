@@ -24,50 +24,50 @@ class MemberDirectoryIT {
     @Autowired
     MembershipRows rows;
 
-    final OrgId org = new OrgId(UUID.randomUUID());
+    final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     final UserId user = new UserId(UUID.randomUUID());
 
     @Autowired
     MemberDirectory directory;
 
     @Test
-    void activeOrganizationsReflectCurrentMembershipAndOrganizationStatus() {
-        var second = new OrgId(UUID.randomUUID());
+    void activeWorkspacesReflectCurrentMembershipAndOrganizationStatus() {
+        var second = new WorkspaceId(UUID.randomUUID());
         var other = new UserId(UUID.randomUUID());
         var unknown = new UserId(UUID.randomUUID());
         rows.put(org, user, OWNER, ACTIVE);
         rows.put(second, user, MEMBER, ACTIVE);
         rows.put(second, other, OWNER, ACTIVE);
         var users = List.of(user, other, user, unknown);
-        assertThat(directory.activeOrganizations(user)).containsExactlyInAnyOrder(org, second);
-        assertThat(directory.activeOrganizations(unknown)).isEmpty();
-        assertThat(directory.activeOrganizations(users))
+        assertThat(directory.activeWorkspaces(user)).containsExactlyInAnyOrder(org, second);
+        assertThat(directory.activeWorkspaces(unknown)).isEmpty();
+        assertThat(directory.activeWorkspaces(users))
                 .isEqualTo(Map.of(user, Set.of(org, second), other, Set.of(second), unknown, Set.of()));
 
         rows.put(second, user, MEMBER, LEFT);
         rows.put(org, other, MEMBER, REMOVED);
-        assertThat(directory.activeOrganizations(users))
+        assertThat(directory.activeWorkspaces(users))
                 .isEqualTo(Map.of(user, Set.of(org), other, Set.of(second), unknown, Set.of()));
 
         rows.organizationStatus(org, "SUSPENDED");
         rows.organizationStatus(second, "DELETING");
-        assertThat(directory.activeOrganizations(user)).isEmpty();
-        assertThat(directory.activeOrganizations(users))
+        assertThat(directory.activeWorkspaces(user)).isEmpty();
+        assertThat(directory.activeWorkspaces(users))
                 .isEqualTo(Map.of(user, Set.of(), other, Set.of(), unknown, Set.of()));
     }
 
     @Test
-    void activeOrganizationsLimitsDistinctUsersOnly() {
-        assertThat(directory.activeOrganizations(List.of())).isEmpty();
+    void activeWorkspacesLimitsDistinctUsersOnly() {
+        assertThat(directory.activeWorkspaces(List.of())).isEmpty();
         var ids = new ArrayList<UserId>();
         for (int i = 0; i < 1000; i++) ids.add(new UserId(UUID.randomUUID()));
         ids.add(ids.getFirst());
-        assertThat(directory.activeOrganizations(ids)).hasSize(1000);
+        assertThat(directory.activeWorkspaces(ids)).hasSize(1000);
         assertThat(directory.activeMembersSince(org, List.of())).isEmpty();
         assertThat(directory.activeMembersSince(org, ids)).isEmpty();
         ids.add(user);
         assertThatIllegalArgumentException().isThrownBy(() -> directory.activeMembersSince(org, ids));
-        assertThatIllegalArgumentException().isThrownBy(() -> directory.activeOrganizations(ids));
+        assertThatIllegalArgumentException().isThrownBy(() -> directory.activeWorkspaces(ids));
     }
 
     @Test
@@ -87,15 +87,13 @@ class MemberDirectoryIT {
     @Test
     void organizationsInIdOrderWithoutInactiveOnes() {
         var ids = java.util.stream.LongStream.rangeClosed(1, 4)
-                .mapToObj(n -> new OrgId(new UUID(user.value().getMostSignificantBits(), n)))
+                .mapToObj(n -> new WorkspaceId(new UUID(user.value().getMostSignificantBits(), n)))
                 .toList();
         ids.forEach(id -> rows.put(id, user, OWNER, ACTIVE));
         rows.organizationStatus(ids.get(2), "SUSPENDED");
-        assertThat(directory.organizations(ids.get(0), 2))
-                .startsWith(ids.get(1))
-                .hasSizeLessThanOrEqualTo(2);
-        assertThat(directory.organizations(ids.get(1), 1)).doesNotContain(ids.get(2));
-        assertThat(directory.organizations(null, 1)).hasSize(1);
+        assertThat(directory.workspaces(ids.get(0), 2)).startsWith(ids.get(1)).hasSizeLessThanOrEqualTo(2);
+        assertThat(directory.workspaces(ids.get(1), 1)).doesNotContain(ids.get(2));
+        assertThat(directory.workspaces(null, 1)).hasSize(1);
     }
 
     @Test
@@ -111,13 +109,13 @@ class MemberDirectoryIT {
                 .single()
                 .toInstant();
         assertThat(directory.activeMembersSince(org, ids)).isEqualTo(Map.of(user, start));
-        assertThat(directory.activeMembersSince(new OrgId(UUID.randomUUID()), ids))
+        assertThat(directory.activeMembersSince(new WorkspaceId(UUID.randomUUID()), ids))
                 .isEmpty();
         rows.put(org, user, MEMBER, LEFT);
         assertThat(directory.activeMembersSince(org, ids)).isEmpty();
         tx.executeWithoutResult(status -> {
-            organizations.lock(org).orElseThrow();
-            memberships.upsertActive(org, user, MemberRole.MEMBER, "fixture");
+            organizations.lock(new comms.shared.OrgId(org.value())).orElseThrow();
+            memberships.upsertActive(new comms.shared.OrgId(org.value()), user, MemberRole.MEMBER, "fixture");
         });
         assertThat(directory.activeMembersSince(org, ids).get(user)).isAfter(start);
         rows.organizationStatus(org, "SUSPENDED");
@@ -130,7 +128,7 @@ class MemberDirectoryIT {
         var other = new UserId(UUID.randomUUID());
         rows.put(org, user, OWNER, ACTIVE);
         rows.put(org, former, ADMIN, REMOVED);
-        rows.put(new OrgId(UUID.randomUUID()), other, MEMBER, ACTIVE);
+        rows.put(new WorkspaceId(UUID.randomUUID()), other, MEMBER, ACTIVE);
         var ids = List.of(user, user, former, other);
         assertThat(directory.isActiveMember(org, user)).isTrue();
         assertThat(directory.activeMembers(org, ids)).containsExactly(user);
@@ -176,19 +174,19 @@ class MemberDirectoryIT {
 
     @Test
     void sharedLockRequiresTransactionAndActiveOrganization() {
-        assertThatThrownBy(() -> directory.lockActiveOrganization(org))
+        assertThatThrownBy(() -> directory.lockActiveWorkspace(org))
                 .isInstanceOf(IllegalTransactionStateException.class);
         tx.executeWithoutResult(
-                t -> assertThat(directory.lockActiveOrganization(org)).isFalse());
+                t -> assertThat(directory.lockActiveWorkspace(org)).isFalse());
         rows.put(org, user, OWNER, ACTIVE);
         rows.organizationStatus(org, "SUSPENDED");
         tx.executeWithoutResult(
-                t -> assertThat(directory.lockActiveOrganization(org)).isFalse());
+                t -> assertThat(directory.lockActiveWorkspace(org)).isFalse());
     }
 
     @Test
     void writerWaitsForBothReadersWhileAnotherOrganizationCanChange() throws Exception {
-        var other = new OrgId(UUID.randomUUID());
+        var other = new WorkspaceId(UUID.randomUUID());
         rows.put(org, user, OWNER, ACTIVE);
         rows.put(other, user, OWNER, ACTIVE);
         var firstPid = new CompletableFuture<Integer>();
@@ -196,7 +194,7 @@ class MemberDirectoryIT {
         var writerPid = new CompletableFuture<Integer>();
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var first = executor.submit(() -> tx.executeWithoutResult(t -> {
-                assertThat(directory.lockActiveOrganization(org)).isTrue();
+                assertThat(directory.lockActiveWorkspace(org)).isTrue();
                 firstPid.complete(pid());
                 releaseFirst.orTimeout(20, TimeUnit.SECONDS).join();
             }));
@@ -205,12 +203,13 @@ class MemberDirectoryIT {
                 var writer = tx.execute(second -> {
                     second.setRollbackOnly();
                     rows.jdbc().sql("set local lock_timeout='3s'").update();
-                    assertThat(directory.lockActiveOrganization(org)).isTrue();
+                    assertThat(directory.lockActiveWorkspace(org)).isTrue();
                     var waiting = executor.submit(() -> tx.execute(t -> {
                         rows.jdbc().sql("set local lock_timeout='15s'").update();
-                        assertThat(organizations.lock(other)).isPresent();
+                        assertThat(organizations.lock(new comms.shared.OrgId(other.value())))
+                                .isPresent();
                         writerPid.complete(pid());
-                        return organizations.lock(org);
+                        return organizations.lock(new comms.shared.OrgId(org.value()));
                     }));
                     // PostgreSQL may wait on just one member of a shared row lock at a time.
                     int blocked = writerPid.orTimeout(5, TimeUnit.SECONDS).join();

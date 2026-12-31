@@ -4,8 +4,8 @@ import comms.chat.ConversationAccess;
 import comms.chat.ExportedMessage;
 import comms.chat.MessageExport;
 import comms.organizations.MemberDirectory;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;
@@ -49,17 +49,17 @@ public class MessageSearch {
     }
 
     public MessageResults search(
-            UserId caller, OrgId org, MessageCriteria criteria, @Nullable String cursor, int limit) {
+            UserId caller, WorkspaceId workspace, MessageCriteria criteria, @Nullable String cursor, int limit) {
         var after = cursor == null
                 ? null
-                : cursors.message(cursor, org, criteria.sort(), criteria.digest()); // 400 before any read
+                : cursors.message(cursor, workspace, criteria.sort(), criteria.digest()); // 400 before any read
         // TRD 8.9 step 4: the caller's current conversations, newest first, at most 10,000, on every search.
-        var visible = access.activeConversationIds(org, caller);
+        var visible = access.activeConversationIds(workspace, caller);
         listSize.record(visible.size());
         var scope = new ArrayList<>(visible);
         if (criteria.conversationId() != null) scope.retainAll(List.of(criteria.conversationId()));
         if (criteria.with() != null) {
-            var dm = access.directConversationId(org, caller, criteria.with());
+            var dm = access.directConversationId(workspace, caller, criteria.with());
             if (dm.isEmpty()) return MessageResults.EMPTY;
             scope.retainAll(List.of(dm.get()));
         }
@@ -68,13 +68,13 @@ public class MessageSearch {
         if (criteria.from() != null) senders.add(criteria.from());
         for (var name : criteria.usernames()) {
             // TRD 11.3: active members only. Q9 A: PostgreSQL confirms the index answer.
-            var user = queries.memberByUsername(org, name).filter(id -> directory.isActiveMember(org, id));
+            var user = queries.memberByUsername(workspace, name).filter(id -> directory.isActiveMember(workspace, id));
             if (user.isEmpty()) return MessageResults.EMPTY; // no message query
             senders.add(user.get());
         }
         if (senders.size() > 1) return MessageResults.EMPTY; // Q5: filters combine with AND
         var page = queries.messages(new MessageQuery(
-                org,
+                workspace,
                 scope,
                 criteria.text(),
                 senders.stream().findFirst().orElse(null),
@@ -85,7 +85,7 @@ public class MessageSearch {
                 limit,
                 caller));
         // Q8 A: the index can lag a deletion. Drop current tombstones; never return text that was deleted.
-        var deleted = export.deleted(org, exported(page.hits())).stream()
+        var deleted = export.deleted(workspace, exported(page.hits())).stream()
                 .map(ExportedMessage::id)
                 .collect(java.util.stream.Collectors.toSet());
         var live = page.hits().stream()
@@ -93,7 +93,7 @@ public class MessageSearch {
                 .toList();
         var next = page.more()
                 ? cursors.message(
-                        org,
+                        workspace,
                         criteria.sort(),
                         criteria.digest(),
                         page.hits().getLast().key())
@@ -101,7 +101,8 @@ public class MessageSearch {
         return new MessageResults(
                 live,
                 people.resolve(
-                        org, live.stream().map(MessageHit::senderId).distinct().toList()),
+                        workspace,
+                        live.stream().map(MessageHit::senderId).distinct().toList()),
                 next);
     }
     // The recheck uses only (conversationId, id). Never pass snippets into Chat.

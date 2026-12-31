@@ -33,7 +33,7 @@ class MemberListIT {
     String path;
 
     void seed(OrganizationRole role) {
-        path = r.path + "/members";
+        path = r.workspacePath + "/members";
         rows.put(r.org, r.user, role, ACTIVE);
         for (var status : List.of(ACTIVE, ACTIVE, LEFT, REMOVED))
             rows.put(r.org, new UserId(UUID.randomUUID()), MEMBER, status);
@@ -96,7 +96,7 @@ class MemberListIT {
             if (size == 1) assertThat(page.get("nextCursor").isNull()).isTrue();
             else {
                 cursor = "&cursor=" + page.get("nextCursor").asString();
-                var cross = expect(r.get("/v1/orgs/" + other.value() + "/members?limit=2" + cursor), 200);
+                var cross = expect(r.get("/v1/workspaces/" + other.value() + "/members?limit=2" + cursor), 200);
                 for (var item : cross.get("items")) {
                     assertThat(item.get("userId").asString())
                             .isEqualTo(r.user.value().toString());

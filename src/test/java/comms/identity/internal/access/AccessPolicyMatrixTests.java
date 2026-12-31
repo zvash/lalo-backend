@@ -9,6 +9,7 @@ import comms.identity.spi.MembershipProvider;
 import comms.shared.ApiException;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import fixture.identity.PermissionMatrix.Caller;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -33,25 +34,46 @@ class AccessPolicyMatrixTests {
         memberships.caller = caller;
         var policy = policy();
         for (int i = 0; i < 2; i++) {
-            if (caller.expected(p).equals("OK")) policy.check(user, org, p);
+            if (caller.expected(p).equals("OK")) checkPermission(policy, p);
             else
-                assertThatThrownBy(() -> policy.check(user, org, p)).isInstanceOfSatisfying(ApiException.class, e -> {
+                assertThatThrownBy(() -> checkPermission(policy, p)).isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.errorCode().code()).isEqualTo(caller.expected(p));
                     assertThat(e.detail()).isNull();
                     assertThat(e.properties()).isEmpty();
                 });
         }
         if (Set.of("OK", "FORBIDDEN").contains(caller.expected(p)))
-            assertThat(policy.allows(user, org, p)).isEqualTo(caller.expected(p).equals("OK"));
-        else assertThatThrownBy(() -> policy.allows(user, org, p)).hasMessage(caller.expected(p));
+            assertThat(allows(policy, p)).isEqualTo(caller.expected(p).equals("OK"));
+        else assertThatThrownBy(() -> allows(policy, p)).hasMessage(caller.expected(p));
         assertThat(memberships.calls).isEqualTo(3);
+    }
+
+    private final WorkspaceId workspace = new WorkspaceId(UUID.randomUUID());
+
+    void checkPermission(MembershipAccessPolicy policy, Permission p) {
+        if (p instanceof comms.identity.OrgPermission o) policy.check(user, org, o);
+        else policy.check(user, workspace, (comms.identity.WorkspacePermission) p);
+    }
+
+    boolean allows(MembershipAccessPolicy policy, Permission p) {
+        return p instanceof comms.identity.OrgPermission o
+                ? policy.allows(user, org, o)
+                : policy.allows(user, workspace, (comms.identity.WorkspacePermission) p);
     }
 
     private static class CountingProvider implements MembershipProvider {
         Caller caller;
         int calls;
 
-        public Optional<Membership> find(OrgId o, UserId u) {
+        public Optional<Membership> findOrganization(OrgId o, UserId u) {
+            return current();
+        }
+
+        public Optional<Membership> findWorkspace(WorkspaceId w, UserId u) {
+            return current();
+        }
+
+        private Optional<Membership> current() {
             calls++;
             return switch (caller) {
                 case UNKNOWN, NEVER_JOINED -> Optional.empty();
@@ -66,8 +88,8 @@ class AccessPolicyMatrixTests {
     @Test
     void noProvider() {
         var policy = policy();
-        for (var p : Permission.values())
-            assertThatThrownBy(() -> policy.check(user, org, p))
+        for (var p : fixture.identity.PermissionMatrix.permissions())
+            assertThatThrownBy(() -> checkPermission(policy, p))
                     .isInstanceOf(ApiException.class)
                     .hasMessage("ORGANIZATION_NOT_FOUND");
     }

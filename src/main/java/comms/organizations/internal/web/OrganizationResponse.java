@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {"createdAt", "description", "id", "name", "nickname", "role", "slug", "username"})
 record OrganizationResponse(
         UUID id,
         String name,

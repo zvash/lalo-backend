@@ -40,7 +40,9 @@ class InvitationTokenController {
                     @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
-    @Operation(description = "Public. Shows the organization name, inviter display name and expiry only (ORG-06).")
+    @Operation(
+            operationId = "previewInvitation",
+            description = "Public. Shows the organization name, inviter display name and expiry only (ORG-06).")
     @RateLimited("invitation-preview")
     @GetMapping("/v1/invitations/{token}")
     InvitationPreviewResponse preview(
@@ -83,6 +85,7 @@ class InvitationTokenController {
                             mediaType = "application/problem+json",
                             schema = @Schema(ref = "#/components/schemas/Problem")))
     @NotIdempotent(reason = "Accepting again with the same account returns the current membership.")
+    @Operation(operationId = "acceptInvitation")
     @PostMapping("/v1/invitations/{token}/accept")
     OrganizationResponse accept(
             CurrentUser me,

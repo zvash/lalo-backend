@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"actorId", "name", "type", "userIds"})
 record SystemEventResponse(
         @Schema(
-                description = "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftOrganization, "
+                description = "groupCreated, membersAdded, memberRemoved, memberLeft, memberLeftWorkspace, "
                         + "creatorChanged or groupRenamed. Clients must accept new values.")
         String type,
 

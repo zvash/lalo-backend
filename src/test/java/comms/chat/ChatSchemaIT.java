@@ -43,29 +43,29 @@ class ChatSchemaIT {
 
     private void seed(JdbcClient jdbc) {
         fixture(jdbc, """
-                insert into chat.conversation(id,org_id,kind,created_by,member_count,user_low,user_high,name)
+                insert into chat.conversation(id,workspace_id,kind,created_by,member_count,user_low,user_high,name)
                 select uuidv7(), :org, 'DIRECT', lo, 2, lo, hi, null::text
                 from (select '10000000-0000-4000-8000-000000000001'::uuid lo, '80000000-0000-4000-8000-000000000002'::uuid hi) pair
                 """).update();
         fixture(jdbc, """
-                insert into chat.conversation(id,org_id,kind,created_by,member_count,name)
-                select uuidv7(),org_id,'GROUP',created_by,1,repeat('😀',80)
+                insert into chat.conversation(id,workspace_id,kind,created_by,member_count,name)
+                select uuidv7(),workspace_id,'GROUP',created_by,1,repeat('😀',80)
                 from chat.conversation
-                where org_id=:org and kind='DIRECT'
+                where workspace_id=:org and kind='DIRECT'
                 """).update();
         fixture(jdbc, """
-                insert into chat.conversation_member(conversation_id,org_id,user_id,role)
-                select id,org_id,created_by,'CREATOR' from chat.conversation where org_id=:org and kind='GROUP'
+                insert into chat.conversation_member(conversation_id,workspace_id,user_id,role)
+                select id,workspace_id,created_by,'CREATOR' from chat.conversation where workspace_id=:org and kind='GROUP'
                 """).update();
         fixture(jdbc, """
-                insert into chat.message(conversation_id,org_id,seq,id,kind,sender_id,client_msg_id,body)
-                select id,org_id,1,uuidv7(),'USER',user_low,uuidv7(),repeat('😀',10000)
-                from chat.conversation where org_id=:org and kind='DIRECT'
+                insert into chat.message(conversation_id,workspace_id,seq,id,kind,sender_id,client_msg_id,body)
+                select id,workspace_id,1,uuidv7(),'USER',user_low,uuidv7(),repeat('😀',10000)
+                from chat.conversation where workspace_id=:org and kind='DIRECT'
                 """).update();
         fixture(jdbc, """
-                insert into chat.message(conversation_id,org_id,seq,id,kind,system_event)
-                select id,org_id,n,uuidv7(),'SYSTEM','{}' from chat.conversation cross join generate_series(1,2) n
-                where org_id=:org and kind='GROUP'
+                insert into chat.message(conversation_id,workspace_id,seq,id,kind,system_event)
+                select id,workspace_id,n,uuidv7(),'SYSTEM','{}' from chat.conversation cross join generate_series(1,2) n
+                where workspace_id=:org and kind='GROUP'
                 """).update();
     }
 
@@ -89,14 +89,14 @@ class ChatSchemaIT {
         GROUP | last_seq=-1 | conversation_counts_check
         MEMBER | role='ADMIN' | conversation_member_role_check
         MEMBER | status='OTHER' | conversation_member_ended_check
-        MEMBER | end_reason='LEFT_ORGANIZATION' | conversation_member_ended_check
-        MEMBER | status='ENDED',end_reason='LEFT_ORGANIZATION' | conversation_member_ended_check
+        MEMBER | end_reason='LEFT_WORKSPACE' | conversation_member_ended_check
+        MEMBER | status='ENDED',end_reason='LEFT_WORKSPACE' | conversation_member_ended_check
         MEMBER | status='ENDED',ended_at=now(),end_reason='OTHER' | conversation_member_end_reason_check
         MEMBER | status='ENDED',ended_at=now(),end_reason='LEFT' | conversation_member_actor_check
         MEMBER | status='ENDED',ended_at=now(),end_reason='LEFT',ended_by=uuidv7() | conversation_member_actor_check
         MEMBER | status='ENDED',ended_at=now(),end_reason='REMOVED_BY_CREATOR' | conversation_member_actor_check
         MEMBER | status='ENDED',ended_at=now(),end_reason='REMOVED_BY_CREATOR',ended_by=user_id | conversation_member_actor_check
-        MEMBER | status='ENDED',ended_at=now(),end_reason='LEFT_ORGANIZATION',ended_by=user_id | conversation_member_actor_check
+        MEMBER | status='ENDED',ended_at=now(),end_reason='LEFT_WORKSPACE',ended_by=user_id | conversation_member_actor_check
         MEMBER | last_read_seq=-1 | conversation_member_seq_check
         MEMBER | joined_seq=-1 | conversation_member_seq_check
         USER | kind='OTHER' | message_kind_check
@@ -123,7 +123,7 @@ class ChatSchemaIT {
                         case "DIRECT", "GROUP" -> "conversation";
                         default -> "message";
                     };
-            String filter = " where org_id=:org" + (kind.equals("MEMBER") ? "" : " and kind='" + kind + "'");
+            String filter = " where workspace_id=:org" + (kind.equals("MEMBER") ? "" : " and kind='" + kind + "'");
             rejects(jdbc, "update chat." + table + " set " + change + filter, constraint);
         });
     }
@@ -141,14 +141,14 @@ class ChatSchemaIT {
         owner.rollback(jdbc -> {
             seed(jdbc);
             fixture(jdbc, """
-                insert into chat.conversation(id,org_id,kind,created_by,member_count,user_low,user_high,name)
-                select uuidv7(),case when kind='DIRECT' then uuidv7() else org_id end,kind,created_by,
-                       member_count,user_low,user_high,name from chat.conversation where org_id=:org
+                insert into chat.conversation(id,workspace_id,kind,created_by,member_count,user_low,user_high,name)
+                select uuidv7(),case when kind='DIRECT' then uuidv7() else workspace_id end,kind,created_by,
+                       member_count,user_low,user_high,name from chat.conversation where workspace_id=:org
                 """).update();
             rejects(jdbc, """
-                insert into chat.conversation(id,org_id,kind,created_by,member_count,user_low,user_high)
-                select uuidv7(),org_id,kind,created_by,member_count,user_low,user_high
-                from chat.conversation where org_id=:org and kind='DIRECT'
+                insert into chat.conversation(id,workspace_id,kind,created_by,member_count,user_low,user_high)
+                select uuidv7(),workspace_id,kind,created_by,member_count,user_low,user_high
+                from chat.conversation where workspace_id=:org and kind='DIRECT'
                 """, "conversation_direct_pair_key");
         });
     }
@@ -160,19 +160,19 @@ class ChatSchemaIT {
             seed(jdbc);
             fixture(
                             jdbc,
-                            "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason='LEFT_ORGANIZATION',ended_by=null where org_id=:org")
+                            "update chat.conversation_member set status='ENDED',ended_at=now(),end_reason='LEFT_WORKSPACE',ended_by=null where workspace_id=:org")
                     .update();
             fixture(
                             jdbc,
-                            "update chat.conversation set status='CLOSED',member_count=0,closed_at=now() where org_id=:org and kind='GROUP'")
+                            "update chat.conversation set status='CLOSED',member_count=0,closed_at=now() where workspace_id=:org and kind='GROUP'")
                     .update();
             fixture(
                             jdbc,
-                            "update chat.conversation set status='ACTIVE',member_count=1,closed_at=null where org_id=:org and kind='GROUP'")
+                            "update chat.conversation set status='ACTIVE',member_count=1,closed_at=null where workspace_id=:org and kind='GROUP'")
                     .update();
             String add = """
-                insert into chat.conversation_member(conversation_id,org_id,user_id,role)
-                select id,org_id,uuidv7(),'CREATOR' from chat.conversation where org_id=:org and kind='GROUP'
+                insert into chat.conversation_member(conversation_id,workspace_id,user_id,role)
+                select id,workspace_id,uuidv7(),'CREATOR' from chat.conversation where workspace_id=:org and kind='GROUP'
                 """;
             fixture(jdbc, add).update();
             rejects(jdbc, add, "conversation_member_creator_key");
@@ -185,20 +185,20 @@ class ChatSchemaIT {
         owner.rollback(jdbc -> {
             seed(jdbc);
             fixture(jdbc, """
-                insert into chat.message(conversation_id,org_id,seq,id,kind,sender_id,client_msg_id,body)
-                select c.id,c.org_id,3,uuidv7(),'USER',coalesce(c.user_high,m.sender_id),m.client_msg_id,'ok'
-                from chat.conversation c join chat.message m using (org_id) where org_id=:org and m.kind='USER'
+                insert into chat.message(conversation_id,workspace_id,seq,id,kind,sender_id,client_msg_id,body)
+                select c.id,c.workspace_id,3,uuidv7(),'USER',coalesce(c.user_high,m.sender_id),m.client_msg_id,'ok'
+                from chat.conversation c join chat.message m using (workspace_id) where workspace_id=:org and m.kind='USER'
                 """).update();
             // The error reports the physical partition index. Follow its parent to the logical key.
             String index = fixture(jdbc, """
                 select i.inhrelid::regclass::text from chat.message m
                 join pg_index x on x.indrelid=m.tableoid join pg_inherits i on i.inhrelid=x.indexrelid
-                where m.org_id=:org and i.inhparent='chat.message_client_msg_key'::regclass and m.kind='USER' and m.seq=1
+                where m.workspace_id=:org and i.inhparent='chat.message_client_msg_key'::regclass and m.kind='USER' and m.seq=1
                 """).query(String.class).single();
             rejects(jdbc, """
-                insert into chat.message(conversation_id,org_id,seq,id,kind,sender_id,client_msg_id,body)
-                select conversation_id,org_id,4,uuidv7(),kind,sender_id,client_msg_id,'retry'
-                from chat.message where org_id=:org and kind='USER' and seq=1
+                insert into chat.message(conversation_id,workspace_id,seq,id,kind,sender_id,client_msg_id,body)
+                select conversation_id,workspace_id,4,uuidv7(),kind,sender_id,client_msg_id,'retry'
+                from chat.message where workspace_id=:org and kind='USER' and seq=1
                 """, index.substring(index.lastIndexOf('.') + 1));
         });
     }
@@ -211,7 +211,7 @@ class ChatSchemaIT {
             seed(jdbc);
             rejects(
                     jdbc,
-                    "update chat." + table + " set org_id=uuidv7() where org_id=:org",
+                    "update chat." + table + " set workspace_id=uuidv7() where workspace_id=:org",
                     table + "_conversation_fkey");
         });
     }
@@ -255,13 +255,13 @@ class ChatSchemaIT {
                 """).query(String.class).list())
                     .containsExactlyInAnyOrder(
                             "conversation_pkey btree (id)",
-                            "conversation_id_org_id_key btree (id, org_id)",
-                            "conversation_direct_pair_key btree (org_id, user_low, user_high) WHERE (kind = 'DIRECT'::text)",
+                            "conversation_id_workspace_id_key btree (id, workspace_id)",
+                            "conversation_direct_pair_key btree (workspace_id, user_low, user_high) WHERE (kind = 'DIRECT'::text)",
                             "conversation_closed_at_idx btree (closed_at) WHERE (status = 'CLOSED'::text)",
                             "conversation_member_pkey btree (conversation_id, user_id)",
-                            "conversation_member_active_user_idx btree (org_id, user_id) WHERE (status = 'ACTIVE'::text)",
+                            "conversation_member_active_user_idx btree (workspace_id, user_id) WHERE (status = 'ACTIVE'::text)",
                             "conversation_member_creator_key btree (conversation_id) WHERE ((role = 'CREATOR'::text) AND (status = 'ACTIVE'::text))",
-                            "message_org_created_idx btree (org_id, created_at, id) WHERE (kind = 'USER'::text)",
+                            "message_workspace_created_idx btree (workspace_id, created_at, id) WHERE (kind = 'USER'::text)",
                             "message_pkey btree (conversation_id, seq)",
                             "message_conversation_id_id_key btree (conversation_id, id)",
                             "message_client_msg_key btree (conversation_id, sender_id, client_msg_id)");
@@ -269,7 +269,7 @@ class ChatSchemaIT {
                 select tablename from pg_indexes where schemaname='chat' and tablename like 'message_p%'
                 group by tablename having array_agg(split_part(indexdef,' USING ',2) order by split_part(indexdef,' USING ',2))
                 = array['btree (conversation_id, id)','btree (conversation_id, sender_id, client_msg_id)','btree (conversation_id, seq)',
-                        'btree (org_id, created_at, id) WHERE (kind = ''USER''::text)']
+                        'btree (workspace_id, created_at, id) WHERE (kind = ''USER''::text)']
                 and array_agg(indexdef like 'CREATE UNIQUE INDEX %' order by split_part(indexdef,' USING ',2))
                     = array[true, true, true, false]
                 """).query(String.class).list()).hasSize(16);
@@ -299,14 +299,16 @@ class ChatSchemaIT {
                     .containsExactlyInAnyOrderElementsOf(parents.stream()
                             .map(t -> t + " INSERT,SELECT,UPDATE")
                             .toList());
-            String expression = "(org_id = (NULLIF(current_setting('comms.org_id'::text, true), ''::text))::uuid)";
+            String expression =
+                    "(workspace_id = (NULLIF(current_setting('comms.workspace_id'::text, true), ''::text))::uuid)";
             assertThat(jdbc.sql("""
                 select tablename || ' ' || policyname || ' ' || cmd || ' ' || roles::text || ' ' ||
                        coalesce(qual,'') || ' ' || coalesce(with_check,'')
                 from pg_policies where schemaname='chat'
                 """).query(String.class).list())
                     .containsExactlyInAnyOrderElementsOf(parents.stream()
-                            .map(t -> t + " " + t + "_org_isolation ALL {comms_app} " + expression + " " + expression)
+                            .map(t -> t + " " + t + "_workspace_isolation ALL {comms_app} " + expression + " "
+                                    + expression)
                             .toList());
         });
     }

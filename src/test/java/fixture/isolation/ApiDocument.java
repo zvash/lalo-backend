@@ -85,7 +85,7 @@ public final class ApiDocument {
                                     case "query" ->
                                         !p.required()
                                                 || p.format().equals("uuid")
-                                                || (vars.contains("orgId")
+                                                || ((vars.contains("orgId") || vars.contains("workspaceId"))
                                                         && p.name().equals("q"));
                                     case "header" ->
                                         p.name().equals("Idempotency-Key")
@@ -93,7 +93,7 @@ public final class ApiDocument {
                                     default -> false;
                                 };
                         if (!valid
-                                || p.name().equals("orgId")
+                                || (p.name().equals("orgId") || p.name().equals("workspaceId"))
                                         && !(p.in().equals("path") && p.format().equals("uuid")))
                             problems.add(path + ": unsupported input " + p.name() + ".");
                     }

@@ -1,14 +1,14 @@
 package comms.chat.events;
 
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import java.util.Objects;
 
 public record GroupMembersAdded(
         ConversationId conversationId,
-        OrgId orgId,
+        WorkspaceId workspaceId,
         UserId actorId,
         List<UserId> addedUserIds,
         List<UserId> memberIds,
@@ -18,7 +18,7 @@ public record GroupMembersAdded(
         int memberCount) {
     public GroupMembersAdded {
         Objects.requireNonNull(conversationId);
-        Objects.requireNonNull(orgId);
+        Objects.requireNonNull(workspaceId);
         Objects.requireNonNull(name);
         Objects.requireNonNull(creatorId);
         if (memberCount < memberIds.size() || memberCount == 0)

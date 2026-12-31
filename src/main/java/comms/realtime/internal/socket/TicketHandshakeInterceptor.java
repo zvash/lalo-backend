@@ -99,7 +99,7 @@ final class TicketHandshakeInterceptor implements HandshakeInterceptor {
                 if (result instanceof TicketStore.Found(var user) && accounts.isActive(user)) {
                     attributes.put("accountChecked", checked);
                     attributes.put(USER, user);
-                    attributes.put("realtime.organizations", directory.activeOrganizations(user));
+                    attributes.put("realtime.workspaces", directory.activeWorkspaces(user));
                     return true;
                 }
                 if (!(result instanceof TicketStore.Unavailable)) failure = new ApiException(UNAUTHENTICATED);

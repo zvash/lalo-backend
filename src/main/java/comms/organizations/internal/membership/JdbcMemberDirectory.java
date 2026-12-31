@@ -6,6 +6,7 @@ import comms.organizations.internal.store.MembershipRepository;
 import comms.organizations.internal.store.OrganizationRepository;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -32,30 +33,30 @@ class JdbcMemberDirectory implements MemberDirectory {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean lockActiveOrganization(OrgId org) {
-        return organizations.lockShared(org);
+    public boolean lockActiveWorkspace(WorkspaceId workspace) {
+        return organizations.lockShared(new OrgId(workspace.value()));
     }
 
-    public boolean isActiveOrganization(OrgId org) {
-        return organizations.isActive(org);
+    public boolean isActiveWorkspace(WorkspaceId workspace) {
+        return organizations.isActive(new OrgId(workspace.value()));
     }
 
-    public boolean isActiveMember(OrgId org, UserId user) {
+    public boolean isActiveMember(WorkspaceId workspace, UserId user) {
         return memberships
-                .find(org, user)
+                .find(new OrgId(workspace.value()), user)
                 .filter(m -> m.status() == MemberStatus.ACTIVE)
                 .isPresent();
     }
 
     @Override
-    public Set<OrgId> activeOrganizations(UserId userId) {
-        return activeOrganizations(Set.of(userId)).get(userId);
+    public Set<WorkspaceId> activeWorkspaces(UserId userId) {
+        return activeWorkspaces(Set.of(userId)).get(userId);
     }
 
     @Override
-    public Map<UserId, Set<OrgId>> activeOrganizations(Collection<UserId> userIds) {
+    public Map<UserId, Set<WorkspaceId>> activeWorkspaces(Collection<UserId> userIds) {
         var ids = batch(userIds);
-        return ids.isEmpty() ? Map.of() : memberships.activeOrganizationIds(ids);
+        return ids.isEmpty() ? Map.of() : memberships.activeWorkspaceIds(ids);
     }
 
     private static Set<UserId> batch(Collection<UserId> users) {
@@ -64,34 +65,34 @@ class JdbcMemberDirectory implements MemberDirectory {
         return ids;
     }
 
-    public Set<UserId> activeMembers(OrgId org, Collection<UserId> users) {
+    public Set<UserId> activeMembers(WorkspaceId workspace, Collection<UserId> users) {
         var ids = batch(users);
-        return ids.isEmpty() ? Set.of() : memberships.active(org, ids);
+        return ids.isEmpty() ? Set.of() : memberships.active(new OrgId(workspace.value()), ids);
     }
 
-    public Map<UserId, Instant> activeMembersSince(OrgId org, Collection<UserId> users) {
+    public Map<UserId, Instant> activeMembersSince(WorkspaceId workspace, Collection<UserId> users) {
         var ids = batch(users);
-        return ids.isEmpty() ? Map.of() : memberships.activeSince(org, ids);
+        return ids.isEmpty() ? Map.of() : memberships.activeSince(new OrgId(workspace.value()), ids);
     }
 
-    public Map<UserId, comms.organizations.MemberName> memberNames(OrgId org, Collection<UserId> users) {
+    public Map<UserId, comms.organizations.MemberName> memberNames(WorkspaceId workspace, Collection<UserId> users) {
         var ids = batch(users);
-        return ids.isEmpty() ? Map.of() : memberships.memberNames(org, ids);
+        return ids.isEmpty() ? Map.of() : memberships.memberNames(new OrgId(workspace.value()), ids);
     }
 
-    public Optional<DirectoryMember> findActive(OrgId org, UserId user) {
-        return memberships.activeMember(org, user);
+    public Optional<DirectoryMember> findActive(WorkspaceId workspace, UserId user) {
+        return memberships.activeMember(new OrgId(workspace.value()), user);
     }
 
     @Override
-    public List<OrgId> organizations(@Nullable OrgId after, int limit) {
+    public List<WorkspaceId> workspaces(@Nullable WorkspaceId after, int limit) {
         return organizations.activeIds(after, limit);
     }
 
     @Override
-    public Stream<DirectoryMember> streamMembers(OrgId orgId) {
+    public Stream<DirectoryMember> streamMembers(WorkspaceId workspaceId) {
 
-        return Stream.of(orgId).flatMap(id -> Stream.iterate(
+        return Stream.of(new OrgId(workspaceId.value())).flatMap(id -> Stream.iterate(
                         memberships.activePage(id, null, PAGE),
                         page -> !page.isEmpty(),
                         page -> page.size() < PAGE

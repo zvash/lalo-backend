@@ -10,6 +10,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 public class OrgRequests extends AccessRequests {
     private static final JsonMapper JSON = new JsonMapper();
+    public final String workspacePath = "/v1/workspaces/" + workspace.value();
     public final String path = "/v1/orgs/" + org.value();
 
     public OrgRequests(int port) {

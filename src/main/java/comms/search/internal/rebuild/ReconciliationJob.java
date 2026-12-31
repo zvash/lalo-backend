@@ -9,7 +9,7 @@ import comms.search.internal.index.RebuildStatus;
 import comms.search.internal.index.SearchIndex;
 import comms.search.internal.index.SearchUnavailableException;
 import comms.search.internal.store.IndexStateRepository;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
@@ -29,7 +29,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** TRD 11.4: repair what live indexing missed, one organization at a time. */
+/** TRD 11.4: repair what live indexing missed, one workspace at a time. */
 @Component
 public class ReconciliationJob {
     static final String LOCK_NAME = "search-reconciliation";
@@ -86,58 +86,58 @@ public class ReconciliationJob {
         }
     }
 
-    private Consumer<OrgId> eachOrganization(IndexState state) {
-        return org -> {
+    private Consumer<WorkspaceId> eachOrganization(IndexState state) {
+        return workspace -> {
             keepLock();
             try {
-                if (state.kind() == IndexKind.MEMBERS) members(state, org);
-                else messages(state, org);
+                if (state.kind() == IndexKind.MEMBERS) members(state, workspace);
+                else messages(state, workspace);
             } catch (SearchUnavailableException | LockExtender.LockExtensionException unavailable) {
                 throw unavailable; // The other organizations would fail too.
             } catch (RuntimeException failure) {
-                // One organization must not stop the others. The next night tries again.
+                // One workspace must not stop the others. The next night tries again.
                 log.error(
                         "Search reconciliation of {} failed for {} ({})",
                         state.kind().key(),
-                        org.value(),
+                        workspace.value(),
                         failure.getClass().getSimpleName());
             }
         };
     }
 
     /** Members are few, so write all of them and remove documents that no longer have an active member. */
-    private void members(IndexState state, OrgId org) {
-        var indexed = index.memberIds(state.currentVersion(), org);
-        var active = reindexer.members(org, state.writeVersions(), this::keepLock);
+    private void members(IndexState state, WorkspaceId workspace) {
+        var indexed = index.memberIds(state.currentVersion(), workspace);
+        var active = reindexer.members(workspace, state.writeVersions(), this::keepLock);
         var missing = active.stream().filter(user -> !indexed.contains(user)).count();
         indexed.removeAll(active);
         // Read each of them again: a person can rejoin while this runs.
-        for (var user : indexed) reindexer.member(org, user, state.writeVersions());
+        for (var user : indexed) reindexer.member(workspace, user, state.writeVersions());
         repaired(IndexKind.MEMBERS, missing + indexed.size());
     }
 
-    private void messages(IndexState state, OrgId org) {
+    private void messages(IndexState state, WorkspaceId workspace) {
         var to = clock.instant().minus(settings.settle());
         var from = to.atZone(ZoneOffset.UTC).toLocalDate().minusDays(settings.days() - 1L);
         var start = from.atStartOfDay(ZoneOffset.UTC).toInstant();
-        var stored = stored(org, start, to);
-        var indexed = index.messagesByDay(state.currentVersion(), org, start, to);
+        var stored = stored(workspace, start, to);
+        var indexed = index.messagesByDay(state.currentVersion(), workspace, start, to);
         var days = new TreeSet<>(stored.keySet());
         days.addAll(indexed.keySet());
         days.removeIf(day -> stored.getOrDefault(day, NONE).equals(indexed.getOrDefault(day, NONE)));
         for (var day : days) {
             var begin = day.atStartOfDay(ZoneOffset.UTC).toInstant();
             var end = day.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-            reindexer.messages(org, begin, end.isBefore(to) ? end : to, state.writeVersions(), this::keepLock);
+            reindexer.messages(workspace, begin, end.isBefore(to) ? end : to, state.writeVersions(), this::keepLock);
         }
         repaired(IndexKind.MESSAGES, days.size());
     }
 
     private static final DayTotal NONE = new DayTotal(0, 0);
 
-    private Map<LocalDate, DayTotal> stored(OrgId org, Instant from, Instant to) {
+    private Map<LocalDate, DayTotal> stored(WorkspaceId workspace, Instant from, Instant to) {
         var days = new HashMap<LocalDate, DayTotal>();
-        messages.countByDay(org, from, to)
+        messages.countByDay(workspace, from, to)
                 .forEach((day, count) -> days.put(day, new DayTotal(count.messages(), count.versions())));
         return days;
     }

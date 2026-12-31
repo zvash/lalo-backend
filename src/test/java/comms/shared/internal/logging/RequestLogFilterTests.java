@@ -53,12 +53,14 @@ class RequestLogFilterTests {
                         assertThat(MDC.get("userId")).isNull();
                         MDC.put("userId", "019414a0-2a7f-7c11-b7e8-0a6febdacefc");
                         MDC.put("route", "/v1/orgs/{orgId}");
+                        MDC.put("workspaceId", java.util.UUID.randomUUID().toString());
                         MDC.put("orgId", "019414a0-2a7f-7c11-b7e8-0a6febdacefd");
                         response.setStatus(500);
                         throw new ServletException();
                     }))
                     .isInstanceOf(ServletException.class);
             assertThat(MDC.get("route")).isNull();
+            assertThat(MDC.get("workspaceId")).isNull();
             assertThat(MDC.get("orgId")).isNull();
             assertThat(MDC.get("userId")).isNull();
             assertThat(MDC.get("traceId")).isEqualTo("4bf92f3577b34da6a3ce929d0e0e4736");

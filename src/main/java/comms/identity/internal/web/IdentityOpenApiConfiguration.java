@@ -1,7 +1,8 @@
 package comms.identity.internal.web;
 
 import comms.identity.CurrentUser;
-import comms.identity.RequiresPermission;
+import comms.identity.RequiresOrg;
+import comms.identity.RequiresWorkspace;
 import comms.identity.internal.IdentityErrorCode;
 import comms.identity.internal.access.RolePermissions;
 import comms.identity.spi.OrganizationRole;
@@ -26,25 +27,27 @@ class IdentityOpenApiConfiguration {
     @Bean
     OperationCustomizer permissionNotes() {
         return (operation, handler) -> {
-            var required = handler.getMethodAnnotation(RequiresPermission.class);
+            var org = handler.getMethodAnnotation(RequiresOrg.class);
+            var workspace = handler.getMethodAnnotation(RequiresWorkspace.class);
+            comms.identity.Permission required =
+                    org != null ? org.value() : workspace != null ? workspace.value() : null;
             if (required == null) return operation;
-            operation.addExtension("x-permission", required.value().name());
-            var roles = RolePermissions.rolesWith(required.value());
+            operation.addExtension("x-permission", required.name());
+            var roles = RolePermissions.rolesWith(required);
             var names = roles.stream()
                     .map(role ->
                             role.name().charAt(0) + role.name().substring(1).toLowerCase(Locale.ROOT))
                     .collect(Collectors.joining(", "));
             var extra =
-                    switch (required.value()) {
-                        case ORG_UPDATE -> " Changing the slug also requires ORG_UPDATE_SLUG.";
-                        case MEMBER_INVITE -> " Inviting an Admin also requires ADMIN_INVITE.";
-                        case MEMBER_REMOVE -> " Removing an Admin or Owner also requires ADMIN_REMOVE.";
+                    switch (required.name()) {
+                        case "ORG_UPDATE" -> " Changing the slug also requires ORG_UPDATE_SLUG.";
+                        case "MEMBER_INVITE" -> " Inviting an Admin also requires ADMIN_INVITE.";
+                        case "MEMBER_REMOVE" -> " Removing an Admin or Owner also requires ADMIN_REMOVE.";
 
                         default -> "";
                     };
             var prefix = operation.getDescription() == null ? "" : operation.getDescription() + " ";
-            operation.setDescription(
-                    prefix + "Requires the " + required.value() + " permission (" + names + ")." + extra);
+            operation.setDescription(prefix + "Requires the " + required + " permission (" + names + ")." + extra);
             var responses = operation.getResponses();
             addProblem(responses, "404", IdentityErrorCode.ORGANIZATION_NOT_FOUND.code());
             addProblem(responses, "403", IdentityErrorCode.NOT_A_MEMBER.code());

@@ -164,12 +164,13 @@ class ProbeController {
         return conversation(ProbeConversations.ORG, id, caller);
     }
 
-    @GetMapping("/v1/probe/orgs/{orgId}/conversations/{id}")
-    ConversationResponse conversation(@PathVariable UUID orgId, @PathVariable UUID id, JwtAuthenticationToken caller) {
+    @GetMapping("/v1/probe/workspaces/{workspaceId}/conversations/{id}")
+    ConversationResponse conversation(
+            @PathVariable UUID workspaceId, @PathVariable UUID id, JwtAuthenticationToken caller) {
         // The in-memory membership fixtures are keyed by token subject.
         var user = caller.getToken().getSubject();
-        ProbeConversations.requireMembership(orgId, user);
-        var visible = ProbeConversations.findForParticipant(orgId, id, user);
+        ProbeConversations.requireMembership(workspaceId, user);
+        var visible = ProbeConversations.findForParticipant(workspaceId, id, user);
         return new ConversationResponse(Visibility.orNotFound(visible, ProbeErrorCode.CONVERSATION_NOT_FOUND));
     }
 

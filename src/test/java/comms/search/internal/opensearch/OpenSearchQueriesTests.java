@@ -7,8 +7,8 @@ import comms.search.internal.query.MessageQuery;
 import comms.search.internal.query.MessageSort;
 import comms.search.internal.query.MessageSortKey;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.opensearch.client.opensearch.core.SearchRequest;
 
 class OpenSearchQueriesTests {
-    final OrgId org = new OrgId(UUID.randomUUID());
+    final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     final ConversationId id = new ConversationId(UUID.randomUUID());
     final UserId user = new UserId(UUID.randomUUID());
 
@@ -53,7 +53,7 @@ class OpenSearchQueriesTests {
                 var body = json(request);
                 var filters = body.at("/query/bool/filter");
                 assertThat(filters.size()).isEqualTo(2 + ((bits & 2) == 0 ? 0 : 1) + ((bits & 12) == 0 ? 0 : 1));
-                assertThat(filters.at("/0/term/org_id/value").asString())
+                assertThat(filters.at("/0/term/workspace_id/value").asString())
                         .isEqualTo(org.value().toString());
                 assertThat(filters.at("/1/terms/conversation_id/0").asString())
                         .isEqualTo(id.value().toString());

@@ -1,52 +1,52 @@
 # otherUser and history people carry organization usernames and nicknames.
 ### F3 step 1. Member search arrives in milestone 17. Use the member list and copy Ines's userId to inesId.
-GET {{baseUrl}}/v1/orgs/{{orgId}}/members?status=ACTIVE
+GET {{baseUrl}}/v1/workspaces/{{workspaceId}}/members?status=ACTIVE
 Authorization: Bearer {{token}}
 
 ### F3 step 2. Open the DM: 201 the first time, then 200. Copy id to conversationId.
-POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/direct
+POST {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/direct
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"userId":"{{inesId}}"}
 
 ### F3 step 3. Send. Run it twice: the second answer is 200 with the same id and seq.
-POST {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages
+POST {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"clientMessageId":"{{clientMessageId}}","text":"Welcome to the team!"}
 
 ### F3 step 4. Ines reads the history, new to old. Use make token USER=ines as inviteeToken.
-GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages?limit=20
+GET {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages?limit=20
 Authorization: Bearer {{inviteeToken}}
 
 ### Gap fill after seq 0 (CHT-09)
-GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages?afterSeq=0
+GET {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages?afterSeq=0
 Authorization: Bearer {{inviteeToken}}
 
 ### One conversation
-GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}
+GET {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/{{conversationId}}
 Authorization: Bearer {{token}}
 
 ### F3 step 6. Ines lists her conversations. The DM shows unreadCount 1. Set the lastSeq variable to the returned lastSeq.
-GET {{baseUrl}}/v1/orgs/{{orgId}}/conversations?limit=20
+GET {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations?limit=20
 Authorization: Bearer {{inviteeToken}}
 
 ### F3 step 6. Ines reads the DM. The answer shows unreadCount 0.
-PUT {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/read
+PUT {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/{{conversationId}}/read
 Authorization: Bearer {{inviteeToken}}
 Content-Type: application/json
 
 {"lastReadSeq": {{lastSeq}}}
 
 ### Edit your message. Set messageId to the id from the send response.
-PATCH {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages/{{messageId}}
+PATCH {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/{{messageId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {"text":"Welcome, Ines!"}
 
 ### Delete your message. The response keeps the sequence number and has null text.
-DELETE {{baseUrl}}/v1/orgs/{{orgId}}/conversations/{{conversationId}}/messages/{{messageId}}
+DELETE {{baseUrl}}/v1/workspaces/{{workspaceId}}/conversations/{{conversationId}}/messages/{{messageId}}
 Authorization: Bearer {{token}}

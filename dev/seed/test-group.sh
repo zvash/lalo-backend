@@ -4,17 +4,18 @@ set -euo pipefail
 seed_dir=$(dirname "$0")
 source <(sed -n '/^fail()/p; /^pages()/,/^}/p; /^ensure_group()/,/^}/p' "$seed_dir/seed.sh")
 org=test
+workspace=test
 token() { printf '%s' "${1%@*}"; }
 api_request() {
   case "$2" in
     me) jq -cn --arg id "$1" '{userId:$id}' ;;
-    'orgs/test/conversations?kind=GROUP&limit=100')
+    'workspaces/test/conversations?kind=GROUP&limit=100')
       echo '{"items":[{"name":"Release team","creatorId":"sara","id":"one"}],"nextCursor":"more"}' ;;
-    'orgs/test/conversations?kind=GROUP&limit=100&cursor=more')
+    'workspaces/test/conversations?kind=GROUP&limit=100&cursor=more')
       jq -cn --arg creator "$other" '{items:[{name:"Release team",creatorId:$creator,id:"two"}]}' ;;
-    'orgs/test/conversations/one/members?limit=100')
+    'workspaces/test/conversations/one/members?limit=100')
       echo '{"items":[{"userId":"sara","role":"CREATOR","status":"ACTIVE"},{"userId":"mehmet","role":"MEMBER","status":"ACTIVE"}],"nextCursor":"last"}' ;;
-    'orgs/test/conversations/one/members?limit=100&cursor=last')
+    'workspaces/test/conversations/one/members?limit=100&cursor=last')
       jq -cn --arg user "$last" '{items:[{userId:$user,role:"MEMBER",status:"ACTIVE"}]}' ;;
     *) fail "Unexpected group request." ;;
   esac

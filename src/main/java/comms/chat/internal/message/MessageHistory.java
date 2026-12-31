@@ -3,7 +3,7 @@ package comms.chat.internal.message;
 import static comms.chat.internal.ChatErrorCode.CONVERSATION_NOT_FOUND;
 
 import comms.chat.internal.store.MessageRepository;
-import comms.chat.internal.store.OrgScope;
+import comms.chat.internal.store.WorkspaceScope;
 import comms.shared.*;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -16,12 +16,12 @@ public class MessageHistory {
     public record Page(
             List<MessageView> items, boolean hasMore, List<comms.chat.internal.conversation.Person> people) {}
 
-    private final OrgScope scope;
+    private final WorkspaceScope scope;
     private final MessageRepository messages;
 
     private final HistoryPeople people;
 
-    MessageHistory(OrgScope scope, MessageRepository messages, HistoryPeople people) {
+    MessageHistory(WorkspaceScope scope, MessageRepository messages, HistoryPeople people) {
         this.people = people;
         this.scope = scope;
         this.messages = messages;
@@ -29,11 +29,16 @@ public class MessageHistory {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Page page(
-            OrgId org, ConversationId id, UserId caller, @Nullable Long beforeSeq, @Nullable Long afterSeq, int limit) {
-        scope.enter(org);
+            WorkspaceId workspace,
+            ConversationId id,
+            UserId caller,
+            @Nullable Long beforeSeq,
+            @Nullable Long afterSeq,
+            int limit) {
+        scope.enter(workspace);
         var rows = Visibility.orNotFound(
-                messages.visibleRange(org, id, caller, beforeSeq, afterSeq, limit + 1), CONVERSATION_NOT_FOUND);
+                messages.visibleRange(workspace, id, caller, beforeSeq, afterSeq, limit + 1), CONVERSATION_NOT_FOUND);
         var items = List.copyOf(rows.subList(0, Math.min(rows.size(), limit)));
-        return new Page(items, rows.size() > limit, people.page(org, items));
+        return new Page(items, rows.size() > limit, people.page(workspace, items));
     }
 }

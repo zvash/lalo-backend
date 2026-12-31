@@ -48,7 +48,7 @@ export function connect(data, user, start, end, total, groupReceipt) {
     const pair = data.pairs[index % data.pairs.length];
     if (!admitted || !Number.isInteger(index) || index < 0 || index >= total ||
         !pair || (pair[0] !== user && pair[1] !== user) || frame.data.conversationId !== pair[2] ||
-        frame.orgId !== data.org) { wrong.add(1); return; }
+        frame.workspaceId !== data.workspaceId) { wrong.add(1); return; }
     if (seen.has(index)) return;
     seen.add(index);
     delivery.add(Date.now()-Number(fields[3]));

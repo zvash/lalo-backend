@@ -62,7 +62,7 @@ class GroupRealtimeIT {
         var ines = new OrgRequests(port);
         var ahmed = new OrgRequests(port);
         var fifth = new OrgRequests(port);
-        var org = sara.org;
+        var org = sara.workspace;
         for (var member : List.of(sara, mehmet, ines, ahmed, fifth))
             rows.put(org, member.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
         try (var s1 = open(sara);

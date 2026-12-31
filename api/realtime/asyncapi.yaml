@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     Frames identify people by ID. Get names over REST. Show the nickname or @username.
-    Never show profile names inside an organization.
+    Never show profile names inside a workspace.
     POST /v1/realtime/tickets with a verified bearer token. Use the returned ticket once
     within 30 seconds in /v1/realtime?ticket={ticket} over WSS (WS on local loopback).
     The upgrade ignores cookies and bearer headers. Omit Origin on native clients.
@@ -12,8 +12,10 @@ info:
     ticket or inactive account, 403 for a disallowed Origin and 503 on service failure.
     Honor Retry-After, including on 429 from the ticket endpoint (10 per minute per user).
     Keep tickets and URLs private. Send no application frames. Answer WebSocket pings.
-    Each text frame is one JSON envelope with type, eventId, orgId, occurredAt (UTC)
-    and data. session.ready has a null orgId. After ready refresh conversations over
+    Each text frame is one JSON envelope with type, eventId, workspaceId, occurredAt (UTC)
+    and data. session.ready has a null workspaceId and lists workspaceIds in data.
+    For message.created, data.message.previousSeq is seq minus one for both USER and
+    SYSTEM messages. After ready refresh conversations over
     REST and refill gaps using afterSeq, keeping beforeSeq fixed while paging.
     Reconnect with a fresh ticket. Events can be lost, repeated or reordered.
     Ignore unknown types and fields. Deduplicate by eventId. Match sender echoes by
@@ -24,8 +26,8 @@ info:
     reason may be null. Refresh visible history to reconcile missed edits or deletes.
     Use versions and sequences for order. Times may differ across listener retries.
     The server bounds pending output at 512 KiB and each write at five seconds.
-    Stay connected even with no organizations. session.revoked and server.shutdown
-    have null orgId. Stop on 4001 SESSION_REVOKED and sign in again. Wait for another
+    Stay connected even with no workspaces. session.revoked and server.shutdown
+    have null workspaceId. Stop on 4001 SESSION_REVOKED and sign in again. Wait for another
     device to disconnect on 4003 TOO_MANY_SESSIONS. For 1012 SERVICE_RESTART wait reconnectAfterMs.
     On 1013 TRY_AGAIN_LATER, 1011 SERVER_ERROR, 4004 PONG_TIMEOUT, 4005 SLOW_CONSUMER
     or transport loss use jittered backoff (1, 2, 4 seconds doubling up to 30).
@@ -43,7 +45,7 @@ info:
     message.created uses the REST history fields. senderId, text, editedAt and
     deletedAt are null. Read the change from message.system.
     On conversation.left remove the group and ignore late frames for it.
-    Reasons are left, removed and leftOrganization. Rejoining an organization
+    Reasons are left, removed and leftWorkspace. Rejoining a workspace
     does not restore group access. Only a fresh admission restores it.
     Reconcile a late or missed change against REST before showing the group.
 defaultContentType: application/json

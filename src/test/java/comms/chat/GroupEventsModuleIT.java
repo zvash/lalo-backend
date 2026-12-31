@@ -13,8 +13,8 @@ import comms.identity.spi.MembershipStatus;
 import comms.identity.spi.OrganizationRole;
 import comms.shared.ApiException;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import fixture.organizations.MembershipRows;
 import java.util.List;
 import java.util.UUID;
@@ -38,7 +38,7 @@ class GroupEventsModuleIT {
             PublishedEvents events,
             @Autowired MembershipRows rows,
             @Autowired GroupService service) {
-        var org = new OrgId(UUID.randomUUID());
+        var org = new WorkspaceId(UUID.randomUUID());
         var a = new UserId(UUID.randomUUID());
         var b = new UserId(UUID.randomUUID());
         for (var user : List.of(a, b)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
@@ -46,7 +46,7 @@ class GroupEventsModuleIT {
                 .isInstanceOf(ApiException.class);
         scenario.stimulate(() -> service.create(org, a, "Test", List.of(b)))
                 .andWaitForEventOfType(ConversationCreated.class)
-                .matching(e -> e.orgId().equals(org))
+                .matching(e -> e.workspaceId().equals(org))
                 .toArrive();
         assertThat(events.ofType(ConversationCreated.class)).singleElement().satisfies(e -> {
             assertThat(e.memberIds()).containsExactlyInAnyOrder(a, b);
@@ -62,7 +62,7 @@ class GroupEventsModuleIT {
             PublishedEvents events,
             @Autowired MembershipRows rows,
             @Autowired GroupService service) {
-        var org = new OrgId(UUID.randomUUID());
+        var org = new WorkspaceId(UUID.randomUUID());
         var a = new UserId(UUID.randomUUID());
         var b = new UserId(UUID.randomUUID());
         var c = new UserId(UUID.randomUUID());
@@ -96,7 +96,7 @@ class GroupEventsModuleIT {
             PublishedEvents events,
             @Autowired MembershipRows rows,
             @Autowired GroupService service) {
-        var org = new OrgId(UUID.randomUUID());
+        var org = new WorkspaceId(UUID.randomUUID());
         var a = new UserId(UUID.randomUUID());
         var b = new UserId(UUID.randomUUID());
         for (var user : List.of(a, b)) rows.put(org, user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);

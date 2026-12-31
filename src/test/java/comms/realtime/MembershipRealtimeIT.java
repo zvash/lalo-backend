@@ -41,33 +41,34 @@ class MembershipRealtimeIT {
         var a = new OrgRequests(port);
         var b = new ChatRequests(port);
         var u = new OrgRequests(port);
-        rows.put(a.org, a.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
-        rows.put(b.org, b.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
-        for (var org : List.of(a.org, b.org)) rows.put(org, u.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        rows.put(a.workspace, a.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
+        rows.put(b.workspace, b.user, OrganizationRole.OWNER, MembershipStatus.ACTIVE);
+        for (var org : List.of(a.workspace, b.workspace))
+            rows.put(org, u.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
         try (var first = open(u);
                 var other = open(u)) {
             long start = System.nanoTime();
-            expect(a.remove(a.path, u.user), 204);
+            expect(a.remove(a.workspacePath, u.user), 204);
             for (var socket : List.of(first, other)) {
                 var exit = socket.next("membership.removed");
                 assertThat(exit.at("/data/reason").asString()).isEqualTo("removed");
-                assertThat(exit.path("orgId").asString())
-                        .isEqualTo(a.org.value().toString());
+                assertThat(exit.path("workspaceId").asString())
+                        .isEqualTo(a.workspace.value().toString());
             }
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
-            var stale = new MembershipFrame(a.org.value(), UUID.randomUUID(), Instant.now(), "removed");
+            var stale = new MembershipFrame(a.workspace.value(), UUID.randomUUID(), Instant.now(), "removed");
             fanout.control(u.user, stale);
-            fanout.control(u.user, new MembershipFrame(a.org.value(), UUID.randomUUID(), Instant.now(), null));
+            fanout.control(u.user, new MembershipFrame(a.workspace.value(), UUID.randomUUID(), Instant.now(), null));
             var header = """
- {"v":1,"kind":"event","type":"message.created","orgId":"%s","sourceTime":"2026-12-16T00:00:00Z"}
- """.formatted(a.org.value());
+ {"v":1,"kind":"event","type":"message.created","workspaceId":"%s","sourceTime":"2026-12-16T00:00:00Z"}
+ """.formatted(a.workspace.value());
             redis.convertAndSend("rt:u:{" + u.user.value() + "}", header + "{}");
             var id = UUID.fromString(
-                    expect(b.direct(b.org, u.user), 201).get("id").asString());
+                    expect(b.direct(b.workspace, u.user), 201).get("id").asString());
             for (var socket : List.of(first, other)) socket.next("conversation.created");
-            expect(b.send(b.org, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "visible")), 201);
+            expect(b.send(b.workspace, id, Map.of("clientMessageId", UUID.randomUUID(), "text", "visible")), 201);
             for (var socket : List.of(first, other)) socket.next("message.created");
-            rows.put(a.org, u.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+            rows.put(a.workspace, u.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
             fanout.control(u.user, stale);
             // Observe both devices in the same window. Two sequential waits put the leave
             // exactly on the four-second sweep, which can legitimately report a null reason.
@@ -79,7 +80,7 @@ class MembershipRealtimeIT {
                 other.quiet();
                 quiet.get();
             }
-            expect(u.leave(a.path), 204);
+            expect(u.leave(a.workspacePath), 204);
             for (var socket : List.of(first, other))
                 assertThat(socket.next("membership.removed").at("/data/reason").asString())
                         .isEqualTo("left");
@@ -89,9 +90,9 @@ class MembershipRealtimeIT {
     @Test
     void independentSweep() throws Exception {
         var u = new OrgRequests(port);
-        rows.put(u.org, u.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
+        rows.put(u.workspace, u.user, OrganizationRole.MEMBER, MembershipStatus.ACTIVE);
         try (var socket = open(u)) {
-            rows.put(u.org, u.user, OrganizationRole.MEMBER, MembershipStatus.LEFT);
+            rows.put(u.workspace, u.user, OrganizationRole.MEMBER, MembershipStatus.LEFT);
             assertThat(socket.next("membership.removed").at("/data/reason").isNull())
                     .isTrue();
             socket.quiet();

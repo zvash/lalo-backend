@@ -102,7 +102,7 @@ class NotFoundInsteadOfForbiddenIT {
                 .toEntity(String.class);
     }
 
-    private static String path(UUID orgId, UUID id) {
-        return "/v1/probe/orgs/" + orgId + "/conversations/" + id;
+    private static String path(UUID workspaceId, UUID id) {
+        return "/v1/probe/workspaces/" + workspaceId + "/conversations/" + id;
     }
 }

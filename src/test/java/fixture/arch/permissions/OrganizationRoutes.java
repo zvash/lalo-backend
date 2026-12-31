@@ -1,7 +1,7 @@
 package fixture.arch.permissions;
 
-import comms.identity.Permission;
-import comms.identity.RequiresPermission;
+import comms.identity.OrgPermission;
+import comms.identity.RequiresOrg;
 import java.lang.annotation.*;
 import org.springframework.web.bind.annotation.*;
 
@@ -14,15 +14,15 @@ class OrganizationRoutes {
     void missing() {}
 
     @GetMapping("/v1/orgs/{orgId:[a-f0-9-]{36}}/users")
-    @RequiresPermission(Permission.ORG_READ)
+    @RequiresOrg(OrgPermission.ORG_READ)
     void guarded() {}
 
     @GetMapping("/v1/orgs/{id}/users")
-    @RequiresPermission(Permission.ORG_READ)
+    @RequiresOrg(OrgPermission.ORG_READ)
     void wrongName() {}
 
     @GetMapping("/v1/me/details")
-    @RequiresPermission(Permission.ORG_READ)
+    @RequiresOrg(OrgPermission.ORG_READ)
     void misplaced() {}
 
     @RestController

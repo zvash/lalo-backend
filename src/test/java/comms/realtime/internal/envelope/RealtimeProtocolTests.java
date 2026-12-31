@@ -17,7 +17,7 @@ class RealtimeProtocolTests {
     private final Instant now = Instant.parse("2026-12-16T00:00:00Z");
     private final Envelopes frames = new Envelopes(Clock.fixed(now, ZoneOffset.UTC));
     private final ConversationId dm = new ConversationId(UUID.randomUUID());
-    private final OrgId org = new OrgId(UUID.randomUUID());
+    private final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     private final UserId user = new UserId(UUID.randomUUID());
     private final List<UserId> people = List.of(user, new UserId(UUID.randomUUID()));
 
@@ -61,14 +61,14 @@ class RealtimeProtocolTests {
         var creation = new ConversationCreated(group, org, ConversationKind.GROUP, "Team", user, people, created, now);
         var added = new SystemMessage(UUID.randomUUID(), 2, SystemEventType.MEMBERS_ADDED, user, peers, null, now);
         var addition = new GroupMembersAdded(group, org, user, peers, people, added, "Team", user, 2);
-        var exit = new SystemMessage(
-                UUID.randomUUID(), 3, SystemEventType.MEMBER_LEFT_ORGANIZATION, null, peers, null, now);
+        var exit =
+                new SystemMessage(UUID.randomUUID(), 3, SystemEventType.MEMBER_LEFT_WORKSPACE, null, peers, null, now);
         var removal = new GroupMembersRemoved(
                 group,
                 org,
                 null,
                 peers,
-                GroupRemovalReason.LEFT_ORGANIZATION,
+                GroupRemovalReason.LEFT_WORKSPACE,
                 null,
                 List.of(user),
                 List.of(exit),
@@ -101,7 +101,7 @@ class RealtimeProtocolTests {
 
     private record Legacy(
             ConversationId conversationId,
-            OrgId orgId,
+            WorkspaceId workspaceId,
             ConversationKind kind,
             String name,
             UserId creatorId,

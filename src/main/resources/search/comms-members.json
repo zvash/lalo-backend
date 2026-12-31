@@ -62,7 +62,7 @@
     "dynamic": "strict",
     "_routing": { "required": true },
     "properties": {
-      "org_id": { "type": "keyword" },
+      "workspace_id": { "type": "keyword" },
       "user_id": { "type": "keyword" },
       "role": { "type": "keyword" },
       "username": {

@@ -13,7 +13,8 @@ class OrganizationIdentityContractTests {
         var root = new JsonMapper().readTree(new java.io.File("api/openapi.json"));
         var paths = root.get("paths");
         for (String path : paths.propertyNames())
-            if (path.startsWith("/v1/orgs") || path.endsWith("/accept")) check(paths.get(path), root, new HashSet<>());
+            if (path.startsWith("/v1/orgs") || path.startsWith("/v1/workspaces/") || path.endsWith("/accept"))
+                check(paths.get(path), root, new HashSet<>());
         assertThat(root.at("/components/schemas/MeResponse/properties").propertyNames())
                 .contains("fullName", "displayName");
         assertThat(root.at("/components/schemas").toString()).contains("inviterName");

@@ -44,6 +44,25 @@ class MyOrganizationsIT {
                 .sql("update org.membership set joined_at=now() where user_id=?")
                 .param(r.user.value())
                 .update();
+        var workspaces = expect(r.get("/v1/me/workspaces"), 200);
+        assertThat(workspaces.isArray()).isTrue();
+        assertThat(workspaces.size()).isEqualTo(2);
+        for (var workspace : workspaces) {
+            assertThat(workspace.propertyNames())
+                    .containsExactlyInAnyOrder(
+                            "workspaceId",
+                            "orgId",
+                            "organizationName",
+                            "name",
+                            "slug",
+                            "role",
+                            "organizationRole",
+                            "username",
+                            "fullName",
+                            "displayName");
+            assertThat(workspace.get("username").asString()).startsWith("fx-");
+            assertThat(workspace.get("displayName").isNull()).isTrue();
+        }
         var page = expect(r.get("/v1/orgs?limit=1"), 200);
         assertThat(page.at("/items/0/id").asString()).isEqualTo(a.value().toString());
         var last =

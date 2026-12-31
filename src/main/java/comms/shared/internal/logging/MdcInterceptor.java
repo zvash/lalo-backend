@@ -23,10 +23,13 @@ final class MdcInterceptor implements HandlerInterceptor {
         if (handler instanceof HandlerMethod
                 && request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) instanceof String route) {
             MDC.put("route", route);
-            if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables
-                    && variables.get("orgId") instanceof String id
-                    && UUID.matcher(id).matches()) {
-                MDC.put("orgId", id.toLowerCase(Locale.ROOT));
+            if (request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE) instanceof Map<?, ?> variables) {
+                for (String key : java.util.List.of("orgId", "workspaceId")) {
+                    if (variables.get(key) instanceof String id
+                            && UUID.matcher(id).matches()) {
+                        MDC.put(key, id.toLowerCase(Locale.ROOT));
+                    }
+                }
             }
         }
         return true;

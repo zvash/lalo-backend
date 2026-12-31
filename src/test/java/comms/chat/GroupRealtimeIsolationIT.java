@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.awaitility.Awaitility.await;
 
 import comms.organizations.events.MemberRole;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import fixture.chat.ChatRequests;
 import fixture.realtime.RealtimeClient;
 import java.util.*;
@@ -59,7 +59,7 @@ class GroupRealtimeIsolationIT extends GroupFixture {
 
     @Test
     void formerMembers() throws Exception {
-        var other = new OrgId(UUID.randomUUID());
+        var other = new WorkspaceId(UUID.randomUUID());
         var gus = new ChatRequests(port);
         rows.put(other, gus.user, MEMBER, ACTIVE);
         var dual = member();
@@ -90,13 +90,14 @@ class GroupRealtimeIsolationIT extends GroupFixture {
         var e = connect(exited);
         var v = connect(revoked);
         var back = connect(returning);
-        memberships.leave(exited.user, org);
+        memberships.leave(exited.user, new comms.shared.OrgId(org.value()));
         safe(e, "membership.removed", null);
-        memberships.remove(admin.user, org, revoked.user);
+        memberships.remove(admin.user, new comms.shared.OrgId(org.value()), revoked.user);
         safe(v, "membership.removed", null);
-        memberships.leave(returning.user, org);
+        memberships.leave(returning.user, new comms.shared.OrgId(org.value()));
         safe(back, "membership.removed", null);
-        tx.executeWithoutResult(s -> memberships.join(org, returning.user, MemberRole.MEMBER));
+        tx.executeWithoutResult(
+                s -> memberships.join(new comms.shared.OrgId(org.value()), returning.user, MemberRole.MEMBER));
         await().until(() -> hold.publications().findIncompletePublications().size() == 3);
         body(rename(a, id, "Confidential"), 200);
         change(p, "groupRenamed");
@@ -109,8 +110,8 @@ class GroupRealtimeIsolationIT extends GroupFixture {
         body(a.deleteMessage(org, id, mid), 200);
         p.next("message.deleted");
         hold.resume();
-        safe(back, "conversation.left", "leftOrganization");
-        for (int i = 0; i < 3; i++) change(p, "memberLeftOrganization");
+        safe(back, "conversation.left", "leftWorkspace");
+        for (int i = 0; i < 3; i++) change(p, "memberLeftWorkspace");
         body(send(id, UUID.randomUUID()), 201);
         p.next("message.created");
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {

@@ -1,16 +1,16 @@
 package comms.search.internal.index;
 
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** One row of search.index_state (TRD 7.2). The cursor is the last organization that the rebuild finished. */
+/** One row of search.index_state (TRD 7.2). The cursor is the last workspace that the rebuild finished. */
 public record IndexState(
         IndexKind kind,
         int currentVersion,
         RebuildStatus status,
-        @Nullable OrgId cursor,
+        @Nullable WorkspaceId cursor,
         Instant updatedAt) {
 
     public int nextVersion() {

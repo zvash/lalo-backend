@@ -17,7 +17,7 @@ public class MessageService {
     public record Sent(boolean created, MessageView message) {}
 
     private final io.micrometer.core.instrument.MeterRegistry meters;
-    private final OrgScope scope;
+    private final WorkspaceScope scope;
     private final ConversationLock lock;
     private final ChatWriteAccess writeAccess;
     private final ConversationRepository conversations;
@@ -29,7 +29,7 @@ public class MessageService {
 
     MessageService(
             io.micrometer.core.instrument.MeterRegistry meters,
-            OrgScope scope,
+            WorkspaceScope scope,
             ConversationLock lock,
             ChatWriteAccess writeAccess,
             ConversationRepository conversations,
@@ -51,8 +51,8 @@ public class MessageService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public Sent send(OrgId org, UserId sender, ConversationId id, UUID clientMessageId, String text) {
-        scope.enter(org);
+    public Sent send(WorkspaceId workspace, UserId sender, ConversationId id, UUID clientMessageId, String text) {
+        scope.enter(workspace);
         long start = System.nanoTime();
         TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {
@@ -62,28 +62,29 @@ public class MessageService {
                                 .record(System.nanoTime() - start, java.util.concurrent.TimeUnit.NANOSECONDS);
                     }
                 });
-        var locked = Visibility.orNotFound(lock.lock(org, id), CONVERSATION_NOT_FOUND);
-        writeAccess.lockAndCheck(org, sender);
-        var participants =
-                locked.kind() == ConversationKind.GROUP ? members.currentIds(org, id) : members.activeIds(org, id);
+        var locked = Visibility.orNotFound(lock.lock(workspace, id), CONVERSATION_NOT_FOUND);
+        writeAccess.lockAndCheck(workspace, sender);
+        var participants = locked.kind() == ConversationKind.GROUP
+                ? members.currentIds(workspace, id)
+                : members.activeIds(workspace, id);
         if (!participants.contains(sender)) throw new ApiException(CONVERSATION_NOT_FOUND);
 
         // A peer's exit blocks new messages but leaves earlier sends visible.
-        var stored = messages.findSent(org, id, sender, clientMessageId);
+        var stored = messages.findSent(workspace, id, sender, clientMessageId);
         if (stored.isPresent()) return new Sent(false, stored.get());
 
         if (locked.kind() == ConversationKind.DIRECT) {
             if (participants.size() != 2 || participants.getFirst().equals(participants.getLast()))
                 throw new IllegalStateException("Expected two DM participants");
             var other = participants.getFirst().equals(sender) ? participants.getLast() : participants.getFirst();
-            if (!directory.isActiveMember(org, other))
+            if (!directory.isActiveMember(workspace, other))
                 throw new ApiException(PARTICIPANT_NOT_ACTIVE, "You can still read your messages.", Map.of(), null);
         }
-        var next = conversations.allocate(org, id);
-        var row = messages.insertUser(org, id, ids.generateId(), next, sender, clientMessageId, text);
-        members.markOwnMessageRead(org, id, sender, next.seq());
+        var next = conversations.allocate(workspace, id);
+        var row = messages.insertUser(workspace, id, ids.generateId(), next, sender, clientMessageId, text);
+        members.markOwnMessageRead(workspace, id, sender, next.seq());
         events.publishEvent(new MessagePosted(
-                row.id(), id, org, row.seq(), row.version(), sender, participants, text, row.createdAt()));
+                row.id(), id, workspace, row.seq(), row.version(), sender, participants, text, row.createdAt()));
         return new Sent(true, row);
     }
 }

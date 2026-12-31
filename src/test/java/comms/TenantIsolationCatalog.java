@@ -9,56 +9,58 @@ import java.util.*;
 /** TRD 12.4: one entry per public operation. Add the entry in the pull request that adds the operation. */
 final class TenantIsolationCatalog {
     static final IsolationCatalog CASES = IsolationCatalog.of(
-            tenant("GET /v1/orgs/{orgId}/search/messages")
+            tenant("GET /v1/workspaces/{workspaceId}/search/messages")
                     .query(Map.of("q", "Test"))
                     .resource("conversationId", A_CONVERSATION_FILTER)
                     .resource("with", A_USER_FILTER)
                     .resource("from", A_USER_FILTER),
-            tenant("GET /v1/orgs/{orgId}/search/members").query(Map.of("q", "a")),
-            tenant("PATCH /v1/orgs/{orgId}/conversations/{id}")
+            tenant("GET /v1/workspaces/{workspaceId}/search/members").query(Map.of("q", "a")),
+            tenant("PATCH /v1/workspaces/{workspaceId}/conversations/{id}")
                     .resource("id", A_CONVERSATION)
                     .body(Map.of("name", "Rename")),
-            tenant("DELETE /v1/orgs/{orgId}/conversations/{id}/members/{userId}")
+            tenant("DELETE /v1/workspaces/{workspaceId}/conversations/{id}/members/{userId}")
                     .resource("id", A_CONVERSATION)
                     .resource("userId", A_GROUP_MEMBER),
-            tenant("POST /v1/orgs/{orgId}/conversations/{id}/leave").resource("id", A_CONVERSATION),
-            tenant("POST /v1/orgs/{orgId}/conversations/{id}/members")
+            tenant("POST /v1/workspaces/{workspaceId}/conversations/{id}/leave").resource("id", A_CONVERSATION),
+            tenant("POST /v1/workspaces/{workspaceId}/conversations/{id}/members")
                     .resource("id", A_CONVERSATION)
                     .body(Map.of("userIds", List.of("0193a2c4-3333-7000-8000-0123456789ab")))
                     .bodyResource("/userIds/0", A_USER),
-            tenant("POST /v1/orgs/{orgId}/conversations/groups")
+            tenant("POST /v1/workspaces/{workspaceId}/conversations/groups")
                     .body(Map.of("name", "Test", "memberIds", List.of("0193a2c4-3333-7000-8000-0123456789ab")))
                     .bodyResource("/memberIds/0", A_USER),
-            tenant("GET /v1/orgs/{orgId}/conversations/{id}/members").resource("id", A_CONVERSATION),
-            tenant("PUT /v1/orgs/{orgId}/conversations/{id}/read")
+            tenant("GET /v1/workspaces/{workspaceId}/conversations/{id}/members")
+                    .resource("id", A_CONVERSATION),
+            tenant("PUT /v1/workspaces/{workspaceId}/conversations/{id}/read")
                     .resource("id", A_CONVERSATION)
                     .body(Map.of("lastReadSeq", 1)),
-            tenant("PATCH /v1/orgs/{orgId}/conversations/{id}/messages/{messageId}")
+            tenant("PATCH /v1/workspaces/{workspaceId}/conversations/{id}/messages/{messageId}")
                     .resource("id", A_CONVERSATION)
                     .resource("messageId", A_MESSAGE)
                     .body(Map.of("text", "Intruder")),
-            tenant("DELETE /v1/orgs/{orgId}/conversations/{id}/messages/{messageId}")
+            tenant("DELETE /v1/workspaces/{workspaceId}/conversations/{id}/messages/{messageId}")
                     .resource("id", A_CONVERSATION)
                     .resource("messageId", A_MESSAGE),
-            tenant("GET /v1/orgs/{orgId}/conversations"),
-            tenant("POST /v1/orgs/{orgId}/conversations/direct")
+            tenant("GET /v1/workspaces/{workspaceId}/conversations"),
+            tenant("POST /v1/workspaces/{workspaceId}/conversations/direct")
                     .body(Map.of("userId", "0193a2c4-3333-7000-8000-0123456789ab"))
                     .bodyResource("/userId", A_USER),
-            tenant("GET /v1/orgs/{orgId}/conversations/{id}").resource("id", A_CONVERSATION),
-            tenant("GET /v1/orgs/{orgId}/conversations/{id}/messages").resource("id", A_CONVERSATION),
-            tenant("POST /v1/orgs/{orgId}/conversations/{id}/messages")
+            tenant("GET /v1/workspaces/{workspaceId}/conversations/{id}").resource("id", A_CONVERSATION),
+            tenant("GET /v1/workspaces/{workspaceId}/conversations/{id}/messages")
+                    .resource("id", A_CONVERSATION),
+            tenant("POST /v1/workspaces/{workspaceId}/conversations/{id}/messages")
                     .resource("id", A_CONVERSATION)
                     .body(Map.of("clientMessageId", "0193a2c4-9999-7000-8000-0123456789ab", "text", "Intruder")),
             // Organizations (milestone 8)
             tenant("GET /v1/orgs/{orgId}"),
             tenant("PATCH /v1/orgs/{orgId}").body(Map.of("name", "Intruder")),
-            tenant("GET /v1/orgs/{orgId}/members"),
-            tenant("PATCH /v1/orgs/{orgId}/members/me").body(Map.of("nickname", "Intruder")),
-            tenant("PATCH /v1/orgs/{orgId}/members/{userId}")
+            tenant("GET /v1/workspaces/{workspaceId}/members"),
+            tenant("PATCH /v1/workspaces/{workspaceId}/members/me").body(Map.of("nickname", "Intruder")),
+            tenant("PATCH /v1/workspaces/{workspaceId}/members/{userId}")
                     .body(Map.of("role", "ADMIN"))
                     .resource("userId", A_MEMBER),
-            tenant("DELETE /v1/orgs/{orgId}/members/{userId}").resource("userId", A_MEMBER),
-            tenant("POST /v1/orgs/{orgId}/leave"),
+            tenant("DELETE /v1/workspaces/{workspaceId}/members/{userId}").resource("userId", A_MEMBER),
+            tenant("POST /v1/workspaces/{workspaceId}/leave"),
             // Invitations (milestone 9)
             tenant("GET /v1/orgs/{orgId}/invitations"),
             tenant("POST /v1/orgs/{orgId}/invitations")
@@ -68,6 +70,7 @@ final class TenantIsolationCatalog {
             // Identity (milestone 7)
             tenant("GET /v1/orgs/{orgId}/audit-log"),
             // No organization in the request (Q6)
+            ownData("GET /v1/me/workspaces", "Own active workspaces", Check.MY_WORKSPACES),
             ownData("GET /v1/me", "USR-01: own profile and active memberships", Check.PROFILE),
             ownData("POST /v1/realtime/tickets", "CHT-05: a ticket opens only the caller's own events", Check.TICKET),
             ownData("PATCH /v1/me", "USR-02: changes only the caller", Check.PATCH_PROFILE)

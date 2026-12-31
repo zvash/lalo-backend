@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {"conversationId", "createdAt", "editedAt", "messageId", "senderId", "seq", "snippet"})
 record MessageHitResponse(
         UUID messageId,
         UUID conversationId,

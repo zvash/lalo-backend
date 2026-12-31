@@ -2,6 +2,7 @@ package comms.identity.spi;
 
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -11,7 +12,9 @@ public interface MembershipProvider {
      * Empty when the organization does not exist, is hidden or the user never belonged to it.
      * An ended membership returns status LEFT or REMOVED.
      */
-    Optional<Membership> find(OrgId orgId, UserId userId);
+    Optional<Membership> findOrganization(OrgId orgId, UserId userId);
+
+    Optional<Membership> findWorkspace(WorkspaceId workspaceId, UserId userId);
 
     record Membership(OrganizationRole role, MembershipStatus status) {
         public Membership {

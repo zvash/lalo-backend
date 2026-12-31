@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"nickname", "status", "userId", "username"})
 record PersonResponse(
         UUID userId,
         @Schema(types = {"string", "null"}) @Nullable String username,

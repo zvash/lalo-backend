@@ -30,7 +30,7 @@ class IsolationCatalogTests {
 
     @Test
     void requiresQuerySample() throws Exception {
-        String key = "GET /v1/orgs/{orgId}/search/members";
+        String key = "GET /v1/workspaces/{workspaceId}/search/members";
         var contract = ApiDocument.contract();
         var issue = key + ": missing query sample for q";
         assertThat(IsolationCatalog.of(tenant(key)).findings(contract)).contains(issue);
@@ -41,7 +41,7 @@ class IsolationCatalogTests {
     @Test
     void requiresMappedBodyUuid() throws Exception {
         var contract = ApiDocument.contract();
-        var key = "POST /v1/orgs/{orgId}/conversations/direct";
+        var key = "POST /v1/workspaces/{workspaceId}/conversations/direct";
         var sample = tenant(key).body(Map.of("userId", UUID.randomUUID().toString()));
         assertThat(IsolationCatalog.of(sample).findings(contract)).contains(key + ": choose a Resource for /userId.");
         assertThat(IsolationCatalog.of(sample.bodyResource("/unknown", Resource.A_USER))
@@ -76,8 +76,8 @@ class IsolationCatalogTests {
         assertThat(IsolationCatalog.of(ownData(DELETE, "", null), tenant(GET), ownData(PREVIEW, "wrong", Check.PREVIEW))
                         .findings(doc))
                 .contains(
-                        DELETE + " has orgId and needs a tenant case.",
-                        GET + " has no orgId.",
+                        DELETE + " has a tenant ID and needs a tenant case.",
+                        GET + " has no tenant ID.",
                         DELETE + ": supply a reason and a check.",
                         PREVIEW + " is public and needs a token case with a reason.",
                         PREVIEW + ": add a resource kind or a token case.");

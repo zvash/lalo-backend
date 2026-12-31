@@ -32,7 +32,7 @@ class MessageIndexingIT extends SearchFixture {
         awaitFound(id);
         assertThat(engine.document(MESSAGES, org, id.toString()).get("_source").propertyNames())
                 .containsExactlyInAnyOrder(
-                        "org_id", "conversation_id", "sender_id", "body", "seq", "version", "created_at");
+                        "workspace_id", "conversation_id", "sender_id", "body", "seq", "version", "created_at");
 
         body(a.edit(org, dm, id, Map.of("text", "Yearly forecast")), 200);
         await().atMost(VISIBLE).until(() -> found("forecast").contains(id.toString()));

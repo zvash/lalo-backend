@@ -13,7 +13,8 @@ public class PostgresTestConfiguration {
 
     @Bean
     PostgreSQLContainer postgres() {
-        return container().withReuse(true);
+        // Do not reuse databases with the pre-workspace Flyway checksums (ADR-023).
+        return container().withLabel("comms.test.schema", "workspace-v2").withReuse(true);
     }
 
     public static PostgreSQLContainer container() {

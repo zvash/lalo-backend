@@ -47,13 +47,36 @@ class OpenApiContractIT {
                 .toEntity(String.class);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
         var document = JSON.readTree(response.getBody());
+        var ids = new java.util.HashSet<String>();
+        for (var path : document.get("paths"))
+            for (var operation : path) {
+                var id = operation.path("operationId").asString("");
+                assertThat(id).matches("[a-z][A-Za-z0-9]*");
+                assertThat(ids.add(id)).as(id).isTrue();
+            }
+        var schemas = document.at("/components/schemas");
+        for (String name : schemas.propertyNames()) {
+            if (!name.endsWith("Response") && !name.equals("InvitationResultItem")) continue;
+            var schema = schemas.get(name);
+            var required = new java.util.HashSet<>(schema.get("properties").propertyNames());
+            switch (name) {
+                case "MemberResponse" -> required.remove("details");
+                case "MemberHitResponse" -> required.remove("email");
+                case "MemberHighlightsResponse" -> required.clear();
+            }
+            assertThat(schema.path("required").valueStream().map(n -> n.asString()))
+                    .as(name)
+                    .containsExactlyInAnyOrderElementsOf(required);
+        }
         var org = document.get("paths").get("/v1/orgs/{orgId}").get("get");
         assertThat(org.get("responses").get("403").toString())
                 .contains("NOT_A_MEMBER")
                 .doesNotContain("FORBIDDEN");
         assertThat(org.get("responses").get("404").toString()).contains("ORGANIZATION_NOT_FOUND");
         assertThat(org.toString()).doesNotContain("MEMBER_DETAILS_READ");
-        var list = document.get("paths").get("/v1/orgs/{orgId}/members").get("get");
+        var list = document.get("paths")
+                .get("/v1/workspaces/{workspaceId}/members")
+                .get("get");
         assertThat(list.at("/responses/200/content").toString()).contains("MemberResponse");
         assertThat(list.get("description").asString()).contains("Member details require MEMBER_DETAILS_READ");
         assertThat(list.at("/responses/403").toString()).contains("FORBIDDEN", "NOT_A_MEMBER");

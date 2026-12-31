@@ -12,9 +12,14 @@ import org.jspecify.annotations.Nullable;
  * @param nextCursor opaque cursor for the next page. {@code null} on the last page and always written to JSON
  * @param <T> the response DTO type of one item
  */
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"items", "nextCursor"})
 public record CursorPage<T>(
         List<T> items,
-        @JsonInclude(JsonInclude.Include.ALWAYS) @Nullable String nextCursor) {
+
+        @JsonInclude(JsonInclude.Include.ALWAYS)
+        @io.swagger.v3.oas.annotations.media.Schema(types = {"string", "null"})
+        @Nullable
+        String nextCursor) {
     public CursorPage {
         items = List.copyOf(items);
     }

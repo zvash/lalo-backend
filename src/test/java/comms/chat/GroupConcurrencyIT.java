@@ -76,8 +76,10 @@ class GroupConcurrencyIT extends GroupFixture {
                 var extra = member();
                 for (int round = 0; round < 10; round++) {
                     if (round > 0)
-                        tx.executeWithoutResult(
-                                s -> memberships.join(org, extra.user, comms.organizations.events.MemberRole.MEMBER));
+                        tx.executeWithoutResult(s -> memberships.join(
+                                new comms.shared.OrgId(org.value()),
+                                extra.user,
+                                comms.organizations.events.MemberRole.MEMBER));
                     var roles = active(id);
                     var current = users.stream()
                             .filter(u -> roles.containsKey(u.user.value()))
@@ -112,7 +114,7 @@ class GroupConcurrencyIT extends GroupFixture {
                     var removal = pool.submit(() -> {
                         gate.await(10, TimeUnit.SECONDS);
                         return tx.execute(s -> {
-                            memberships.remove(admin.user, org, extra.user);
+                            memberships.remove(admin.user, new comms.shared.OrgId(org.value()), extra.user);
                             return rows.jdbc()
                                     .sql("select clock_timestamp()")
                                     .query(java.sql.Timestamp.class)
@@ -205,7 +207,7 @@ class GroupConcurrencyIT extends GroupFixture {
                     for (var u : change.userIds())
                         assertThat(joined.put(u, seq)).isNull();
                 }
-                case MEMBER_LEFT_ORGANIZATION, MEMBER_LEFT, MEMBER_REMOVED -> {
+                case MEMBER_LEFT_WORKSPACE, MEMBER_LEFT, MEMBER_REMOVED -> {
                     if (change.type() == SystemEventType.MEMBER_REMOVED)
                         assertThat(change.actorId()).isEqualTo(creator);
                     var user = change.userIds().getFirst();

@@ -6,8 +6,8 @@ import static comms.organizations.internal.OrganizationsErrorCode.MEMBER_NOT_FOU
 
 import comms.identity.AccessPolicy;
 import comms.identity.AuditEntry;
-import comms.identity.Permission;
 import comms.identity.SecurityAuditLog;
+import comms.identity.WorkspacePermission;
 import comms.organizations.MemberName;
 import comms.organizations.events.MemberJoined;
 import comms.organizations.events.MemberNamesChanged;
@@ -22,6 +22,7 @@ import comms.organizations.internal.store.OrganizationRepository;
 import comms.shared.ApiException;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
@@ -60,7 +61,7 @@ public class MembershipService {
 
     @Transactional
     public MemberView changeRole(UserId caller, OrgId org, UserId target, MemberRole next) {
-        lockAndCheck(org, caller, Permission.ROLE_CHANGE);
+        lockAndCheck(org, caller, WorkspacePermission.ROLE_CHANGE);
         var row = memberships.findActive(org, target).orElseThrow(() -> new ApiException(MEMBER_NOT_FOUND));
         if (!MembershipRules.roleChange(row.role(), next, memberships.activeOwners(org)))
             return memberships.view(org, target);
@@ -72,35 +73,36 @@ public class MembershipService {
                 USER,
                 target.value(),
                 Map.of("from", row.role().name(), "to", next.name())));
-        events.publishEvent(new MemberRoleChanged(org, target, row.role(), next));
+        events.publishEvent(new MemberRoleChanged(new WorkspaceId(org.value()), target, row.role(), next));
         return memberships.view(org, target);
     }
 
     @Transactional
     public void remove(UserId caller, OrgId org, UserId target) {
-        lockAndCheck(org, caller, Permission.MEMBER_REMOVE);
+        lockAndCheck(org, caller, WorkspacePermission.MEMBER_REMOVE);
         var row = memberships.findActive(org, target).orElseThrow(() -> new ApiException(MEMBER_NOT_FOUND));
         MembershipRules.rejectSelfRemoval(caller, target);
-        if (row.role() != MemberRole.MEMBER) access.check(caller, org, Permission.ADMIN_REMOVE); // 403 for an Admin
+        if (row.role() != MemberRole.MEMBER)
+            access.check(caller, new WorkspaceId(org.value()), WorkspacePermission.ADMIN_REMOVE); // 403 for an Admin
         MembershipRules.requireRemainingOwner(row.role(), memberships.activeOwners(org));
         memberships.end(org, target, MemberStatus.REMOVED, caller);
         audit.append(new AuditEntry(MEMBER_REMOVED, org, caller, USER, target.value(), Map.of()));
-        events.publishEvent(new MemberRemoved(org, target, RemovalReason.REMOVED));
+        events.publishEvent(new MemberRemoved(new WorkspaceId(org.value()), target, RemovalReason.REMOVED));
     }
 
     @Transactional
     public void leave(UserId caller, OrgId org) {
-        lockAndCheck(org, caller, Permission.ORG_LEAVE);
+        lockAndCheck(org, caller, WorkspacePermission.WORKSPACE_LEAVE);
         var row = memberships.findActive(org, caller).orElseThrow(IllegalStateException::new);
         MembershipRules.requireRemainingOwner(row.role(), memberships.activeOwners(org));
         memberships.end(org, caller, MemberStatus.LEFT, caller);
         audit.append(new AuditEntry(MEMBER_LEFT, org, caller, USER, caller.value(), Map.of()));
-        events.publishEvent(new MemberRemoved(org, caller, RemovalReason.LEFT));
+        events.publishEvent(new MemberRemoved(new WorkspaceId(org.value()), caller, RemovalReason.LEFT));
     }
 
-    private void lockAndCheck(OrgId org, UserId caller, Permission permission) {
+    private void lockAndCheck(OrgId org, UserId caller, WorkspacePermission permission) {
         var locked = organizations.lock(org);
-        access.check(caller, org, permission);
+        access.check(caller, new WorkspaceId(org.value()), permission);
         locked.orElseThrow(IllegalStateException::new);
     }
 
@@ -121,13 +123,13 @@ public class MembershipService {
                 ? chooser.choose(org, user, requested)
                 : stored.get().username();
         memberships.upsertActive(org, user, role, username); // reuses an ended row: new joined_at, clears ended_*
-        events.publishEvent(new MemberJoined(org, user, role));
+        events.publishEvent(new MemberJoined(new WorkspaceId(org.value()), user, role));
         return true;
     }
 
     @Transactional
     public MemberName updateOwnNames(UserId caller, OrgId org, NameChanges changes) {
-        lockAndCheck(org, caller, Permission.OWN_NAMES_UPDATE); // §8.8 lock, then a fresh check
+        lockAndCheck(org, caller, WorkspacePermission.OWN_NAMES_UPDATE); // §8.8 lock, then a fresh check
         var current = memberships.storedNames(org, caller).orElseThrow(); // active row
         var next = changes.applyTo(current);
         if (next.equals(current)) return current; // no write, event or audit
@@ -136,7 +138,7 @@ public class MembershipService {
             throw new ApiException(OrganizationsErrorCode.USERNAME_TAKEN);
         memberships.updateNames(org, caller, next);
         if (renamed) audit.append(new AuditEntry(MEMBER_USERNAME_CHANGED, org, caller, USER, caller.value(), Map.of()));
-        events.publishEvent(new MemberNamesChanged(org, caller));
+        events.publishEvent(new MemberNamesChanged(new WorkspaceId(org.value()), caller));
         return next;
     }
 }

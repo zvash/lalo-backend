@@ -35,17 +35,18 @@ class MemberRemovalIT {
         rows.put(r.org, r.user, OWNER, ACTIVE);
         var admin = new OrgRequests(port);
         rows.put(r.org, admin.user, ADMIN, ACTIVE);
-        error(admin.remove(r.path, r.user), 403, "FORBIDDEN");
-        for (var caller : List.of(r, admin)) error(caller.remove(r.path, caller.user), 409, "CANNOT_REMOVE_SELF");
+        error(admin.remove(r.workspacePath, r.user), 403, "FORBIDDEN");
+        for (var caller : List.of(r, admin))
+            error(caller.remove(r.workspacePath, caller.user), 409, "CANNOT_REMOVE_SELF");
         assertThat(expect(r.get(r.path + "/audit-log"), 200).get("items")).isEmpty();
         for (var role : OrganizationRole.values()) {
             var user = new UserId(UUID.randomUUID());
             rows.put(r.org, user, role, ACTIVE);
-            if (role != MEMBER) error(admin.remove(r.path, user), 403, "FORBIDDEN");
-            expect(r.remove(r.path, user), 204);
-            error(r.remove(r.path, user), 404, "MEMBER_NOT_FOUND");
+            if (role != MEMBER) error(admin.remove(r.workspacePath, user), 403, "FORBIDDEN");
+            expect(r.remove(r.workspacePath, user), 204);
+            error(r.remove(r.workspacePath, user), 404, "MEMBER_NOT_FOUND");
         }
-        error(r.remove(r.path, new UserId(UUID.randomUUID())), 404, "MEMBER_NOT_FOUND");
+        error(r.remove(r.workspacePath, new UserId(UUID.randomUUID())), 404, "MEMBER_NOT_FOUND");
         assertThat(expect(r.get(r.path + "/audit-log"), 200).get("items")).hasSize(3);
     }
 
@@ -54,12 +55,12 @@ class MemberRemovalIT {
         rows.put(r.org, r.user, ADMIN, ACTIVE);
         var target = new OrgRequests(port);
         rows.put(r.org, target.user, MEMBER, ACTIVE);
-        expect(r.remove(r.path, target.user), 204);
+        expect(r.remove(r.workspacePath, target.user), 204);
         for (var response : List.of(
                 target.get(r.path),
-                target.get(r.path + "/members"),
+                target.get(r.workspacePath + "/members"),
                 target.patch(r.path, Map.of("name", "Test")),
-                target.leave(r.path))) error(response, 403, "NOT_A_MEMBER");
+                target.leave(r.workspacePath))) error(response, 403, "NOT_A_MEMBER");
         assertThat(expect(target.get("/v1/orgs"), 200).get("items")).isEmpty();
         assertThat(expect(target.get("/v1/me"), 200).get("memberships")).isEmpty();
         assertThat(expect(r.get(r.path + "/audit-log"), 200)

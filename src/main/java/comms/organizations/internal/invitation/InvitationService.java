@@ -83,9 +83,9 @@ public class InvitationService {
     public List<InviteItem> invite(UserId caller, OrgId org, List<String> raw, InvitationRole role) {
         var addresses = InvitationAddresses.normalize(raw);
         var locked = organizations.lock(org);
-        access.check(caller, org, Permission.MEMBER_INVITE);
+        access.check(caller, org, OrgPermission.MEMBER_INVITE);
         locked.orElseThrow();
-        if (role == InvitationRole.ADMIN) access.check(caller, org, Permission.ADMIN_INVITE);
+        if (role == InvitationRole.ADMIN) access.check(caller, org, OrgPermission.ADMIN_INVITE);
         if (membersRepo.activeCount(org) >= limits.maxMembers())
             throw new ApiException(OrganizationsErrorCode.MEMBER_LIMIT_REACHED);
         var members = invitations.activeMemberAddresses(org, addresses);
@@ -125,7 +125,7 @@ public class InvitationService {
 
     private StoredInvitation lockManaged(UserId caller, OrgId org, UUID id) {
         var locked = organizations.lock(org);
-        access.check(caller, org, Permission.INVITATION_MANAGE);
+        access.check(caller, org, OrgPermission.INVITATION_MANAGE);
         locked.orElseThrow();
         if (!invitations.lock(org, id)) throw InvitationRules.notFound();
         return invitations.stored(org, id).orElseThrow(InvitationRules::notFound);
@@ -134,7 +134,7 @@ public class InvitationService {
     @Transactional
     public InvitationView resend(UserId caller, OrgId org, UUID id) {
         var row = lockManaged(caller, org, id);
-        if (row.role() == InvitationRole.ADMIN) access.check(caller, org, Permission.ADMIN_INVITE);
+        if (row.role() == InvitationRole.ADMIN) access.check(caller, org, OrgPermission.ADMIN_INVITE);
         var at = invitations.databaseTime(org);
         InvitationRules.requireResendable(row, at);
         var view = invitations.restart(org, id, at);

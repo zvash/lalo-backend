@@ -4,7 +4,7 @@ import comms.search.internal.index.IndexKind;
 import comms.search.internal.index.IndexState;
 import comms.search.internal.index.RebuildStatus;
 import comms.shared.NotTenantScoped;
-import comms.shared.OrgId;
+import comms.shared.WorkspaceId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -14,7 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
-@NotTenantScoped(reason = "Index versions and rebuild progress cover every organization (TRD 7.2).")
+@NotTenantScoped(reason = "Index versions and rebuild progress cover every workspace (TRD 7.2).")
 public class IndexStateRepository {
     private static final String SELECT = """
             select index_name, current_version, rebuild_status, rebuild_cursor, updated_at
@@ -49,7 +49,7 @@ public class IndexStateRepository {
                 .single();
     }
 
-    public void update(IndexKind kind, int currentVersion, RebuildStatus status, @Nullable OrgId cursor) {
+    public void update(IndexKind kind, int currentVersion, RebuildStatus status, @Nullable WorkspaceId cursor) {
         jdbc.sql("""
                 update search.index_state
                    set current_version = ?, rebuild_status = ?, rebuild_cursor = ?, updated_at = clock_timestamp()
@@ -72,7 +72,7 @@ public class IndexStateRepository {
                 IndexKind.valueOf(rs.getString("index_name").toUpperCase(java.util.Locale.ROOT)),
                 rs.getInt("current_version"),
                 RebuildStatus.valueOf(rs.getString("rebuild_status")),
-                cursor == null ? null : new OrgId(cursor),
+                cursor == null ? null : new WorkspaceId(cursor),
                 rs.getTimestamp("updated_at").toInstant());
     }
 }

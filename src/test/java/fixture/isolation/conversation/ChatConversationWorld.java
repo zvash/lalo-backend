@@ -27,13 +27,13 @@ public final class ChatConversationWorld implements ConversationWorld {
         var posted = http().send(
                         OLIVIA,
                         "POST",
-                        "/v1/orgs/" + id + "/conversations/" + direct + "/messages",
+                        "/v1/workspaces/" + id + "/conversations/" + direct + "/messages",
                         Map.of("clientMessageId", UUID.randomUUID(), "text", text),
                         null)
                 .expect(201);
         messageId = UUID.fromString(posted.get("id").asString());
         for (var user : List.of(SARA, GUS)) world.join(OLIVIA, id, user, "MEMBER");
-        var base = "/v1/orgs/" + id + "/conversations/";
+        var base = "/v1/workspaces/" + id + "/conversations/";
         group = UUID.fromString(http().send(
                         OLIVIA,
                         "POST",
@@ -98,7 +98,7 @@ public final class ChatConversationWorld implements ConversationWorld {
     private Outsider rejoined;
 
     public ReplayScenario rejoin(Outsider role) {
-        var base = "/v1/orgs/" + org;
+        var base = "/v1/workspaces/" + org;
         var path = base + "/conversations/" + group + "/members";
         http().send(OLIVIA, "POST", path, Map.of("userIds", List.of(world.id(MEHMET))))
                 .expect(200);
@@ -174,7 +174,7 @@ public final class ChatConversationWorld implements ConversationWorld {
         var dm = world.direct(MEHMET, id, OLIVIA);
         var body = Map.of("clientMessageId", UUID.randomUUID(), "text", replayText);
         var key = UUID.randomUUID().toString();
-        var url = "/v1/orgs/" + id + "/conversations/groups";
+        var url = "/v1/workspaces/" + id + "/conversations/groups";
         var payload = Map.of("name", "Replay group", "memberIds", List.of(world.id(INES)));
         var created = new UUID[1];
         var addKey = UUID.randomUUID().toString();
@@ -186,7 +186,7 @@ public final class ChatConversationWorld implements ConversationWorld {
                         () -> http().send(
                                         INES,
                                         "POST",
-                                        "/v1/orgs/" + id + "/conversations/" + addGroup + "/members",
+                                        "/v1/workspaces/" + id + "/conversations/" + addGroup + "/members",
                                         Map.of("userIds", List.of(world.id(MEHMET))),
                                         addKey),
                         () -> {
@@ -213,11 +213,11 @@ public final class ChatConversationWorld implements ConversationWorld {
                         () -> http().send(
                                         MEHMET,
                                         "POST",
-                                        "/v1/orgs/" + id + "/conversations/" + dm + "/messages",
+                                        "/v1/workspaces/" + id + "/conversations/" + dm + "/messages",
                                         body,
                                         null),
                         () -> {
-                            http().send(OLIVIA, "DELETE", "/v1/orgs/" + id + "/members/" + world.id(MEHMET), null)
+                            http().send(OLIVIA, "DELETE", "/v1/workspaces/" + id + "/members/" + world.id(MEHMET), null)
                                     .expect(204);
                             world.state.drain();
                         },
@@ -237,12 +237,16 @@ public final class ChatConversationWorld implements ConversationWorld {
     }
 
     private void leave(UUID id, Actor actor) {
-        http().send(actor, "POST", "/v1/orgs/" + org + "/conversations/" + id + "/leave", null, null)
+        http().send(actor, "POST", "/v1/workspaces/" + org + "/conversations/" + id + "/leave", null, null)
                 .expect(204);
     }
 
     private void remove(UUID id, Actor target) {
-        http().send(OLIVIA, "DELETE", "/v1/orgs/" + org + "/conversations/" + id + "/members/" + world.id(target), null)
+        http().send(
+                        OLIVIA,
+                        "DELETE",
+                        "/v1/workspaces/" + org + "/conversations/" + id + "/members/" + world.id(target),
+                        null)
                 .expect(204);
     }
 }

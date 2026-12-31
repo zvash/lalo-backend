@@ -81,7 +81,7 @@ class InvitationAcceptIT {
         error(accept(r), 409, "INVITATION_ALREADY_USED");
         expect(accept(guest), 200);
         oneAudit();
-        expect(guest.leave(r.path), 204);
+        expect(guest.leave(r.workspacePath), 204);
         error(accept(guest), 409, "INVITATION_ALREADY_USED");
         offer("MEMBER");
         assertThat(expect(accept(guest), 200).get("role").asString()).isEqualTo("MEMBER");
@@ -182,7 +182,7 @@ class InvitationAcceptIT {
         }
         assertThat(expect(request(" ANA "), 200).get("username").asString()).isEqualTo("ana");
         for (String next : List.of("ana", "renamed")) {
-            expect(guest.leave(r.path), 204);
+            expect(guest.leave(r.workspacePath), 204);
             offer("MEMBER");
             assertThat(expect(request(next), 200).get("username").asString()).isEqualTo(next);
         }

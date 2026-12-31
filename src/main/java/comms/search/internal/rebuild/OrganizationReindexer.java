@@ -8,8 +8,8 @@ import comms.search.internal.index.IndexKind;
 import comms.search.internal.index.IndexWrite;
 import comms.search.internal.index.SearchIndex;
 import comms.search.internal.store.IndexStateRepository;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -45,84 +45,91 @@ public class OrganizationReindexer {
         this.batchSize = settings.batchSize();
     }
 
-    /** Visit every ACTIVE organization after the cursor. */
-    void organizations(@Nullable OrgId cursor, Consumer<OrgId> visitor) {
+    /** Visit every ACTIVE workspace after the cursor. */
+    void organizations(@Nullable WorkspaceId cursor, Consumer<WorkspaceId> visitor) {
         var after = cursor;
-        List<OrgId> page;
+        List<WorkspaceId> page;
         do {
-            page = directory.organizations(after, ORGANIZATIONS);
-            for (var org : page) visitor.accept(org);
+            page = directory.workspaces(after, ORGANIZATIONS);
+            for (var workspace : page) visitor.accept(workspace);
             if (!page.isEmpty()) after = page.getLast();
         } while (page.size() == ORGANIZATIONS);
     }
 
     /** Draw the version before the read: a higher version then never holds older data (Q3). */
-    public void member(OrgId org, UserId user, List<Integer> versions) {
+    public void member(WorkspaceId workspace, UserId user, List<Integer> versions) {
         long version = states.nextDocumentVersion();
         var change = directory
-                .findActive(org, user)
-                .map(member -> IndexWrite.put(org, member, version))
-                .orElseGet(() -> IndexWrite.remove(org, user, version));
+                .findActive(workspace, user)
+                .map(member -> IndexWrite.put(workspace, member, version))
+                .orElseGet(() -> IndexWrite.remove(workspace, user, version));
         index.write(IndexKind.MEMBERS, versions, List.of(change));
-        if (change.document() != null) checkOrganization(org, IndexKind.MEMBERS, versions);
+        if (change.document() != null) checkOrganization(workspace, IndexKind.MEMBERS, versions);
     }
 
     /** Returns the users that it wrote. */
-    Set<UserId> members(OrgId org, List<Integer> versions, Runnable heartbeat) {
+    Set<UserId> members(WorkspaceId workspace, List<Integer> versions, Runnable heartbeat) {
         long version = states.nextDocumentVersion();
         var written = new HashSet<UserId>();
         directory
-                .streamMembers(org)
+                .streamMembers(workspace)
                 .map(member -> {
                     written.add(member.userId());
-                    return IndexWrite.put(org, member, version);
+                    return IndexWrite.put(workspace, member, version);
                 })
                 .gather(Gatherers.windowFixed(batchSize))
                 .forEachOrdered(batch -> {
                     index.write(IndexKind.MEMBERS, versions, batch);
-                    checkOrganization(org, IndexKind.MEMBERS, versions);
+                    checkOrganization(workspace, IndexKind.MEMBERS, versions);
                     heartbeat.run();
                 });
         return written;
     }
 
-    void messages(OrgId org, @Nullable Instant from, @Nullable Instant to, List<Integer> versions, Runnable heartbeat) {
+    void messages(
+            WorkspaceId workspace,
+            @Nullable Instant from,
+            @Nullable Instant to,
+            List<Integer> versions,
+            Runnable heartbeat) {
         // Include tombstones on resume, even when the previous worker stopped after a bulk write.
-        messages.stream(org, from, to).gather(Gatherers.windowFixed(batchSize)).forEachOrdered(batch -> {
-            writeMessages(org, versions, batch);
-            heartbeat.run();
-        });
+        messages.stream(workspace, from, to)
+                .gather(Gatherers.windowFixed(batchSize))
+                .forEachOrdered(batch -> {
+                    writeMessages(workspace, versions, batch);
+                    heartbeat.run();
+                });
     }
 
     /** Live and bulk writes share the same check. A slow write can outlive an engine delete marker. */
-    public void writeMessages(OrgId org, List<Integer> versions, List<ExportedMessage> batch) {
-        if (!directory.isActiveOrganization(org)) return;
+    public void writeMessages(WorkspaceId workspace, List<Integer> versions, List<ExportedMessage> batch) {
+        if (!directory.isActiveWorkspace(workspace)) return;
         // A buffered page can already be stale. Never send text we know has been deleted.
         var candidates = batch.stream().filter(message -> !message.deleted()).toList();
         var deleted = new HashMap<UUID, ExportedMessage>();
-        for (var tombstone : messages.deleted(org, candidates)) deleted.put(tombstone.id(), tombstone);
+        for (var tombstone : messages.deleted(workspace, candidates)) deleted.put(tombstone.id(), tombstone);
         var changes = batch.stream()
-                .map(message -> IndexWrite.of(org, deleted.getOrDefault(message.id(), message)))
+                .map(message -> IndexWrite.of(workspace, deleted.getOrDefault(message.id(), message)))
                 .toList();
         index.write(IndexKind.MESSAGES, versions, changes);
         var live = candidates.stream()
                 .filter(message -> !deleted.containsKey(message.id()))
                 .toList();
         if (!live.isEmpty()) {
-            var removed = messages.deleted(org, live);
+            var removed = messages.deleted(workspace, live);
             if (!removed.isEmpty())
                 index.write(
                         IndexKind.MESSAGES,
                         versions,
                         removed.stream()
-                                .map(message -> IndexWrite.of(org, message))
+                                .map(message -> IndexWrite.of(workspace, message))
                                 .toList());
-            checkOrganization(org, IndexKind.MESSAGES, versions);
+            checkOrganization(workspace, IndexKind.MESSAGES, versions);
         }
     }
 
     /** A purge might have finished after the source read but before this write. */
-    private void checkOrganization(OrgId org, IndexKind kind, List<Integer> versions) {
-        if (!directory.isActiveOrganization(org)) index.purge(kind, versions, org);
+    private void checkOrganization(WorkspaceId workspace, IndexKind kind, List<Integer> versions) {
+        if (!directory.isActiveWorkspace(workspace)) index.purge(kind, versions, workspace);
     }
 }

@@ -7,6 +7,22 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
+@io.swagger.v3.oas.annotations.media.Schema(
+        requiredProperties = {
+            "createdAt",
+            "creatorId",
+            "id",
+            "kind",
+            "lastMessage",
+            "lastMessageAt",
+            "lastReadSeq",
+            "lastSeq",
+            "memberCount",
+            "name",
+            "otherUser",
+            "otherUserId",
+            "unreadCount"
+        })
 record ConversationResponse(
         UUID id,
         @Schema(types = {"string", "null"}) @Nullable String name,

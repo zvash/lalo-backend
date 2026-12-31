@@ -8,6 +8,7 @@ import comms.organizations.internal.organization.OrganizationView;
 import comms.shared.NotTenantScoped;
 import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -72,14 +73,14 @@ public class OrganizationRepository {
 
     @NotTenantScoped(
             reason = "The search rebuild and reconciliation visit every organization, one at a time (TRD 7.4).")
-    public List<OrgId> activeIds(@Nullable OrgId after, int limit) {
+    public List<WorkspaceId> activeIds(@Nullable WorkspaceId after, int limit) {
         var id = after == null ? null : after.value();
         return jdbc.sql("""
             select id from org.organization
             where status = 'ACTIVE' and (?::uuid is null or id > ?) order by id limit ?
             """)
                 .params(id, id, limit)
-                .query((rs, n) -> new OrgId(rs.getObject(1, UUID.class)))
+                .query((rs, n) -> new WorkspaceId(rs.getObject(1, UUID.class)))
                 .list();
     }
 

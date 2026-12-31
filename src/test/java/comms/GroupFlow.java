@@ -85,7 +85,14 @@ abstract class GroupFlow {
         var mehmet = tokens.get("mehmet");
         var ines = tokens.get("ines");
         var ahmed = tokens.get("ahmed");
-        var list = base + "/conversations";
+        var workspaceId = call(client, owner, HttpMethod.GET, "/v1/me/workspaces", null, false, 200)
+                .valueStream()
+                .filter(row -> row.get("slug").asString().equals("acme-design"))
+                .findFirst()
+                .orElseThrow()
+                .get("workspaceId");
+        var workspace = "/v1/workspaces/" + workspaceId.asString();
+        var list = workspace + "/conversations";
         try (var s = connect(port, sara);
                 var s2 = connect(port, sara);
                 var m = connect(port, mehmet);
@@ -260,13 +267,14 @@ abstract class GroupFlow {
                     201);
             for (var device : List.of(m, a)) device.next("message.created");
             long endTime = System.nanoTime() + 10_000_000_000L;
-            call(client, ahmed, HttpMethod.DELETE, base + "/members/" + ids.get("mehmet"), null, false, 204);
+            call(client, ahmed, HttpMethod.DELETE, workspace + "/members/" + ids.get("mehmet"), null, false, 204);
             assertThat(call(client, mehmet, HttpMethod.GET, base, null, false, 403)
                             .path("code")
                             .asString())
                     .isEqualTo("NOT_A_MEMBER");
-            assertThat(m.within("membership.removed", endTime).get("orgId")).isEqualTo(organization.get("id"));
-            system(a, "memberLeftOrganization");
+            assertThat(m.within("membership.removed", endTime).get("workspaceId"))
+                    .isEqualTo(workspaceId);
+            system(a, "memberLeftWorkspace");
             system(a, "creatorChanged");
             assertThat(a.next("conversation.updated").at("/data/creatorId").asString())
                     .isEqualTo(ids.get("ahmed"));

@@ -30,7 +30,7 @@ GET {{baseUrl}}/v1/orgs
 Authorization: Bearer {{inviteeToken}}
 
 ### Check active members as Olivia
-GET {{baseUrl}}/v1/orgs/{{orgId}}/members?status=ACTIVE
+GET {{baseUrl}}/v1/workspaces/{{workspaceId}}/members?status=ACTIVE
 Authorization: Bearer {{token}}
 
 ### Create a separate pending invitation. Copy items[0].invitationId to invitationId.

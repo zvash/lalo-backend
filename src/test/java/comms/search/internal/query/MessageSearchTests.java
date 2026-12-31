@@ -9,8 +9,8 @@ import comms.chat.MessageExport;
 import comms.organizations.MemberDirectory;
 import comms.shared.*;
 import comms.shared.ConversationId;
-import comms.shared.OrgId;
 import comms.shared.UserId;
+import comms.shared.WorkspaceId;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;
@@ -29,7 +29,7 @@ class MessageSearchTests {
     final MessageSearch search =
             new MessageSearch(access, queries, directory, export, new SearchPeople(directory), cursors, meters);
     final UserId user = new UserId(UUID.randomUUID());
-    final OrgId org = new OrgId(UUID.randomUUID());
+    final WorkspaceId org = new WorkspaceId(UUID.randomUUID());
     final ConversationId id = new ConversationId(UUID.randomUUID());
 
     MessageResults run(String text, UserId with, ConversationId filter) {

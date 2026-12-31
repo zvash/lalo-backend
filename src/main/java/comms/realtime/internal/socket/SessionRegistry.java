@@ -7,9 +7,9 @@ import comms.realtime.internal.envelope.Envelope;
 import comms.realtime.internal.fanout.ChannelFrame;
 import comms.realtime.internal.fanout.ChannelSubscriber;
 import comms.realtime.internal.fanout.MembershipFrame;
-import comms.shared.OrgId;
 import comms.shared.UserId;
 import comms.shared.UuidV7;
+import comms.shared.WorkspaceId;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
@@ -30,9 +30,9 @@ public final class SessionRegistry {
         final Set<RealtimeSession> sessions = new CopyOnWriteArraySet<>();
 
         // Identity tokens survive refreshes, but never a removal followed by a rejoin.
-        final Map<OrgId, Object> grants = new ConcurrentHashMap<>();
+        final Map<WorkspaceId, Object> grants = new ConcurrentHashMap<>();
         // Keep newer point reads until a full snapshot supersedes them.
-        final Map<OrgId, Long> points = new HashMap<>();
+        final Map<WorkspaceId, Long> points = new HashMap<>();
         volatile long snapshot;
         volatile long account;
         volatile boolean revoked;
@@ -170,10 +170,10 @@ public final class SessionRegistry {
                         local.unsubscribe = channels.subscribe(
                                 user, frame -> deliver(local, frame), change -> control(user, local, change));
                     long start = System.nanoTime();
-                    var current = directory.activeOrganizations(user);
+                    var current = directory.activeWorkspaces(user);
                     var payload = new Envelope.Ready(
                             settings.pingInterval().toMillis(),
-                            current.stream().map(OrgId::value).sorted().toList());
+                            current.stream().map(WorkspaceId::value).sorted().toList());
                     var frame = new TextMessage(json.writeValueAsBytes(
                             new Envelope<>("session.ready", ids.generateId(), null, clock.instant(), payload)));
                     if (!session.live()) break;
@@ -199,7 +199,7 @@ public final class SessionRegistry {
 
     // Never acquire the registration lock here. Subscription confirmation uses this same dispatch thread.
     private void deliver(LocalUser local, ChannelFrame frame) {
-        var generation = local.grants.get(frame.orgId());
+        var generation = local.grants.get(frame.workspaceId());
         if (generation == null || !local.valid(System.nanoTime())) {
             meters.counter("comms.realtime.dropped", "reason", "organization").increment();
             return;
@@ -208,7 +208,7 @@ public final class SessionRegistry {
             session.enqueue(
                     frame.payload(),
                     frame,
-                    () -> local.valid(System.nanoTime()) && local.grants.get(frame.orgId()) == generation,
+                    () -> local.valid(System.nanoTime()) && local.grants.get(frame.workspaceId()) == generation,
                     null);
     }
 
@@ -216,15 +216,15 @@ public final class SessionRegistry {
         Thread.startVirtualThread(() -> {
             controls.acquireUninterruptibly();
             try {
-                var org = new OrgId(change.orgId());
+                var workspace = new WorkspaceId(change.workspaceId());
                 long start = System.nanoTime();
-                boolean active = directory.isActiveMember(org, user);
+                boolean active = directory.isActiveMember(workspace, user);
                 synchronized (local) {
                     if (!local.valid(System.nanoTime())
                             || start - local.snapshot <= 0
-                            || start - local.points.getOrDefault(org, local.snapshot) <= 0) return;
-                    local.points.put(org, start);
-                    update(local, org, active, change.reason() == null ? null : change);
+                            || start - local.points.getOrDefault(workspace, local.snapshot) <= 0) return;
+                    local.points.put(workspace, start);
+                    update(local, workspace, active, change.reason() == null ? null : change);
                 }
             } catch (RuntimeException failure) {
                 unavailable.increment();
@@ -234,13 +234,13 @@ public final class SessionRegistry {
         });
     }
 
-    private void apply(LocalUser local, long start, Set<OrgId> current) {
+    private void apply(LocalUser local, long start, Set<WorkspaceId> current) {
         if (local.admitted && start - local.snapshot <= 0) return;
         var all = new HashSet<>(local.grants.keySet());
         all.addAll(current);
-        for (var org : all) {
-            if (start - local.points.getOrDefault(org, start) < 0) continue;
-            update(local, org, current.contains(org), null);
+        for (var workspace : all) {
+            if (start - local.points.getOrDefault(workspace, start) < 0) continue;
+            update(local, workspace, current.contains(workspace), null);
         }
         local.points.values().removeIf(t -> start - t >= 0);
         local.snapshot = start;
@@ -248,16 +248,16 @@ public final class SessionRegistry {
 
     private record Exit(String reason) {}
 
-    private void update(LocalUser local, OrgId org, boolean active, MembershipFrame change) {
+    private void update(LocalUser local, WorkspaceId workspace, boolean active, MembershipFrame change) {
         if (active) {
-            local.grants.computeIfAbsent(org, key -> new Object());
+            local.grants.computeIfAbsent(workspace, key -> new Object());
             return;
         }
-        if (local.grants.remove(org) == null) return;
+        if (local.grants.remove(workspace) == null) return;
         var event = new Envelope<>(
                 "membership.removed",
                 change == null ? ids.generateId() : change.eventId(),
-                org.value(),
+                workspace.value(),
                 change == null ? clock.instant() : change.occurredAt(),
                 new Exit(change == null ? null : change.reason()));
         var frame = new TextMessage(json.writeValueAsBytes(event));
@@ -298,7 +298,7 @@ public final class SessionRegistry {
                             var active = accounts.active(batch);
                             for (var id : batch) accountResult(pending.get(id), start, active.contains(id));
                         } else {
-                            var result = directory.activeOrganizations(batch);
+                            var result = directory.activeWorkspaces(batch);
                             meters.timer("comms.realtime.membership.query")
                                     .record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
                             meters.summary("comms.realtime.membership.rows")

@@ -59,7 +59,12 @@ class OrganizationEventsModuleIT {
                 .toArriveAndVerify(e -> {
                     assertThat(e.role()).isEqualTo(MemberRole.OWNER);
                     assertThat(events.ofType(OrganizationCreated.class))
-                            .containsExactly(new OrganizationCreated(e.orgId(), owner));
+                            .containsExactly(new OrganizationCreated(
+                                    new OrgId(jdbc.sql("select id from org.organization where slug=?")
+                                            .param(request.slug())
+                                            .query(UUID.class)
+                                            .single()),
+                                    owner));
                 });
         assertThatThrownBy(() -> organizations.create(owner, request)).hasMessage("SLUG_TAKEN");
         assertThat(events.ofType(MemberJoined.class)).hasSize(1);
@@ -136,7 +141,8 @@ class OrganizationEventsModuleIT {
                 .matching(e -> e.userId().equals(user))
                 .toArrive();
         invites.accept(me, token, null);
-        assertThat(events.ofType(MemberJoined.class)).containsExactly(new MemberJoined(org, user, MemberRole.ADMIN));
+        assertThat(events.ofType(MemberJoined.class))
+                .containsExactly(new MemberJoined(new comms.shared.WorkspaceId(org.value()), user, MemberRole.ADMIN));
     }
 
     @Test
@@ -168,7 +174,9 @@ class OrganizationEventsModuleIT {
         seed();
         scenario.stimulate(() -> memberships.remove(owner, org, member))
                 .andWaitForEventOfType(MemberRemoved.class)
-                .toArriveAndVerify(e -> assertThat(e).isEqualTo(new MemberRemoved(org, member, RemovalReason.REMOVED)));
+                .toArriveAndVerify(e -> assertThat(e)
+                        .isEqualTo(new MemberRemoved(
+                                new comms.shared.WorkspaceId(org.value()), member, RemovalReason.REMOVED)));
     }
 
     @Test
@@ -176,7 +184,9 @@ class OrganizationEventsModuleIT {
         seed();
         scenario.stimulate(() -> memberships.leave(member, org))
                 .andWaitForEventOfType(MemberRemoved.class)
-                .toArriveAndVerify(e -> assertThat(e).isEqualTo(new MemberRemoved(org, member, RemovalReason.LEFT)));
+                .toArriveAndVerify(e -> assertThat(e)
+                        .isEqualTo(new MemberRemoved(
+                                new comms.shared.WorkspaceId(org.value()), member, RemovalReason.LEFT)));
     }
 
     @Test
@@ -185,7 +195,11 @@ class OrganizationEventsModuleIT {
         scenario.stimulate(() -> memberships.changeRole(owner, org, member, MemberRole.ADMIN))
                 .andWaitForEventOfType(MemberRoleChanged.class)
                 .toArriveAndVerify(e -> assertThat(e)
-                        .isEqualTo(new MemberRoleChanged(org, member, MemberRole.MEMBER, MemberRole.ADMIN)));
+                        .isEqualTo(new MemberRoleChanged(
+                                new comms.shared.WorkspaceId(org.value()),
+                                member,
+                                MemberRole.MEMBER,
+                                MemberRole.ADMIN)));
     }
 
     @Test
@@ -254,9 +268,9 @@ class OrganizationEventsModuleIT {
                 .isTrue();
         assertThat(events.ofType(MemberJoined.class))
                 .containsExactly(
-                        new MemberJoined(org, third, MemberRole.ADMIN),
-                        new MemberJoined(org, fourth, MemberRole.ADMIN),
-                        new MemberJoined(org, member, MemberRole.ADMIN));
+                        new MemberJoined(new comms.shared.WorkspaceId(org.value()), third, MemberRole.ADMIN),
+                        new MemberJoined(new comms.shared.WorkspaceId(org.value()), fourth, MemberRole.ADMIN),
+                        new MemberJoined(new comms.shared.WorkspaceId(org.value()), member, MemberRole.ADMIN));
     }
 
     @org.junit.jupiter.api.RepeatedTest(10)
@@ -318,10 +332,12 @@ class OrganizationEventsModuleIT {
         var changes = new comms.organizations.internal.membership.NameChanges("new.name", "New Name");
         scenario.stimulate(() -> memberships.updateOwnNames(owner, org, changes))
                 .andWaitForEventOfType(MemberNamesChanged.class)
-                .toArriveAndVerify(e -> assertThat(e).isEqualTo(new MemberNamesChanged(org, owner)));
+                .toArriveAndVerify(e -> assertThat(e)
+                        .isEqualTo(new MemberNamesChanged(new comms.shared.WorkspaceId(org.value()), owner)));
         memberships.updateOwnNames(owner, org, changes);
         assertThatThrownBy(() -> memberships.updateOwnNames(member, org, changes))
                 .hasMessage("USERNAME_TAKEN");
-        assertThat(events.ofType(MemberNamesChanged.class)).containsExactly(new MemberNamesChanged(org, owner));
+        assertThat(events.ofType(MemberNamesChanged.class))
+                .containsExactly(new MemberNamesChanged(new comms.shared.WorkspaceId(org.value()), owner));
     }
 }

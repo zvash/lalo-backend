@@ -1,6 +1,8 @@
 package fixture.identity;
 
+import comms.identity.OrgPermission;
 import comms.identity.Permission;
+import comms.identity.WorkspacePermission;
 import comms.identity.spi.MembershipStatus;
 import comms.identity.spi.OrganizationRole;
 import comms.shared.OrgId;
@@ -28,28 +30,29 @@ public final class PermissionMatrix {
 
     public static List<Row> rows() {
         return List.of(
-                new Row("Read organization name and member list", Permission.ORG_READ, true, true),
-                new Row("Change organization name and description", Permission.ORG_UPDATE, true, false),
-                new Row("Change organization slug", Permission.ORG_UPDATE_SLUG, false, false),
-                new Row("Delete organization", Permission.ORG_DELETE, false, false),
-                new Row("Invite a Member", Permission.MEMBER_INVITE, true, false),
-                new Row("Invite an Admin", Permission.ADMIN_INVITE, false, false),
-                new Row("Revoke or resend an invitation", Permission.INVITATION_MANAGE, true, false),
-                new Row("Add a member directly (verified domain)", Permission.MEMBER_ADD_DIRECT, true, false),
-                new Row("Change a role (Member ↔ Admin)", Permission.ROLE_CHANGE, false, false),
-                new Row("Make a member an Owner", Permission.ROLE_CHANGE, false, false),
-                new Row("Remove a Member", Permission.MEMBER_REMOVE, true, false),
-                new Row("Remove an Admin or an Owner", Permission.ADMIN_REMOVE, false, false),
-                new Row("Change own names", Permission.OWN_NAMES_UPDATE, true, true),
-                new Row("Leave the organization", Permission.ORG_LEAVE, true, true),
-                new Row("Read the security audit log", Permission.AUDIT_READ, true, false),
-                new Row("Start a DM, create a group and send messages", Permission.CHAT_USE, true, true),
-                new Row("Edit or delete a message", Permission.CHAT_USE, true, true),
-                new Row("Read messages of a DM", Permission.CHAT_USE, true, true),
-                new Row("Read messages of a group", Permission.CHAT_USE, true, true),
-                new Row("Search members", Permission.SEARCH_USE, true, true),
-                new Row("Search messages", Permission.SEARCH_USE, true, true),
-                new Row("Read member details", Permission.MEMBER_DETAILS_READ, true, false));
+                new Row("Read organization name", OrgPermission.ORG_READ, true, true),
+                new Row("Read member list", WorkspacePermission.WORKSPACE_READ, true, true),
+                new Row("Change organization name and description", OrgPermission.ORG_UPDATE, true, false),
+                new Row("Change organization slug", OrgPermission.ORG_UPDATE_SLUG, false, false),
+                new Row("Delete organization", OrgPermission.ORG_DELETE, false, false),
+                new Row("Invite a Member", OrgPermission.MEMBER_INVITE, true, false),
+                new Row("Invite an Admin", OrgPermission.ADMIN_INVITE, false, false),
+                new Row("Revoke or resend an invitation", OrgPermission.INVITATION_MANAGE, true, false),
+                new Row("Add a member directly (verified domain)", OrgPermission.MEMBER_ADD_DIRECT, true, false),
+                new Row("Change a role (Member ↔ Admin)", WorkspacePermission.ROLE_CHANGE, false, false),
+                new Row("Make a member an Owner", WorkspacePermission.ROLE_CHANGE, false, false),
+                new Row("Remove a Member", WorkspacePermission.MEMBER_REMOVE, true, false),
+                new Row("Remove an Admin or an Owner", WorkspacePermission.ADMIN_REMOVE, false, false),
+                new Row("Change own names", WorkspacePermission.OWN_NAMES_UPDATE, true, true),
+                new Row("Leave the workspace", WorkspacePermission.WORKSPACE_LEAVE, true, true),
+                new Row("Read the security audit log", OrgPermission.AUDIT_READ, true, false),
+                new Row("Start a DM, create a group and send messages", WorkspacePermission.CHAT_USE, true, true),
+                new Row("Edit or delete a message", WorkspacePermission.CHAT_USE, true, true),
+                new Row("Read messages of a DM", WorkspacePermission.CHAT_USE, true, true),
+                new Row("Read messages of a group", WorkspacePermission.CHAT_USE, true, true),
+                new Row("Search members", WorkspacePermission.SEARCH_USE, true, true),
+                new Row("Search messages", WorkspacePermission.SEARCH_USE, true, true),
+                new Row("Read member details", WorkspacePermission.MEMBER_DETAILS_READ, true, false));
     }
 
     public enum Caller {
@@ -90,8 +93,14 @@ public final class PermissionMatrix {
         }
     }
 
+    public static Permission[] permissions() {
+        return Stream.concat(Arrays.stream(OrgPermission.values()), Arrays.stream(WorkspacePermission.values()))
+                .toArray(Permission[]::new);
+    }
+
     public static Stream<Arguments> cases() {
         return Arrays.stream(Caller.values())
-                .flatMap(c -> Arrays.stream(Permission.values()).map(p -> Arguments.of(c, p)));
+                .flatMap(c -> Arrays.stream(fixture.identity.PermissionMatrix.permissions())
+                        .map(p -> Arguments.of(c, p)));
     }
 }

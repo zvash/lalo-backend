@@ -8,7 +8,7 @@ import static org.awaitility.Awaitility.await;
 
 import comms.chat.internal.conversation.DirectConversationService;
 import comms.chat.internal.store.ConversationRepository;
-import comms.chat.internal.store.OrgScope;
+import comms.chat.internal.store.WorkspaceScope;
 import comms.shared.*;
 import fixture.chat.*;
 import fixture.db.OwnerJdbc;
@@ -54,14 +54,14 @@ class DirectConversationIT {
 
     JdbcClient owner;
     ChatRequests a, b;
-    OrgId org;
+    WorkspaceId org;
 
     @BeforeEach
     void setup(@Autowired PostgreSQLContainer db) {
         owner = new OwnerJdbc(db).client();
         a = new ChatRequests(port);
         b = new ChatRequests(port);
-        org = a.org;
+        org = a.workspace;
         rows.put(org, new UserId(UUID.randomUUID()), OWNER, ACTIVE);
         rows.put(org, a.user, MEMBER, ACTIVE);
         rows.put(org, b.user, MEMBER, ACTIVE);
@@ -81,13 +81,13 @@ class DirectConversationIT {
     }
 
     private void stored(int count) {
-        assertThat(owner.sql("select count(*) from chat.conversation where org_id=?")
+        assertThat(owner.sql("select count(*) from chat.conversation where workspace_id=?")
                         .param(org.value())
                         .query(Integer.class)
                         .single())
                 .isEqualTo(count);
         assertThat(owner.sql(
-                                "select user_id from chat.conversation_member where org_id=? and role='MEMBER' and status='ACTIVE' and last_read_seq=0 and joined_seq=0")
+                                "select user_id from chat.conversation_member where workspace_id=? and role='MEMBER' and status='ACTIVE' and last_read_seq=0 and joined_seq=0")
                         .param(org.value())
                         .query(UUID.class)
                         .list())
@@ -134,10 +134,10 @@ class DirectConversationIT {
                 .isEqualTo(a.user.value().toString());
         assertThat(body(b.get(location), 200)).isEqualTo(reverse);
         stored(1);
-        owner.sql("update chat.conversation set last_seq=2,last_message_at=now() where org_id=?")
+        owner.sql("update chat.conversation set last_seq=2,last_message_at=now() where workspace_id=?")
                 .param(org.value())
                 .update();
-        owner.sql("update chat.conversation_member set last_read_seq=2 where org_id=? and user_id=?")
+        owner.sql("update chat.conversation_member set last_read_seq=2 where workspace_id=? and user_id=?")
                 .params(org.value(), a.user.value())
                 .update();
         assertThat(body(a.get(location), 200).get("lastReadSeq").asLong()).isEqualTo(2);
@@ -179,7 +179,7 @@ class DirectConversationIT {
         var removed = new UserId(UUID.randomUUID());
         rows.put(org, removed, MEMBER, REMOVED);
         var foreign = new UserId(UUID.randomUUID());
-        rows.put(b.org, foreign, MEMBER, ACTIVE);
+        rows.put(b.workspace, foreign, MEMBER, ACTIVE);
         var unknown = a.direct(org, new UserId(UUID.randomUUID()));
         var reference = problem(unknown, 422, "NOT_ACTIVE_MEMBERS");
         assertThat(reference.propertyNames()).containsExactlyInAnyOrder("code", "status", "title", "type");
@@ -223,8 +223,8 @@ class DirectConversationIT {
             assertThat(problem(outsider.get(path(org) + id), 404, "CONVERSATION_NOT_FOUND"))
                     .isEqualTo(missing);
         }
-        rows.put(b.org, a.user, OWNER, ACTIVE);
-        problem(a.get(path(b.org) + id), 404, "CONVERSATION_NOT_FOUND");
+        rows.put(b.workspace, a.user, OWNER, ACTIVE);
+        problem(a.get(path(b.workspace) + id), 404, "CONVERSATION_NOT_FOUND");
         rows.put(org, a.user, MEMBER, LEFT);
         problem(a.get(path(org) + id), 403, "NOT_A_MEMBER");
         problem(a.get(path(org) + "bad"), 403, "NOT_A_MEMBER");
@@ -260,8 +260,8 @@ class DirectConversationIT {
     }
 
     @Test
-    void waitingInsertWinsAfterRollback(@Autowired OrgScope scope, @Autowired ConversationRepository conversations)
-            throws Exception {
+    void waitingInsertWinsAfterRollback(
+            @Autowired WorkspaceScope scope, @Autowired ConversationRepository conversations) throws Exception {
         var aborted = new ConversationId(UUID.randomUUID());
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var waiting = tx.execute(t -> {
@@ -287,7 +287,7 @@ class DirectConversationIT {
                 assertThat(service.openDirect(org, a.user, b.user).created()).isTrue();
                 var leave = pool.submit(() -> b.client
                         .post()
-                        .uri("/v1/orgs/" + org.value() + "/leave")
+                        .uri("/v1/workspaces/" + org.value() + "/leave")
                         .headers(h -> h.setBearerAuth(b.token))
                         .retrieve()
                         .toBodilessEntity());

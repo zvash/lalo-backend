@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 class OwnNamesRateLimitIT extends JoinNameFixture {
     @Test
     void charges() {
-        String path = r.path + "/members/me";
+        String path = r.workspacePath + "/members/me";
         rows.put(r.org, r.user, OWNER, LEFT);
         error(r.patch(path, Map.of()), 403, "NOT_A_MEMBER");
         rows.put(r.org, r.user, OWNER, ACTIVE);
