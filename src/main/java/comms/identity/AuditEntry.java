@@ -16,7 +16,19 @@ public record AuditEntry(
         @Nullable UserId actorUserId,
         @Nullable AuditTargetType targetType,
         @Nullable UUID targetId,
-        Map<String, String> details) {
+        Map<String, String> details,
+        List<WorkspaceId> exitedWorkspaces) {
+    public AuditEntry(
+            AuditAction action,
+            @Nullable OrgId orgId,
+            @Nullable WorkspaceId workspaceId,
+            @Nullable UserId actor,
+            @Nullable AuditTargetType type,
+            @Nullable UUID id,
+            Map<String, String> details) {
+        this(action, orgId, workspaceId, actor, type, id, details, List.of());
+    }
+
     public AuditEntry(
             AuditAction action,
             @Nullable OrgId orgId,
@@ -28,6 +40,12 @@ public record AuditEntry(
     }
 
     public AuditEntry {
+        exitedWorkspaces = List.copyOf(exitedWorkspaces);
+        if (!exitedWorkspaces.isEmpty()
+                && (workspaceId != null
+                        || (action != AuditAction.MEMBER_LEFT && action != AuditAction.MEMBER_REMOVED)
+                        || new HashSet<>(exitedWorkspaces).size() != exitedWorkspaces.size()))
+            throw new IllegalArgumentException("Only organization exits can list workspaces.");
         if (workspaceId != null
                 && (orgId == null
                         || !Set.of(

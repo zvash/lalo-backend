@@ -8,16 +8,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.*;
 
 @Component
-class OrganizationExitListener {
-    private final OrganizationExits exits;
+class WorkspaceExitListener {
+    private final WorkspaceExits exits;
 
-    OrganizationExitListener(OrganizationExits exits) {
+    WorkspaceExitListener(WorkspaceExits exits) {
         this.exits = exits;
     }
 
     /** REMOVED, LEFT and ACCOUNT_DELETED alike (TRD 8.8 step 5). DMs never change (CHT-12). */
     @Async("listenerExecutor")
-    @ApplicationModuleListener(id = "chat.organization-exit")
+    @ApplicationModuleListener(id = "chat.workspace-exit")
     void on(MemberRemoved event) {
         exits.run(event);
     }

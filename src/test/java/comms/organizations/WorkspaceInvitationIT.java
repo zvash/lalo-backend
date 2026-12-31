@@ -2,6 +2,7 @@ package comms.organizations;
 
 import static comms.organizations.internal.invitation.InvitationRole.*;
 import static org.assertj.core.api.Assertions.*;
+import static org.awaitility.Awaitility.await;
 
 import comms.identity.*;
 import comms.identity.spi.*;
@@ -48,6 +49,14 @@ class WorkspaceInvitationIT {
         second = spaces.create(owner, org, "More", null, "taken");
     }
 
+    @Autowired
+    fixture.mail.ControlledMailSender sender;
+
+    String delivered(UUID id) {
+        await().until(() -> sender.text(email) != null && offers.hash(id) != null);
+        return fixture.mail.Mailbox.tokenIn(sender.text(email));
+    }
+
     UUID invite() {
         var admin = new WorkspaceOffer(second, ADMIN);
         var offer = invitations
@@ -60,7 +69,7 @@ class WorkspaceInvitationIT {
     @Test
     void allOrNothing() {
         var id = invite();
-        var token = offers.issue(org, id, 1).orElseThrow().url().getFragment();
+        var token = delivered(id);
         assertThatThrownBy(() -> invitations.accept(me, token, "taken"))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.getMessage()).isEqualTo("HANDLE_TAKEN");
@@ -78,7 +87,7 @@ class WorkspaceInvitationIT {
     void existingMemberKeepsRoles() {
         rows.put(org, guest, OrganizationRole.ADMIN, MembershipStatus.ACTIVE);
         var id = invite();
-        var token = offers.issue(org, id, 1).orElseThrow().url().getFragment();
+        var token = delivered(id);
         assertThat(invitations.accept(me, token, null).role()).isEqualTo(MemberRole.ADMIN);
         assertThat(directory.findActive(first, guest).orElseThrow().role()).isEqualTo(MemberRole.ADMIN);
         assertThat(directory.activeWorkspaces(guest)).hasSize(2);
@@ -100,7 +109,7 @@ class WorkspaceInvitationIT {
     @Test
     void deletedTargets() {
         var id = invite();
-        var token = offers.issue(org, id, 1).orElseThrow().url().getFragment();
+        var token = delivered(id);
         rows.jdbc()
                 .sql("update org.workspace set status='DELETING' where org_id=?")
                 .param(org.value())

@@ -45,7 +45,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestClassOrder(ClassOrderer.OrderAnnotation.class)
 @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
-        types = comms.chat.internal.group.OrganizationExits.class)
+        types = comms.chat.internal.group.WorkspaceExits.class)
 class IsolationSuitesIT {
     // Nested classes inherit @DirtiesContext and would close the shared database after the first suite.
     public static class CloseAfterBoth implements TestExecutionListener {

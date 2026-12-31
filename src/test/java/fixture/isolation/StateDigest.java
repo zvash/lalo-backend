@@ -28,7 +28,7 @@ public final class StateDigest {
         if (holding) {
             await().atMost(Duration.ofSeconds(15))
                     .until(() -> db.sql("""
-    select count(*)=1 and bool_and(listener_id='chat.organization-exit' and status='FAILED')
+    select count(*)=1 and bool_and(listener_id='chat.workspace-exit' and status='FAILED')
     from modulith.event_publication where completion_date is null
     """).query(Boolean.class).single());
             return;

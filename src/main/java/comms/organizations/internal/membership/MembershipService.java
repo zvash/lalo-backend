@@ -23,6 +23,7 @@ public class MembershipService {
     private final MembershipRepository memberships;
     private final OrganizationMemberService members;
     private final WorkspaceService spaces;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private final AccessPolicy access;
 
     MembershipService(
@@ -32,6 +33,7 @@ public class MembershipService {
             MembershipRepository memberships,
             OrganizationMemberService members,
             WorkspaceService spaces,
+            org.springframework.context.ApplicationEventPublisher events,
             AccessPolicy access) {
         this.organizations = organizations;
         this.workspaces = workspaces;
@@ -39,6 +41,7 @@ public class MembershipService {
         this.memberships = memberships;
         this.members = members;
         this.spaces = spaces;
+        this.events = events;
         this.access = access;
     }
 
@@ -80,7 +83,9 @@ public class MembershipService {
         var ws = workspaces.first(org);
         locks.lock(ws).orElseThrow();
         members.activate(org, user, role);
-        return spaces.activate(org, ws, user, role, wanted);
+        if (!spaces.activate(org, ws, user, role, wanted)) return false;
+        events.publishEvent(new MemberJoined(ws, user, role));
+        return true;
     }
 
     public MemberName updateOwnNames(UserId caller, WorkspaceId ws, NameChanges changes) {

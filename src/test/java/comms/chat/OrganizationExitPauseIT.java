@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 @org.springframework.context.annotation.Import(ExitCleanupHold.class)
 @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
-        types = comms.chat.internal.group.OrganizationExits.class)
+        types = comms.chat.internal.group.WorkspaceExits.class)
 class OrganizationExitPauseIT extends GroupFixture {
     @org.springframework.beans.factory.annotation.Autowired
     ExitCleanupHold hold;

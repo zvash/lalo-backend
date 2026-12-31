@@ -3,12 +3,12 @@ package comms.chat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.*;
 
-import comms.chat.internal.group.OrganizationExits;
+import comms.chat.internal.group.WorkspaceExits;
 import org.springframework.modulith.events.*;
 import org.springframework.modulith.events.core.EventPublicationRepository;
 
 public record ExitCleanupHold(
-        OrganizationExits exits, FailedEventPublications failed, EventPublicationRepository publications) {
+        WorkspaceExits exits, FailedEventPublications failed, EventPublicationRepository publications) {
     public ExitCleanupHold {
         exits = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(exits);
     }

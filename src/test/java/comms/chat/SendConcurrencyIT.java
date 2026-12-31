@@ -17,7 +17,7 @@ import org.springframework.http.ResponseEntity;
 
 @org.springframework.context.annotation.Import(ExitCleanupHold.class)
 @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
-        types = comms.chat.internal.group.OrganizationExits.class)
+        types = comms.chat.internal.group.WorkspaceExits.class)
 class SendConcurrencyIT extends HighQuotaSendFixture {
     @org.springframework.beans.factory.annotation.Autowired
     ExitCleanupHold hold;

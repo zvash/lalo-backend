@@ -111,7 +111,7 @@ values (?,?,'Ana','UTC','en')
         assertThat(r.post(r.base + "/audit", UUID.randomUUID()).getStatusCode().value())
                 .isEqualTo(204);
         assertThat(jdbc.sql(
-                                "select actor_user_id=target_id and details='{}' and source_event_id is null from iam.security_audit_log where org_id=?")
+                                "select actor_user_id=target_id and details=jsonb_build_object('workspaceIds',jsonb_build_array()) and source_event_id is null from iam.security_audit_log where org_id=?")
                         .param(r.org.value())
                         .query(Boolean.class)
                         .single())

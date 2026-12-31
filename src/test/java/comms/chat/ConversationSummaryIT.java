@@ -30,7 +30,7 @@ class ConversationSummaryIT extends SendFixture {
                         .query(Boolean.class)
                         .single());
                 jdbc.sql(
-                                "update org.membership set status='LEFT',ended_at=now(),ended_by=user_id,nickname='Changed' where org_id=? and user_id=?")
+                                "update org.workspace_member set status='LEFT',ended_at=now(),ended_by=user_id,display_name='Changed' where workspace_id=? and user_id=?")
                         .params(org.value(), b.user.value())
                         .update();
                 return response;

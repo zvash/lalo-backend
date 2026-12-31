@@ -80,13 +80,12 @@ public class InvitationService {
         if (active.isEmpty()) throw new ApiException(OrganizationsErrorCode.INVITATION_EXPIRED);
         if (username != null) Usernames.require(username);
         members.activate(org, me.userId(), MemberRole.valueOf(row.role().name()));
-        for (var offer : active)
-            spaces.activate(
-                    org,
-                    offer.workspaceId(),
-                    me.userId(),
-                    MemberRole.valueOf(offer.role().name()),
-                    username);
+        var joined = new ArrayList<MemberJoined>();
+        for (var offer : active) {
+            var role = MemberRole.valueOf(offer.role().name());
+            if (spaces.activate(org, offer.workspaceId(), me.userId(), role, username))
+                joined.add(new MemberJoined(offer.workspaceId(), me.userId(), role));
+        }
         invitations.markAccepted(org, row.id(), me.userId());
         audit.append(new AuditEntry(
                 AuditAction.INVITATION_ACCEPTED,
@@ -95,6 +94,7 @@ public class InvitationService {
                 AuditTargetType.INVITATION,
                 row.id(),
                 Map.of("role", row.role().name())));
+        joined.forEach(events::publishEvent);
         return organizations.view(org, me.userId()).orElseThrow();
     }
 

@@ -90,11 +90,13 @@ public class OrganizationMemberService {
         var ids = locks.all(org);
         memberships.end(org, target, status, actor);
         boolean left = status == MemberStatus.LEFT;
-        audit.append(new AuditEntry(left ? MEMBER_LEFT : MEMBER_REMOVED, org, actor, USER, target.value(), Map.of()));
-        for (var ws : ids) {
-            if (memberships.end(ws, target, status, actor))
-                events.publishEvent(new MemberRemoved(ws, target, left ? RemovalReason.LEFT : RemovalReason.REMOVED));
-        }
+        var ended = ids.stream()
+                .filter(ws -> memberships.end(ws, target, status, actor))
+                .toList();
+        audit.append(new AuditEntry(
+                left ? MEMBER_LEFT : MEMBER_REMOVED, org, null, actor, USER, target.value(), Map.of(), ended));
+        var reason = left ? RemovalReason.LEFT_ORGANIZATION : RemovalReason.REMOVED_FROM_ORGANIZATION;
+        ended.forEach(ws -> events.publishEvent(new MemberRemoved(ws, target, reason)));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

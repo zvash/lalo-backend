@@ -39,7 +39,7 @@ class OrganizationExitModuleIT {
     GroupService groups;
 
     @Autowired
-    OrganizationExits exits;
+    WorkspaceExits exits;
 
     @Autowired
     TransactionTemplate tx;

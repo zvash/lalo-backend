@@ -79,6 +79,7 @@ public class WorkspaceService {
         audit.append(new AuditEntry(WORKSPACE_CREATED, org, ws, caller, WORKSPACE, ws.value(), Map.of()));
         events.publishEvent(new WorkspaceCreated(ws, caller));
         activate(org, ws, caller, MemberRole.ADMIN, username);
+        events.publishEvent(new MemberJoined(ws, caller, MemberRole.ADMIN));
         return ws;
     }
 
@@ -127,6 +128,7 @@ public class WorkspaceService {
         access.check(caller, org, OrgPermission.ORG_UPDATE);
         if (!activate(org, ws, caller, MemberRole.MEMBER, wanted)) return false;
         audit.append(new AuditEntry(WORKSPACE_JOINED_BY_ADMIN, org, ws, caller, USER, caller.value(), Map.of()));
+        events.publishEvent(new MemberJoined(ws, caller, MemberRole.MEMBER));
         return true;
     }
 
@@ -136,6 +138,7 @@ public class WorkspaceService {
         access.check(caller, org, OrgPermission.MEMBER_ADD_DIRECT);
         if (!activate(org, ws, target, role, null)) return false;
         audit.append(new AuditEntry(MEMBER_ADDED, org, ws, caller, USER, target.value(), Map.of()));
+        events.publishEvent(new MemberJoined(ws, target, role));
         return true;
     }
 
@@ -149,7 +152,6 @@ public class WorkspaceService {
         String name = stored.map(MemberName::username).orElseGet(() -> chooser.choose(ws, user, requested));
         if (stored.isEmpty()) memberships.reserve(ws, user, name);
         memberships.activate(ws, org, user, role, name);
-        events.publishEvent(new MemberJoined(ws, user, role));
         return true;
     }
 

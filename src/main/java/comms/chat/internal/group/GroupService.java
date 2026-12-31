@@ -187,7 +187,7 @@ public class GroupService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
-    public boolean leaveOrganization(WorkspaceId workspace, ConversationId id, UserId user) {
+    public boolean leaveWorkspace(WorkspaceId workspace, ConversationId id, UserId user) {
         scope.enter(workspace);
         long start = System.nanoTime();
         var locked = lock.lock(workspace, id);

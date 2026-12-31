@@ -24,6 +24,19 @@ public class SecurityAuditLogRepository {
         this.json = json;
     }
 
+    private static java.util.Map<String, ?> details(AuditEntry entry) {
+        if (entry.workspaceId() != null
+                || (entry.action() != comms.identity.AuditAction.MEMBER_LEFT
+                        && entry.action() != comms.identity.AuditAction.MEMBER_REMOVED)) return entry.details();
+        var result = new java.util.HashMap<String, Object>(entry.details());
+        result.put(
+                "workspaceIds",
+                entry.exitedWorkspaces().stream()
+                        .map(comms.shared.WorkspaceId::value)
+                        .toList());
+        return result;
+    }
+
     @NotTenantScoped(reason = "Account actions have no organization.")
     public void insert(UUID id, AuditEntry entry) {
         jdbc.sql("""
@@ -38,7 +51,7 @@ public class SecurityAuditLogRepository {
                         entry.action().name(),
                         entry.targetType() == null ? null : entry.targetType().name(),
                         entry.targetId(),
-                        json.writeValueAsString(entry.details()))
+                        json.writeValueAsString(details(entry)))
                 .update();
     }
 
@@ -63,7 +76,10 @@ public class SecurityAuditLogRepository {
 
     public List<AuditView> page(OrgId orgId, @Nullable AuditPosition after, int limitPlusOne) {
         return jdbc.sql("""
-                select id, occurred_at, actor_user_id, action, target_type, target_id, details
+                select id, occurred_at, actor_user_id, action, target_type, target_id,
+                case when details->'workspaceIds' is not null then
+                    jsonb_set(details,'{workspaceIds}',to_jsonb((details->'workspaceIds')::text))
+                else details end as details
                 from iam.security_audit_log
                 where org_id = :orgId
                   and occurred_at >= (((now() at time zone 'UTC') - interval '1 year') at time zone 'UTC')

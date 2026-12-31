@@ -180,7 +180,8 @@ class OrganizationEventsModuleIT {
         scenario.stimulate(() -> memberships.remove(owner, MembershipRows.workspace(org), member))
                 .andWaitForEventOfType(MemberRemoved.class)
                 .toArriveAndVerify(e -> assertThat(e)
-                        .isEqualTo(new MemberRemoved(MembershipRows.workspace(org), member, RemovalReason.REMOVED)));
+                        .isEqualTo(new MemberRemoved(
+                                MembershipRows.workspace(org), member, RemovalReason.REMOVED_FROM_ORGANIZATION)));
     }
 
     @Test
@@ -189,7 +190,8 @@ class OrganizationEventsModuleIT {
         scenario.stimulate(() -> memberships.leave(member, MembershipRows.workspace(org)))
                 .andWaitForEventOfType(MemberRemoved.class)
                 .toArriveAndVerify(e -> assertThat(e)
-                        .isEqualTo(new MemberRemoved(MembershipRows.workspace(org), member, RemovalReason.LEFT)));
+                        .isEqualTo(new MemberRemoved(
+                                MembershipRows.workspace(org), member, RemovalReason.LEFT_ORGANIZATION)));
     }
 
     @Test
@@ -342,5 +344,29 @@ class OrganizationEventsModuleIT {
                 .hasMessage("HANDLE_TAKEN");
         assertThat(events.ofType(MemberNamesChanged.class))
                 .containsExactly(new MemberNamesChanged(MembershipRows.workspace(org), owner));
+    }
+
+    @Test
+    void exitEndsOnlyActiveWorkspacesInOneTransaction(PublishedEvents events) {
+        seed();
+        var first = MembershipRows.workspace(org);
+        var second = spaces.create(owner, org, "More", null, null);
+        var third = spaces.create(owner, org, "Other", null, null);
+        spaces.add(owner, second, member, MemberRole.MEMBER);
+        spaces.add(owner, third, member, MemberRole.ADMIN);
+        spaces.leave(member, third);
+        memberships.remove(owner, first, member);
+        assertThat(events.ofType(MemberRemoved.class))
+                .containsExactlyInAnyOrder(
+                        new MemberRemoved(third, member, RemovalReason.LEFT),
+                        new MemberRemoved(first, member, RemovalReason.REMOVED_FROM_ORGANIZATION),
+                        new MemberRemoved(second, member, RemovalReason.REMOVED_FROM_ORGANIZATION));
+        assertThat(jdbc.sql(
+                                "select jsonb_array_elements_text(details->'workspaceIds') from iam.security_audit_log where org_id=? and workspace_id is null and target_id=? and action='MEMBER_REMOVED'")
+                        .params(org.value(), member.value())
+                        .query(String.class)
+                        .list())
+                .containsExactlyInAnyOrder(
+                        first.value().toString(), second.value().toString());
     }
 }

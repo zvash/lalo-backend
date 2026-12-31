@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Import;
             "comms.api.problem-type-base=https://docs.app.example/errors/"
         })
 @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
-        types = comms.chat.internal.group.OrganizationExits.class)
+        types = comms.chat.internal.group.WorkspaceExits.class)
 @Import({
     comms.chat.ExitCleanupHold.class,
     IsolatedPostgresTestConfiguration.class,
