@@ -115,7 +115,7 @@ public final class SmokeChecks implements AutoCloseable {
     private void invite(Account owner, String org) {
         String workspace = api.get("me/workspaces", owner.token)
                 .valueStream()
-                .filter(row -> row.path("slug").asString("").equals("smoke-" + run))
+                .filter(row -> row.path("orgId").asString("").equals(org))
                 .findFirst()
                 .orElseThrow()
                 .get("workspaceId")
@@ -413,7 +413,7 @@ public final class SmokeChecks implements AutoCloseable {
                     "Search after organization removal");
             output.accept("PASS F7.6 member search after removal");
             check(
-                    "USERNAME_TAKEN"
+                    "HANDLE_TAKEN"
                             .equals(api.write(
                                             "PATCH",
                                             base + "/members/me",

@@ -14,7 +14,7 @@ record UpdateOwnNamesRequest(
                 maxLength = 32)
         @Nullable
         @Size(min = 3, max = 32)
-        @Pattern(regexp = Usernames.PATTERN)
+        @Pattern(regexp = Usernames.API_PATTERN)
         String username,
 
         @Schema(

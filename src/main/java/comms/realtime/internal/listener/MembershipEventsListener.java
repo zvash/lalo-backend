@@ -25,8 +25,8 @@ class MembershipEventsListener {
     void removed(MemberRemoved event) {
         String reason =
                 switch (event.reason()) {
-                    case LEFT -> "left";
-                    case REMOVED -> "removed";
+                    case LEFT, LEFT_ORGANIZATION -> "left";
+                    case REMOVED, REMOVED_FROM_ORGANIZATION -> "removed";
                     case ACCOUNT_DELETED -> "accountDeleted";
                 };
         fanout.control(

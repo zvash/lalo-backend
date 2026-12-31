@@ -34,14 +34,12 @@ class OrganizationsModuleIT {
         var event = new AccountProvisioned(new UserId(ids.generateId()), email, "First User", null);
         scenario.publish(event)
                 .andWaitForStateChange(
-                        () -> jdbc.sql(
-                                        "select full_name,display_name,time_zone,locale from org.user_profile where user_id=?")
+                        () -> jdbc.sql("select full_name,time_zone,locale from org.user_profile where user_id=?")
                                 .param(event.userId().value())
                                 .query()
                                 .listOfRows(),
                         rows -> !rows.isEmpty())
-                .andVerify(rows ->
-                        assertThat(rows.getFirst().values()).containsExactly("First User", "First User", "UTC", "en"));
+                .andVerify(rows -> assertThat(rows.getFirst().values()).containsExactly("First User", "UTC", "en"));
         var duplicate = new AccountProvisioned(new UserId(ids.generateId()), email, "Other User", null);
         assertThatThrownBy(() -> scenario.publish(duplicate).andWaitForStateChange(() -> true))
                 .isInstanceOf(ApiException.class)

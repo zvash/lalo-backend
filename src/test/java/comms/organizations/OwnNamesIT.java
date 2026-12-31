@@ -46,11 +46,8 @@ class OwnNamesIT extends JoinNameFixture {
         var other = new OrgRequests(port);
         for (var status : List.of(ACTIVE, LEFT, REMOVED)) {
             rows.put(r.org, other.user, MEMBER, status);
-            rows.jdbc()
-                    .sql("update org.membership set username='ines' where org_id=? and user_id=?")
-                    .params(r.org.value(), other.user.value())
-                    .update();
-            error(r.patch(path, Map.of("username", "INES", "nickname", "Changed")), 409, "USERNAME_TAKEN");
+            rows.username(r.workspace, other.user, "ines");
+            error(r.patch(path, Map.of("username", "INES", "nickname", "Changed")), 409, "HANDLE_TAKEN");
             if (status != ACTIVE) error(other.patch(path, Map.of()), 403, "NOT_A_MEMBER");
         }
         var audit = expect(r.get(r.path + "/audit-log"), 200).get("items");

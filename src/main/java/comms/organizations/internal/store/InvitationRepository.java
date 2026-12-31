@@ -12,7 +12,14 @@ import org.springframework.stereotype.Repository;
 public class InvitationRepository {
     private final JdbcClient jdbc;
 
-    public InvitationRepository(JdbcClient jdbc) {
+    private final OrganizationLock locks;
+
+    public boolean lock(OrgId org, UUID id) {
+        return locks.invitation(org, id);
+    }
+
+    public InvitationRepository(JdbcClient jdbc, OrganizationLock locks) {
+        this.locks = locks;
         this.jdbc = jdbc;
     }
 
@@ -29,14 +36,6 @@ public class InvitationRepository {
                 .map(java.sql.Timestamp::toInstant);
     }
 
-    public boolean lock(OrgId org, UUID id) {
-        return jdbc.sql("select id from org.invitation where org_id=? and id=? for update")
-                .params(org.value(), id)
-                .query(UUID.class)
-                .optional()
-                .isPresent();
-    }
-
     public Optional<comms.organizations.InvitationLink> issue(
             OrgId org, UUID id, int send, byte[] hash, java.net.URI url) {
         return jdbc.sql("""
@@ -45,7 +44,7 @@ update org.invitation i set token_hash = :hash
 from org.organization o, org.user_profile p
 where i.id = :id and i.org_id = :org and o.id = i.org_id and p.user_id = i.invited_by
   and o.status = 'ACTIVE' and i.status = 'PENDING' and i.send_number = :send and i.expires_at > statement_timestamp()
-returning i.email, o.name, p.display_name, i.expires_at
+returning i.email, o.name, p.full_name, i.expires_at
 
  """)
                 .param("org", org.value())
@@ -62,8 +61,8 @@ returning i.email, o.name, p.display_name, i.expires_at
     }
 
     private static final String MATCH = """
- select i.org_id,i.id,i.role,case when i.status='PENDING' and i.expires_at<=statement_timestamp() then 'EXPIRED' else i.status end,
- i.accepted_by,i.email=cast(:email as public.citext),o.name,p.display_name,i.expires_at
+ select i.org_id,i.id,i.org_role,case when i.status='PENDING' and i.expires_at<=statement_timestamp() then 'EXPIRED' else i.status end,
+ i.accepted_by,i.email=cast(:email as public.citext),o.name,p.full_name,i.expires_at
  from org.invitation i join org.organization o on i.org_id=o.id join org.user_profile p on p.user_id=i.invited_by
  where o.status='ACTIVE' and i.token_hash=:hash
  """;
@@ -111,12 +110,41 @@ returning i.email, o.name, p.display_name, i.expires_at
                 .toInstant();
     }
 
-    public Set<String> activeMemberAddresses(OrgId org, List<String> addresses) {
+    public void offer(OrgId org, UUID invitation, List<WorkspaceOffer> workspaces) {
+        for (var offer : workspaces)
+            jdbc.sql("insert into org.invitation_workspace(invitation_id,workspace_id,org_id,role) values(?,?,?,?)")
+                    .params(
+                            invitation,
+                            offer.workspaceId().value(),
+                            org.value(),
+                            offer.role().name())
+                    .update();
+    }
+
+    public boolean includesNewMember(OrgId org, List<String> addresses) {
+        return jdbc.sql("""
+            select count(*) from org.organization_member m join org.user_profile p using(user_id)
+            where m.org_id=:org and m.status='ACTIVE' and lower(p.email::text collate "C") in (:emails)
+            """)
+                        .param("org", org.value())
+                        .param("emails", addresses)
+                        .query(Integer.class)
+                        .single()
+                < addresses.size();
+    }
+
+    public Set<String> activeMemberAddresses(OrgId org, List<String> addresses, List<WorkspaceOffer> workspaces) {
         return new HashSet<>(jdbc.sql("""
- select lower(p.email::text collate "C") from org.membership m join org.user_profile p on m.user_id=p.user_id
+ select lower(p.email::text collate "C") from org.organization_member m join org.user_profile p on m.user_id=p.user_id
  where m.org_id=:org and m.status='ACTIVE' and lower(p.email::text collate "C") in (:emails)
- """)
+ and (select count(*) from org.workspace_member wm where wm.org_id=m.org_id and wm.user_id=m.user_id
+      and wm.status='ACTIVE' and wm.workspace_id in (:ids))=:size
+ """.strip())
                 .param("org", org.value())
+                .param(
+                        "ids",
+                        workspaces.stream().map(w -> w.workspaceId().value()).toList())
+                .param("size", workspaces.size())
                 .param("emails", addresses)
                 .query(String.class)
                 .list());
@@ -156,7 +184,7 @@ returning i.email, o.name, p.display_name, i.expires_at
     public InviteItem insert(UUID id, OrgId org, String email, InvitationRole role, UserId caller, Instant at) {
         var expires = at.plus(Duration.ofDays(7));
         jdbc.sql("""
- insert into org.invitation(id,org_id,email,role,invited_by,created_at,last_sent_at,expires_at)
+ insert into org.invitation(id,org_id,email,org_role,invited_by,created_at,last_sent_at,expires_at)
  values(?,?,?,?,?,?,?,?)
  """)
                 .params(
@@ -175,7 +203,7 @@ returning i.email, o.name, p.display_name, i.expires_at
     public List<InvitationView> page(
             OrgId org, @Nullable InvitationStatus status, @Nullable InvitationPosition after, int limit) {
         var sql = jdbc.sql("""
- select * from (select id,email,role,case when status='PENDING' and expires_at<=now() then 'EXPIRED' else status end as status,
+ select * from (select id,email,org_role,case when status='PENDING' and expires_at<=now() then 'EXPIRED' else status end as status,
  invited_by,created_at,last_sent_at,expires_at,accepted_at,accepted_by from org.invitation where org_id=:org) offers
  where true
  """ + (status == null ? "" : " and status=:status")
@@ -202,7 +230,7 @@ returning i.email, o.name, p.display_name, i.expires_at
             rs.getObject(10, UUID.class));
 
     public Optional<StoredInvitation> stored(OrgId org, UUID id) {
-        return jdbc.sql("select role,status,send_number,last_sent_at from org.invitation where org_id=? and id=?")
+        return jdbc.sql("select org_role,status,send_number,last_sent_at from org.invitation where org_id=? and id=?")
                 .params(org.value(), id)
                 .query((r, n) -> new StoredInvitation(
                         InvitationRole.valueOf(r.getString(1)),
@@ -216,7 +244,7 @@ returning i.email, o.name, p.display_name, i.expires_at
         return jdbc.sql("""
  update org.invitation set send_number=send_number+1,token_hash=null,last_sent_at=?,expires_at=?
  where org_id=? and id=? and status='PENDING'
- returning id,email,role,status,invited_by,created_at,last_sent_at,expires_at,accepted_at,accepted_by
+ returning id,email,org_role,status,invited_by,created_at,last_sent_at,expires_at,accepted_at,accepted_by
  """)
                 .params(
                         java.sql.Timestamp.from(at),

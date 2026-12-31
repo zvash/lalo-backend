@@ -56,13 +56,13 @@ public final class TenantIsolationEngine {
                                 else if (check == Check.PROFILE)
                                     require(
                                             w.id(actor).equals(b.path("userId").asString(""))
-                                                    && w.b.equals(b.at("/memberships/0/orgId")
+                                                    && w.orgB.equals(b.at("/memberships/0/orgId")
                                                             .asString(""))
                                                     && b.path("memberships").size() == 1,
                                             "profile");
                                 else
                                     require(
-                                            w.b.equals(b.at("/items/0/id").asString(""))
+                                            w.orgB.equals(b.at("/items/0/id").asString(""))
                                                     && b.path("items").size() == 1
                                                     && b.path("nextCursor").isNull(),
                                             "own organizations");
@@ -116,8 +116,8 @@ public final class TenantIsolationEngine {
         try (var socket = new fixture.realtime.RealtimeClient(w.http.port, ticket)) {
             var ids = socket.ready();
             var expected = new java.util.HashSet<String>();
-            for (var row : w.http.pages(actor, "/v1/orgs"))
-                expected.add(row.get("id").asString());
+            for (var row : w.http.get(actor, "/v1/me/workspaces"))
+                expected.add(row.get("workspaceId").asString());
             for (var id : ids) require(expected.remove(id.asString()), "unexpected socket membership");
             require(expected.isEmpty(), "missing socket membership");
         }
@@ -134,10 +134,11 @@ public final class TenantIsolationEngine {
         var profile = r.expect(200);
         require(
                 profile.path("userId").asString().equals(w.id(GUS))
-                        && profile.path("displayName")
+                        && profile.path("fullName")
                                 .equals(ApiDocument.JSON
                                         .valueToTree(entry.body())
-                                        .path("displayName"))
+                                        .path("fullName"))
+                        && profile.path("displayName").equals(profile.path("fullName"))
                         && profile.equals(w.http.get(GUS, "/v1/me")),
                 "own edit");
         passed(privacy.scan(r));
@@ -179,19 +180,28 @@ public final class TenantIsolationEngine {
                 op,
                 "P1 GUS",
                 () -> privacy.hidden(
-                        w.http.request(op, GUS, w.a, a, t.body(), t.query()),
+                        w.http.request(op, GUS, op.has("orgId") ? w.orgA : w.a, a, t.body(), t.query()),
                         w.http.request(op, GUS, UUID.randomUUID().toString(), a, t.body(), t.query()),
                         "ORGANIZATION_NOT_FOUND"));
         for (var actor : List.of(MEHMET, SARA))
             add(
                     op,
                     actor == MEHMET ? "P2 ORG-10 LEFT" : "P3 ID-11 REMOVED",
-                    () -> privacy.denied(w.http.request(op, actor, w.a, a, t.body(), t.query()), 403, "NOT_A_MEMBER"));
+                    () -> privacy.denied(
+                            w.http.request(op, actor, op.has("orgId") ? w.orgA : w.a, a, t.body(), t.query()),
+                            403,
+                            "NOT_A_MEMBER"));
         t.resources().forEach((key, res) -> {
             for (var actor : List.of(GUS, AHMED))
                 add(op, (actor == GUS ? "P4 GUS " : "P5 AHMED ") + key, () -> {
                     if (res.status == 200) {
-                        var real = w.http.request(op, actor, w.b, Map.of(key, a.get(key)), t.body(), t.query());
+                        var real = w.http.request(
+                                op,
+                                actor,
+                                op.has("orgId") ? w.orgB : w.b,
+                                Map.of(key, a.get(key)),
+                                t.body(),
+                                t.query());
                         var missing = w.http.request(
                                 op, actor, w.b, Map.of(key, UUID.randomUUID().toString()), t.body(), t.query());
                         var page = real.expect(200);
@@ -214,14 +224,17 @@ public final class TenantIsolationEngine {
                     if (res == Resource.A_GROUP_MEMBER) ids.put("id", actor == GUS ? w.groupB : w.ahmedGroup);
                     if (key.equals("/userIds/0")) ids.put("id", w.groupB);
                     ids.put(key, a.get(key));
-                    var r = w.http.request(op, actor, w.b, ids, t.body(), t.query());
+                    var r = w.http.request(op, actor, op.has("orgId") ? w.orgB : w.b, ids, t.body(), t.query());
                     ids.put(key, UUID.randomUUID().toString());
                     return privacy.hidden(
-                            r, w.http.request(op, actor, w.b, ids, t.body(), t.query()), res.status, res.code);
+                            r,
+                            w.http.request(op, actor, op.has("orgId") ? w.orgB : w.b, ids, t.body(), t.query()),
+                            res.status,
+                            res.code);
                 });
         });
         if (!op.method().equals("GET") || !a.isEmpty() && !op.path().endsWith("/search/messages")) return;
-        String path = op.path().replace("{orgId}", w.b).replace("{workspaceId}", w.b);
+        String path = op.path().replace("{orgId}", w.orgB).replace("{workspaceId}", w.b);
         add(op, "P6 GUS", () -> {
             if (path.endsWith("/search/messages")) {
                 var result = w.http.send(GUS, "GET", path + "?q=Test", null);
@@ -246,8 +259,8 @@ public final class TenantIsolationEngine {
             var r = w.http.send(GUS, "GET", path, null);
             if (r.status() != 200) return List.of("P6 HTTP " + r.status());
             if (op.has("cursor")) pages(path);
-            else if (path.equals("/v1/orgs/" + w.b))
-                require(w.b.equals(r.body().path("id").asString("")), "B detail");
+            else if (path.equals("/v1/orgs/" + w.orgB))
+                require(w.orgB.equals(r.body().path("id").asString("")), "B detail");
             return privacy.scan(r);
         });
         if (op.has("cursor"))
@@ -257,7 +270,8 @@ public final class TenantIsolationEngine {
                         : path.endsWith("/search/messages") ? "&q=Test" : "";
                 String cursor = w.http.get(
                                 AHMED,
-                                op.path().replace("{orgId}", w.a).replace("{workspaceId}", w.a) + "?limit=1" + sample)
+                                op.path().replace("{orgId}", w.orgA).replace("{workspaceId}", w.a) + "?limit=1"
+                                        + sample)
                         .path("nextCursor")
                         .asString("");
                 require(!cursor.isBlank(), "A cursor");
@@ -284,8 +298,9 @@ public final class TenantIsolationEngine {
         var rows = w.http.pages(GUS, path, r -> passed(privacy.scan(r)));
         require(!rows.isEmpty(), "B rows");
         boolean members = path.endsWith("members");
-        String table =
-                members ? "org.membership" : path.endsWith("invitations") ? "org.invitation" : "iam.security_audit_log";
+        String table = members
+                ? "org.workspace_member"
+                : path.endsWith("invitations") ? "org.invitation" : "iam.security_audit_log";
         String column = members ? "user_id" : "id";
         HashSet<String> ids;
         if (path.endsWith("conversations")) {
@@ -301,8 +316,9 @@ where c.workspace_id=?::uuid and m.user_id=?::uuid and c.status='ACTIVE' and m.s
         } else {
             ids = new HashSet<>(w.state
                     .db
-                    .sql("select " + column + "::text from " + table + " where org_id=?::uuid")
-                    .param(w.b)
+                    .sql("select " + column + "::text from " + table
+                            + (members ? " where workspace_id=?::uuid" : " where org_id=?::uuid"))
+                    .param(members ? w.b : w.orgB)
                     .query(String.class)
                     .list());
         }

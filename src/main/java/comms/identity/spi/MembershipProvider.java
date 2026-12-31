@@ -16,7 +16,15 @@ public interface MembershipProvider {
 
     Optional<Membership> findWorkspace(WorkspaceId workspaceId, UserId userId);
 
-    record Membership(OrganizationRole role, MembershipStatus status) {
+    record Membership(
+            OrganizationRole role,
+            MembershipStatus status,
+            @org.jspecify.annotations.Nullable OrganizationRole workspaceRole,
+            @org.jspecify.annotations.Nullable MembershipStatus workspaceStatus) {
+        public Membership(OrganizationRole role, MembershipStatus status) {
+            this(role, status, role, status);
+        }
+
         public Membership {
             Objects.requireNonNull(role, "role");
             Objects.requireNonNull(status, "status");

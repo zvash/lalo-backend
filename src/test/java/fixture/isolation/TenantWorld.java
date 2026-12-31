@@ -12,6 +12,22 @@ public final class TenantWorld {
     public final IsolationClient http;
     public final StateDigest state;
     final String run = UUID.randomUUID().toString().substring(0, 12);
+    public final String orgA, orgB;
+    private final Map<String, String> parents = new HashMap<>();
+
+    public String firstWorkspace(Actor owner, String organization) {
+        String ws = http.get(owner, "/v1/me/workspaces")
+                .valueStream()
+                .filter(w -> w.path("orgId").asString("").equals(organization))
+                .findFirst()
+                .orElseThrow()
+                .get("workspaceId")
+                .asString();
+        if (ws.equals(organization)) throw new AssertionError("Expected distinct IDs");
+        parents.put(ws, organization);
+        return ws;
+    }
+
     public final String a, b, groupB, ahmedGroup;
     final Map<Actor, JsonNode> profiles = new EnumMap<>(Actor.class);
     public final Map<String, String> markers = new HashMap<>();
@@ -49,11 +65,14 @@ public final class TenantWorld {
                 .expect(201);
         for (String key : List.of("id", "name", "slug", "description"))
             markers.put(org.get(key).asString(), "organization " + key);
-        a = org.get("id").asString();
-        b = http.send(GUS, "POST", "/v1/orgs", Map.of("name", "Globex " + run, "slug", "globex-" + run))
+        orgA = org.get("id").asString();
+        a = firstWorkspace(OLIVIA, orgA);
+        markers.put(a, "workspace ID");
+        orgB = http.send(GUS, "POST", "/v1/orgs", Map.of("name", "Globex " + run, "slug", "globex-" + run))
                 .expect(201)
                 .get("id")
                 .asString();
+        b = firstWorkspace(GUS, orgB);
         join(OLIVIA, a, INES, "MEMBER");
         for (var actor : List.of(OLIVIA, INES)) {
             var names = http.send(
@@ -127,10 +146,10 @@ public final class TenantWorld {
         resourcesB.put(Resource.A_MEMBER, id(SARA));
         var old = invite(OLIVIA, a, "revoked-" + run + "@isolation.test", "MEMBER");
         revoked = old.token;
-        http.send(OLIVIA, "DELETE", "/v1/orgs/" + a + "/invitations/" + old.id, null)
+        http.send(OLIVIA, "DELETE", "/v1/orgs/" + orgA + "/invitations/" + old.id, null)
                 .expect(204);
         state.drain();
-        for (var row : http.pages(OLIVIA, "/v1/orgs/" + a + "/audit-log"))
+        for (var row : http.pages(OLIVIA, "/v1/orgs/" + orgA + "/audit-log"))
             markers.put(row.get("id").asString(), "audit ID");
     }
 
@@ -187,7 +206,7 @@ public final class TenantWorld {
         var item = http.send(
                         owner,
                         "POST",
-                        "/v1/orgs/" + org + "/invitations",
+                        "/v1/orgs/" + parents.get(org) + "/invitations",
                         Map.of("emails", List.of(address), "role", role))
                 .expect(200)
                 .at("/items/0");

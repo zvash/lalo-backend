@@ -71,7 +71,7 @@ class DirectMessageFlowIT {
         base = "/v1/workspaces/"
                 + call(client, mehmet, HttpMethod.GET, "/v1/me/workspaces", null, false, 200)
                         .valueStream()
-                        .filter(row -> row.get("slug").asString().equals("acme-design"))
+                        .filter(row -> row.get("orgId").equals(organization.get("id")))
                         .findFirst()
                         .orElseThrow()
                         .get("workspaceId")

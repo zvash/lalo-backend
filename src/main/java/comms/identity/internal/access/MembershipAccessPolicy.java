@@ -46,7 +46,19 @@ class MembershipAccessPolicy implements AccessPolicy {
 
     @Override
     public boolean allows(UserId user, WorkspaceId workspace, WorkspacePermission permission) {
-        return grants(provider.findWorkspace(workspace, user), permission);
+        var row = provider.findWorkspace(workspace, user)
+                .orElseThrow(() -> new ApiException(IdentityErrorCode.ORGANIZATION_NOT_FOUND));
+        if (row.status() != MembershipStatus.ACTIVE) throw new ApiException(IdentityErrorCode.NOT_A_MEMBER);
+        boolean management =
+                switch (permission) {
+                    case MEMBER_DETAILS_READ, ROLE_CHANGE, MEMBER_REMOVE, ADMIN_REMOVE -> true;
+                    default -> false;
+                };
+        if (management && row.role() != comms.identity.spi.OrganizationRole.MEMBER)
+            return RolePermissions.grants(row.role(), permission);
+        if (row.workspaceStatus() == null) throw new ApiException(IdentityErrorCode.ORGANIZATION_NOT_FOUND);
+        if (row.workspaceStatus() != MembershipStatus.ACTIVE) throw new ApiException(IdentityErrorCode.NOT_A_MEMBER);
+        return RolePermissions.grants(row.workspaceRole(), permission);
     }
 
     @Override

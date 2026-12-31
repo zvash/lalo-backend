@@ -4,7 +4,6 @@ import comms.organizations.internal.store.MembershipRepository;
 import comms.shared.CursorCodec;
 import comms.shared.CursorPage;
 import comms.shared.CursorQuery;
-import comms.shared.OrgId;
 import comms.shared.UserId;
 import java.util.List;
 import java.util.function.Function;
@@ -15,8 +14,17 @@ import org.springframework.stereotype.Service;
 public class MemberQueries {
     private final MembershipRepository memberships;
     private final CursorCodec codec;
+    private final comms.organizations.internal.store.WorkspaceRepository workspaces;
 
-    MemberQueries(MembershipRepository memberships, CursorCodec codec) {
+    public List<MyWorkspace> workspaces(UserId user) {
+        return workspaces.mine(user);
+    }
+
+    MemberQueries(
+            MembershipRepository memberships,
+            CursorCodec codec,
+            comms.organizations.internal.store.WorkspaceRepository workspaces) {
+        this.workspaces = workspaces;
         this.memberships = memberships;
         this.codec = codec;
     }
@@ -37,13 +45,16 @@ public class MemberQueries {
     }
 
     public <T> CursorPage<T> page(
-            OrgId org, @Nullable MemberStatus status, CursorQuery query, Function<MemberView, T> mapper) {
+            comms.shared.WorkspaceId workspace,
+            @Nullable MemberStatus status,
+            CursorQuery query,
+            Function<MemberView, T> mapper) {
         var after = query.cursor() == null
                 ? null
                 : codec.decode(query.cursor(), MemberPosition.class).userId();
         int limit = query.limitOrDefault();
         return CursorPage.fromLookahead(
-                memberships.page(org, status, after, limit + 1),
+                memberships.page(workspace, status, after, limit + 1),
                 limit,
                 row -> new MemberPosition(1, "userIdAsc", row.userId()),
                 mapper,

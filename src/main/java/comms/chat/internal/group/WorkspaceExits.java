@@ -7,12 +7,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.*;
 
 @Component
-public class OrganizationExits {
+public class WorkspaceExits {
     private final WorkspaceScope scope;
     private final ConversationMemberRepository members;
     private final GroupService groups;
 
-    OrganizationExits(WorkspaceScope scope, ConversationMemberRepository members, GroupService groups) {
+    WorkspaceExits(WorkspaceScope scope, ConversationMemberRepository members, GroupService groups) {
         this.scope = scope;
         this.members = members;
         this.groups = groups;
@@ -28,7 +28,7 @@ public class OrganizationExits {
         UUID after = null;
         while (true) {
             var page = members.activeGroupsOf(workspace, event.userId(), after, PAGE);
-            for (var id : page) groups.leaveOrganization(workspace, id, event.userId());
+            for (var id : page) groups.leaveWorkspace(workspace, id, event.userId());
             if (page.size() < PAGE) return;
             after = page.getLast().value();
         }

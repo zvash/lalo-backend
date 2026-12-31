@@ -87,7 +87,7 @@ class OrganizationExitTrafficIT extends HighQuotaSendFixture {
                 if (i % 40 == 0)
                     tasks.add(pool.submit(() -> tx.executeWithoutResult(status -> {
                         var target = users.get(140 + index / 40).user;
-                        memberships.remove(admin.user, new comms.shared.OrgId(org.value()), target);
+                        memberships.remove(admin.user, org, target);
                         // ended_at is transaction time, possibly before the organization lock wait.
                         boundaries.put(
                                 target.value(),
@@ -115,8 +115,8 @@ class OrganizationExitTrafficIT extends HighQuotaSendFixture {
         var lags = owner.sql("""
 select o.user_id,count(distinct m.conversation_id)::int as groups,
 extract(epoch from max(m.created_at)-o.ended_at)*1000 as millis,o.ended_at
-from org.membership o join chat.message m on m.workspace_id=o.org_id and m.system_event->'userIds'->>0=o.user_id::text
-where o.org_id=? and m.system_event->>'type'='MEMBER_LEFT_WORKSPACE'
+from org.workspace_member o join chat.message m on m.workspace_id=o.workspace_id and m.system_event->'userIds'->>0=o.user_id::text
+where o.workspace_id=? and m.system_event->>'type'='MEMBER_LEFT_WORKSPACE'
 group by o.user_id,o.ended_at
 """).param(org.value()).query(Lag.class).list();
         assertThat(lags).hasSize(30);

@@ -15,10 +15,12 @@ public final class ChatConversationWorld implements ConversationWorld {
     public ChatConversationWorld(TenantWorld world) {
         this.world = world;
         var run = UUID.randomUUID().toString().substring(0, 12);
-        var id = http().send(OLIVIA, "POST", "/v1/orgs", Map.of("name", "Initech Lab " + run, "slug", "initech-" + run))
+        var parent = http().send(
+                        OLIVIA, "POST", "/v1/orgs", Map.of("name", "Initech Lab " + run, "slug", "initech-" + run))
                 .expect(201)
                 .get("id")
                 .asString();
+        var id = world.firstWorkspace(OLIVIA, parent);
         org = UUID.fromString(id);
         world.join(OLIVIA, id, INES, "MEMBER");
         world.join(OLIVIA, id, AHMED, "ADMIN");

@@ -119,8 +119,8 @@ abstract class SendFixture {
 
     void exit(boolean sender, boolean remove) {
         var target = sender ? a.user : b.user;
-        if (remove) memberships.remove(admin.user, new comms.shared.OrgId(org.value()), target);
-        else memberships.leave(target, new comms.shared.OrgId(org.value()));
+        if (remove) memberships.remove(admin.user, org, target);
+        else memberships.leave(target, org);
     }
 
     void awaitBlocked() {

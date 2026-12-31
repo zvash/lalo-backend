@@ -31,7 +31,7 @@ record CreateOrganizationRequest(
                         "Optional. Use letters a-z and digits with single dots, underscores or hyphens between them. If omitted, we keep your stored username or generate one.")
         @Nullable
         @Size(min = 3, max = 32)
-        @Pattern(regexp = Usernames.PATTERN)
+        @Pattern(regexp = Usernames.API_PATTERN)
         String username) {
     CreateOrganizationRequest {
         username = Usernames.normalize(username);

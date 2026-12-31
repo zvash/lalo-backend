@@ -231,8 +231,8 @@ class ChatSchemaIT {
         owner.rollback(jdbc -> {
             assertThat(jdbc.sql("""
                 select version from platform.flyway_schema_history
-                where success and installed_by='comms_owner' and version in ('12','13','14') order by installed_rank
-                """).query(String.class).list()).containsExactly("12", "13", "14");
+                where success and installed_by='comms_owner' and version='10' order by installed_rank
+                """).query(String.class).list()).containsExactly("10");
             assertThat(jdbc.sql("""
                 select pg_get_partkeydef('chat.message'::regclass)
                 """).query(String.class).single()).isEqualTo("HASH (conversation_id)");

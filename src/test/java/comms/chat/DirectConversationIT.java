@@ -237,7 +237,7 @@ class DirectConversationIT {
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var waiting = tx.execute(t -> {
                 rows.jdbc()
-                        .sql("select id from org.organization where id=? for no key update")
+                        .sql("select id from org.workspace where id=? for no key update")
                         .param(org.value())
                         .query(UUID.class)
                         .single();

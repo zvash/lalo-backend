@@ -28,7 +28,7 @@ public final class StateDigest {
         if (holding) {
             await().atMost(Duration.ofSeconds(15))
                     .until(() -> db.sql("""
-    select count(*)=1 and bool_and(listener_id='chat.organization-exit' and status='FAILED')
+    select count(*)=1 and bool_and(listener_id='chat.workspace-exit' and status='FAILED')
     from modulith.event_publication where completion_date is null
     """).query(Boolean.class).single());
             return;
@@ -45,14 +45,20 @@ public final class StateDigest {
         db.sql("""
 select label, md5(string_agg(data, '|' order by data)) from (
 select 'organization' label,o::text data from org.organization o
-union all select 'membership',m::text from org.membership m
+union all select 'organization_member',m::text from org.organization_member m
+union all select 'workspace',w::text from org.workspace w
+union all select 'workspace_member',m::text from org.workspace_member m
+union all select 'workspace_handle',h::text from org.workspace_handle h
+union all select 'user_group',g::text from org.user_group g
+union all select 'user_group_member',m::text from org.user_group_member m
+union all select 'invitation_workspace',i::text from org.invitation_workspace i
 union all select 'invitation',i::text from org.invitation i
 union all select 'conversation',c::text from chat.conversation c
 union all select 'conversation_member',cm::text from chat.conversation_member cm
 union all select 'message',msg::text from chat.message msg
 union all select 'audit',a::text from iam.security_audit_log a where a.org_id is not null
 union all select 'email',e::text from notify.email_log e
-union all select 'profile',case when user_id::text=? then (to_jsonb(p)-'display_name'-'updated_at')::text else p::text end from org.user_profile p
+union all select 'profile',case when user_id::text=? then (to_jsonb(p)-'full_name'-'updated_at')::text else p::text end from org.user_profile p
 ) rows group by label
 """)
                 .param(editedUser)

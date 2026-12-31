@@ -29,19 +29,18 @@ class MeController {
     @Operation(operationId = "listMyWorkspaces")
     @GetMapping("/workspaces")
     java.util.List<MyWorkspaceResponse> workspaces(CurrentUser me) {
-        var profile = profiles.require(me.userId());
-        return members.all(me.userId()).stream()
+        return members.workspaces(me.userId()).stream()
                 .map(m -> new MyWorkspaceResponse(
-                        m.id(),
-                        m.id(),
-                        m.name(),
+                        m.workspaceId(),
+                        m.orgId(),
+                        m.organizationName(),
                         m.name(),
                         m.slug(),
                         m.role(),
-                        m.role(),
+                        m.organizationRole(),
                         m.username(),
-                        profile.fullName(),
-                        m.nickname()))
+                        m.fullName(),
+                        m.displayName()))
                 .sorted(java.util.Comparator.comparing(
                                 MyWorkspaceResponse::organizationName, String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(MyWorkspaceResponse::name, String.CASE_INSENSITIVE_ORDER)

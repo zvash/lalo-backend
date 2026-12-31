@@ -67,7 +67,7 @@ api_request() {
     fail "Too many requests. Wait $delay seconds before running make seed again."
   fi
   error=$(jq -r '.code // empty' <<<"${result#*$'\r\n\r\n'}" 2>/dev/null || true)
-  [[ $error != USERNAME_TAKEN ]] || fail "Another account uses a sample username."
+  [[ $error != HANDLE_TAKEN ]] || fail "Another account uses a sample username."
   [[ $error != INVITATION_SEND_LIMIT ]] || fail "The invitation reached its send limit. Revoke it before inviting again."
   fail "The local API returned HTTP $code. Check the sample accounts and their permissions."
 }
@@ -275,7 +275,7 @@ ensure_org() {
   fi
   [[ $(jq -r .role <<<"$existing") == OWNER ]] || fail "$name has a different owner. No roles were changed."
   org=$(jq -er .id <<<"$existing")
-  workspace=$(api_request "$owner" me/workspaces | jq -er --arg org "$org" --arg slug "$slug" '.[] | select(.orgId==$org and .slug==$slug) | .workspaceId')
+  workspace=$(api_request "$owner" me/workspaces | jq -er --arg org "$org" '.[] | select(.orgId==$org) | .workspaceId')
   name=$(jq -er .name <<<"$existing")
   if [[ $slug == acme-design ]]; then
     members=$(pages "$owner" "workspaces/$workspace/members")

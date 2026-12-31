@@ -24,7 +24,7 @@ class LeakyTenantController {
     @GetMapping("/v1/orgs/{orgId}/isolation-leak/members/{userId}")
     @RequiresOrg(OrgPermission.ORG_READ)
     Member member(@PathVariable UUID orgId, @PathVariable UUID userId) {
-        return jdbc.sql("select display_name,email from org.user_profile where user_id=?")
+        return jdbc.sql("select full_name as display_name,email from org.user_profile where user_id=?")
                 .param(userId)
                 .query(Member.class)
                 .optional()

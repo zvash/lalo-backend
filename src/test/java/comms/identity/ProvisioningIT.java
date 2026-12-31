@@ -31,17 +31,17 @@ class ProvisioningIT extends AccountHttpTestSupport {
         var id = success(get(token()));
         assertThat(id.version()).isEqualTo(7);
         assertThat(jdbc.sql("""
-                    select p.full_name,p.display_name,p.time_zone,p.locale
+                    select p.full_name,p.time_zone,p.locale
                     from org.user_profile p join iam.identity_link l using(user_id)
                     where user_id=? and l.subject=? and l.email=? and p.email=l.email
                     and l.email_version=0 and p.email_version=0 and l.last_seen_at=l.created_at
                     """).params(id, subject, email).query().singleRow().values())
-                .containsExactly("Test User", "Test User", "UTC", "fa-IR");
-        jdbc.sql("update org.user_profile set display_name='Edited' where user_id=?")
+                .containsExactly("Test User", "UTC", "fa-IR");
+        jdbc.sql("update org.user_profile set full_name='Edited' where user_id=?")
                 .param(id)
                 .update();
         assertThat(success(get(token()))).isEqualTo(id);
-        assertThat(jdbc.sql("select display_name from org.user_profile where user_id=?")
+        assertThat(jdbc.sql("select full_name from org.user_profile where user_id=?")
                         .param(id)
                         .query(String.class)
                         .single())

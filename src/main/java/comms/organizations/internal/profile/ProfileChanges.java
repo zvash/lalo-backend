@@ -4,7 +4,6 @@ import org.jspecify.annotations.Nullable;
 
 public record ProfileChanges(
         @Nullable String fullName,
-        @Nullable String displayName,
         @Nullable String timeZone,
         @Nullable String locale) {
     @Override

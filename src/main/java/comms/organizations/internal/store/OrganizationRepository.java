@@ -5,14 +5,10 @@ import comms.organizations.internal.organization.LockedOrganization;
 import comms.organizations.internal.organization.NewOrganization;
 import comms.organizations.internal.organization.OrganizationChanges;
 import comms.organizations.internal.organization.OrganizationView;
-import comms.shared.NotTenantScoped;
 import comms.shared.OrgId;
 import comms.shared.UserId;
-import comms.shared.WorkspaceId;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.postgresql.util.PSQLException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,16 +18,15 @@ import org.springframework.stereotype.Repository;
 public class OrganizationRepository {
     private final JdbcClient jdbc;
 
-    private final io.micrometer.core.instrument.Timer writeWait;
+    private final OrganizationLock locks;
 
-    OrganizationRepository(
-            JdbcClient jdbc,
-            io.micrometer.core.instrument.MeterRegistry meters,
-            org.springframework.core.env.Environment env) {
-        writeWait = env.matchesProfiles("local") && env.getProperty("comms.load.timings", Boolean.class, false)
-                ? meters.timer("comms.load.lock.wait", "lock", "organization-write")
-                : null;
+    OrganizationRepository(JdbcClient jdbc, OrganizationLock locks) {
         this.jdbc = jdbc;
+        this.locks = locks;
+    }
+
+    public Optional<LockedOrganization> lock(OrgId org) {
+        return locks.lock(org);
     }
 
     public boolean isActive(OrgId org) {
@@ -54,8 +49,11 @@ public class OrganizationRepository {
 
     public Optional<OrganizationView> view(OrgId org, UserId user) {
         return jdbc.sql("""
-            select o.id,o.name,o.slug,o.description,o.created_at,m.role,m.username,m.nickname from org.organization o
-            join org.membership m on m.org_id=o.id
+            select o.id,o.name,o.slug,o.description,o.created_at,m.role,wm.username,wm.display_name from org.organization o
+            join org.organization_member m on m.org_id=o.id
+            left join lateral (select wm.username,wm.display_name from org.workspace_member wm
+                join org.workspace w on w.id=wm.workspace_id where wm.org_id=o.id and wm.user_id=m.user_id
+                order by (wm.status='ACTIVE' and w.status='ACTIVE') desc,w.created_at,w.id limit 1) wm on true
             where o.id=? and m.user_id=? and o.status='ACTIVE' and m.status='ACTIVE'
             """)
                 .params(org.value(), user.value())
@@ -69,40 +67,6 @@ public class OrganizationRepository {
                         rs.getString(7),
                         rs.getString(8)))
                 .optional();
-    }
-
-    @NotTenantScoped(
-            reason = "The search rebuild and reconciliation visit every organization, one at a time (TRD 7.4).")
-    public List<WorkspaceId> activeIds(@Nullable WorkspaceId after, int limit) {
-        var id = after == null ? null : after.value();
-        return jdbc.sql("""
-            select id from org.organization
-            where status = 'ACTIVE' and (?::uuid is null or id > ?) order by id limit ?
-            """)
-                .params(id, id, limit)
-                .query((rs, n) -> new WorkspaceId(rs.getObject(1, UUID.class)))
-                .list();
-    }
-
-    public boolean lockShared(OrgId org) {
-        return jdbc.sql("select id from org.organization where id = ? and status = 'ACTIVE' for share")
-                .param(org.value())
-                .query(UUID.class)
-                .optional()
-                .isPresent();
-    }
-
-    /** Serializes changes to one organization and its memberships (Q5). Call first in the transaction (F4). */
-    public Optional<LockedOrganization> lock(OrgId org) {
-        return writeWait == null ? lockRow(org) : writeWait.record(() -> lockRow(org));
-    }
-
-    private Optional<LockedOrganization> lockRow(OrgId org) {
-        return jdbc.sql("""
-            select id, slug from org.organization
-            where id = ? and status = 'ACTIVE'
-            for no key update
-            """).param(org.value()).query(LockedOrganization.class).optional();
     }
 
     public boolean update(OrgId org, OrganizationChanges changes) {

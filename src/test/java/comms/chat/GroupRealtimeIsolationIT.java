@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 @Tag("isolation")
 @org.springframework.context.annotation.Import(ExitCleanupHold.class)
 @org.springframework.test.context.bean.override.mockito.MockitoSpyBean(
-        types = comms.chat.internal.group.OrganizationExits.class)
+        types = comms.chat.internal.group.WorkspaceExits.class)
 class GroupRealtimeIsolationIT extends GroupFixture {
     @Autowired
     ExitCleanupHold hold;
@@ -86,19 +86,30 @@ class GroupRealtimeIsolationIT extends GroupFixture {
         done(remove(a, id, removed.user.value()));
         safe(r, "conversation.left", "removed");
         change(p, "memberRemoved");
+        // This registry is shared by test contexts. Finish prior deliveries before
+        // deliberately holding exactly the three workspace exits below.
+        hold.resume();
         hold.fail();
         var e = connect(exited);
         var v = connect(revoked);
         var back = connect(returning);
-        memberships.leave(exited.user, new comms.shared.OrgId(org.value()));
+        memberships.leave(exited.user, org);
         safe(e, "membership.removed", null);
-        memberships.remove(admin.user, new comms.shared.OrgId(org.value()), revoked.user);
+        memberships.remove(admin.user, org, revoked.user);
         safe(v, "membership.removed", null);
-        memberships.leave(returning.user, new comms.shared.OrgId(org.value()));
+        memberships.leave(returning.user, org);
         safe(back, "membership.removed", null);
-        tx.executeWithoutResult(
-                s -> memberships.join(new comms.shared.OrgId(org.value()), returning.user, MemberRole.MEMBER));
-        await().until(() -> hold.publications().findIncompletePublications().size() == 3);
+        tx.executeWithoutResult(s -> memberships.join(
+                fixture.organizations.MembershipRows.organization(org), returning.user, MemberRole.MEMBER));
+        await().untilAsserted(() -> {
+            assertThat(hold.publications().findIncompletePublications()).hasSize(3);
+            assertThat(rows.jdbc()
+                            .sql(
+                                    "select count(*) from modulith.event_publication where status='FAILED' and listener_id='chat.workspace-exit'")
+                            .query(Long.class)
+                            .single())
+                    .isEqualTo(3);
+        });
         body(rename(a, id, "Confidential"), 200);
         change(p, "groupRenamed");
         addPeople(a, id, member());

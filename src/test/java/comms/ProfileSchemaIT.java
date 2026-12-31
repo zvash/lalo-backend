@@ -102,8 +102,8 @@ class ProfileSchemaIT {
 
     private void insertProfile(String email, String name) {
         jdbc.sql("""
-                insert into org.user_profile (user_id, email, full_name, display_name, time_zone, locale)
-                values (uuidv7(), ?, ?, 'Ana', 'UTC', 'en')
+                insert into org.user_profile (user_id, email, full_name, time_zone, locale)
+                values (uuidv7(), ?, ?, 'UTC', 'en')
                 """).param(email).param(name).update();
     }
 

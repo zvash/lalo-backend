@@ -22,7 +22,7 @@ class InvitationSchemaIT {
 
     @Test
     void appPrivileges() {
-        for (String table : java.util.List.of("org.invitation", "notify.email_log")) {
+        for (String table : java.util.List.of("org.invitation", "org.invitation_workspace", "notify.email_log")) {
             assertThat(jdbc.sql(
                                     "select privilege_type from information_schema.role_table_grants where grantee='comms_app' and table_schema||'.'||table_name=?")
                             .param(table)
@@ -37,12 +37,11 @@ class InvitationSchemaIT {
     @Test
     void invitationIntegrity() {
         var user = java.util.UUID.randomUUID();
-        jdbc.sql(
-                        "insert into org.user_profile(user_id,email,full_name,display_name,time_zone,locale) values(?,?,'Test','Test','UTC','en')")
+        jdbc.sql("insert into org.user_profile(user_id,email,full_name,time_zone,locale) values(?,?,'Test','UTC','en')")
                 .params(user, user + "@example.org")
                 .update();
         var insert =
-                "insert into org.invitation(id,org_id,email,role,invited_by,expires_at) values(uuidv7(),?,'a@example.org','MEMBER',?,now()+interval '168 hours')";
+                "insert into org.invitation(id,org_id,email,org_role,invited_by,expires_at) values(uuidv7(),?,'a@example.org','MEMBER',?,now()+interval '168 hours')";
         for (int i = 0; i < 2; i++) {
             var org = java.util.UUID.randomUUID();
             jdbc.sql("insert into org.organization(id,slug,name,created_by) values(?,?,'Test',?)")
@@ -55,7 +54,7 @@ class InvitationSchemaIT {
             rejects("23503", insert.replace("a@example", "b@example"), org, java.util.UUID.randomUUID());
             for (var change : java.util.List.of(
                     "status='BAD'",
-                    "role='OWNER'",
+                    "org_role='OWNER'",
                     "accepted_at=now()",
                     "accepted_by=invited_by",
                     "ended_at=now()",

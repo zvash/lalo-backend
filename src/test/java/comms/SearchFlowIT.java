@@ -59,7 +59,8 @@ class SearchFlowIT {
         return "/v1/workspaces/"
                 + call(client, owner, HttpMethod.GET, "/v1/me/workspaces", null, false, 200)
                         .valueStream()
-                        .filter(row -> row.get("slug").asString().equals(slug))
+                        .filter(row -> organization.equals(
+                                "/v1/orgs/" + row.get("orgId").asString()))
                         .findFirst()
                         .orElseThrow()
                         .get("workspaceId")

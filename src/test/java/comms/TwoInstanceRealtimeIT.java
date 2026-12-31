@@ -44,7 +44,9 @@ class TwoInstanceRealtimeIT {
                 var org = RealtimeClient.createWorkspace(a.port(), owner);
                 var rows = new MembershipRows(new OwnerJdbc(db).client());
                 rows.put(
-                        new comms.shared.WorkspaceId(UUID.fromString(org)),
+                        new comms.shared.OrgId(UUID.fromString(http.get(OLIVIA, "/v1/me/workspaces")
+                                .at("/0/orgId")
+                                .asString())),
                         new UserId(UUID.fromString(pid)),
                         OrganizationRole.MEMBER,
                         MembershipStatus.ACTIVE);

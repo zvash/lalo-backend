@@ -48,7 +48,9 @@ class OrganizationIdentityIT {
                                     "displayName",
                                     "DisplayCanary" + user.user.value())),
                     200);
-            assertThat(expect(user.get("/v1/me"), 200).toString()).contains("DisplayCanary", "FullCanary");
+            assertThat(expect(user.get("/v1/me"), 200).toString())
+                    .contains("FullCanary")
+                    .doesNotContain("DisplayCanary");
         }
         var created = scan(expect(
                 a.send(
@@ -57,20 +59,20 @@ class OrganizationIdentityIT {
                         Map.of("slug", OrgRequests.slug(), "name", "Company", "username", "owner"),
                         UUID.randomUUID()),
                 201));
-        var org = new comms.shared.WorkspaceId(UUID.fromString(created.get("id").asString()));
+        var parent = new comms.shared.OrgId(UUID.fromString(created.get("id").asString()));
+        var org = a.firstWorkspace(parent);
         var base = "/v1/workspaces/" + org.value();
         for (var user : List.of(b, c)) {
-            var id = offers.create(
-                    new comms.shared.OrgId(org.value()), a.user, user.token.substring(5) + "@probe.test", "MEMBER");
-            var path = offers.path(new comms.shared.OrgId(org.value()), id);
+            var id = offers.create(parent, a.user, user.token.substring(5) + "@probe.test", "MEMBER");
+            var path = offers.path(parent, id);
             assertThat(expect(user.get(path), 200).get("inviterName").asString())
-                    .startsWith("DisplayCanary");
+                    .startsWith("FullCanary");
             scan(expect(
                     user.send("POST", path + "/accept", Map.of("username", user == b ? "second" : "third"), null),
                     200));
         }
-        scan(expect(a.get("/v1/orgs/" + org.value()), 200));
-        scan(expect(a.patch("/v1/orgs/" + org.value(), Map.of("name", "Edited")), 200));
+        scan(expect(a.get("/v1/orgs/" + parent.value()), 200));
+        scan(expect(a.patch("/v1/orgs/" + parent.value(), Map.of("name", "Edited")), 200));
         scan(expect(b.patch(base + "/members/me", Map.of("nickname", "Second")), 200));
         for (var user : List.of(a, b)) scan(expect(user.get(base + "/members"), 200));
         scan(expect(a.role(base, c.user, "ADMIN"), 200));
@@ -115,7 +117,7 @@ class OrganizationIdentityIT {
                 scan(client.next("conversation.updated"));
             }
             scan(expect(a.get(path + "/messages"), 200));
-            scan(expect(a.get("/v1/orgs/" + org.value() + "/audit-log"), 200));
+            scan(expect(a.get("/v1/orgs/" + parent.value() + "/audit-log"), 200));
         }
     }
 }

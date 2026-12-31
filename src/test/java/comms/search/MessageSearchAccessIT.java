@@ -189,10 +189,10 @@ class MessageSearchAccessIT extends SearchFixture {
         hits(b, 2);
         hold.fail();
         try {
-            memberships.leave(b.user, new comms.shared.OrgId(org.value()));
+            memberships.leave(b.user, org);
             assertThat(b.get(path()).getStatusCode().value()).isEqualTo(403);
-            tx.executeWithoutResult(
-                    s -> memberships.join(new comms.shared.OrgId(org.value()), b.user, MemberRole.MEMBER));
+            tx.executeWithoutResult(s -> memberships.join(
+                    fixture.organizations.MembershipRows.organization(org), b.user, MemberRole.MEMBER));
             hits(b, 1);
             assertThat(find(b, "").at("/items/0/conversationId").asString()).isEqualTo(dm.toString());
         } finally {
@@ -206,7 +206,7 @@ class MessageSearchAccessIT extends SearchFixture {
         postMarker(b, org, dm);
         refresh();
         hits(a, 1);
-        memberships.leave(b.user, new comms.shared.OrgId(org.value()));
+        memberships.leave(b.user, org);
         var page = find(a, "&with=" + b.user.value());
         assertThat(page.path("items").size()).isOne();
         assertThat(page.at("/people/0/status").asString()).isEqualTo("REMOVED");

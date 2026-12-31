@@ -77,7 +77,7 @@ class GroupConcurrencyIT extends GroupFixture {
                 for (int round = 0; round < 10; round++) {
                     if (round > 0)
                         tx.executeWithoutResult(s -> memberships.join(
-                                new comms.shared.OrgId(org.value()),
+                                fixture.organizations.MembershipRows.organization(org),
                                 extra.user,
                                 comms.organizations.events.MemberRole.MEMBER));
                     var roles = active(id);
@@ -114,7 +114,7 @@ class GroupConcurrencyIT extends GroupFixture {
                     var removal = pool.submit(() -> {
                         gate.await(10, TimeUnit.SECONDS);
                         return tx.execute(s -> {
-                            memberships.remove(admin.user, new comms.shared.OrgId(org.value()), extra.user);
+                            memberships.remove(admin.user, org, extra.user);
                             return rows.jdbc()
                                     .sql("select clock_timestamp()")
                                     .query(java.sql.Timestamp.class)
