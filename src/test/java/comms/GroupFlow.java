@@ -87,7 +87,7 @@ abstract class GroupFlow {
         var ahmed = tokens.get("ahmed");
         var workspaceId = call(client, owner, HttpMethod.GET, "/v1/me/workspaces", null, false, 200)
                 .valueStream()
-                .filter(row -> row.get("slug").asString().equals("acme-design"))
+                .filter(row -> row.get("orgId").equals(organization.get("id")))
                 .findFirst()
                 .orElseThrow()
                 .get("workspaceId");

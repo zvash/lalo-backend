@@ -65,7 +65,8 @@ public final class RealtimeClient implements WebSocket.Listener, AutoCloseable {
                 .body(String.class);
         return JSON.readTree(list)
                 .valueStream()
-                .filter(row -> row.get("slug").asString().equals(slug))
+                .filter(row -> row.get("orgId")
+                        .equals(JSON.readTree(response.getBody()).get("id")))
                 .findFirst()
                 .orElseThrow()
                 .get("workspaceId")

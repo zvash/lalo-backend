@@ -195,4 +195,40 @@ class WorkspaceSchemaIT {
                 "23503",
                 "user_group_member_" + target + "_fkey");
     }
+
+    @Test
+    void usernameKeyRejectsDuplicateMembersEvenBeforeDeferredChecks() {
+        jdbc.sql(
+                        "insert into org.user_profile(user_id,email,full_name,time_zone,locale) values(uuidv7(),'duplicate@example.test','A','UTC','en')")
+                .update();
+        jdbc.sql(
+                        "insert into org.organization_member(org_id,user_id,role) select w.org_id,p.user_id,'MEMBER' from org.user_profile p cross join org.workspace w where p.email='duplicate@example.test' and w.slug='ws-one'")
+                .update();
+        assertViolation(
+                () -> jdbc.sql(
+                                "insert into org.workspace_member(workspace_id,org_id,user_id,username,full_name,role) select w.id,w.org_id,p.user_id,'abc','A','MEMBER' from org.user_profile p cross join org.workspace w where p.email='duplicate@example.test' and w.slug='ws-one'")
+                        .update(),
+                "23505",
+                "workspace_member_username_key");
+    }
+
+    @Test
+    void workspaceAuditNeedsAnOrganization() {
+        assertViolation(
+                () -> jdbc.sql(
+                                "insert into iam.security_audit_log(id,workspace_id,action) values(uuidv7(),uuidv7(),'WORKSPACE_CREATED')")
+                        .update(),
+                "23514",
+                "security_audit_log_workspace_check");
+    }
+
+    @Test
+    void workspaceNameIsCaseInsensitiveWithinOneOrganization() {
+        assertViolation(
+                () -> jdbc.sql(
+                                "insert into org.workspace(id,org_id,slug,name,created_by) select uuidv7(),org_id,'other','WS-ONE',created_by from org.workspace where slug='ws-one'")
+                        .update(),
+                "23505",
+                "workspace_name_key");
+    }
 }

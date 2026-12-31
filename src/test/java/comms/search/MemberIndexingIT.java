@@ -101,9 +101,7 @@ class MemberIndexingIT extends SearchFixture {
             for (int i = 0; i < 40; i++) {
                 var username = "user-" + i;
                 threads.submit(() -> {
-                    owner.sql("update org.membership set username=? where org_id=? and user_id=?")
-                            .params(username, org.value(), b.user.value())
-                            .update();
+                    rows.username(org, b.user, username);
                     probe.publish(new MemberNamesChanged(org, b.user));
                 });
             }
@@ -135,7 +133,7 @@ class MemberIndexingIT extends SearchFixture {
         assertThat(engine.all(MEMBERS, other)).hasSize(1);
 
         // A delayed Chat signal can still find the source row before Chat finishes purging.
-        owner.sql("update org.organization set status='DELETING',deleted_at=now() where id=?")
+        owner.sql("update org.workspace set status='DELETING' where id=?")
                 .param(org.value())
                 .update();
         probe.publish(new MessagePosted(

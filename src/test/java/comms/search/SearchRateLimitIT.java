@@ -22,7 +22,7 @@ class SearchRateLimitIT {
     @Test
     void sharedQuota() {
         var r = new AccessRequests(port);
-        var path = "/v1/workspaces/" + r.org.value() + "/search/";
+        var path = "/v1/workspaces/" + r.workspace.value() + "/search/";
         rows.put(r.org, r.user, OWNER, LEFT);
         assertThat(r.get(path + "members?q=a").getStatusCode().value()).isEqualTo(403);
         rows.put(r.org, r.user, OWNER, ACTIVE);

@@ -11,7 +11,7 @@ local_curl() {
     return
   fi
   if [[ $conflict == true ]]; then
-    printf 'HTTP/1.1 409 Conflict\r\n\r\n{"code":"USERNAME_TAKEN"}\n409'
+    printf 'HTTP/1.1 409 Conflict\r\n\r\n{"code":"HANDLE_TAKEN"}\n409'
     return
   fi
   jq -e --arg nick "$expected" '.nickname==$nick and .username=="ahmed"' <<<"${!#}" >/dev/null || exit 1

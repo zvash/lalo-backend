@@ -86,6 +86,9 @@ class GroupRealtimeIsolationIT extends GroupFixture {
         done(remove(a, id, removed.user.value()));
         safe(r, "conversation.left", "removed");
         change(p, "memberRemoved");
+        // This registry is shared by test contexts. Finish prior deliveries before
+        // deliberately holding exactly the three workspace exits below.
+        hold.resume();
         hold.fail();
         var e = connect(exited);
         var v = connect(revoked);
@@ -98,7 +101,15 @@ class GroupRealtimeIsolationIT extends GroupFixture {
         safe(back, "membership.removed", null);
         tx.executeWithoutResult(s -> memberships.join(
                 fixture.organizations.MembershipRows.organization(org), returning.user, MemberRole.MEMBER));
-        await().until(() -> hold.publications().findIncompletePublications().size() == 3);
+        await().untilAsserted(() -> {
+            assertThat(hold.publications().findIncompletePublications()).hasSize(3);
+            assertThat(rows.jdbc()
+                            .sql(
+                                    "select count(*) from modulith.event_publication where status='FAILED' and listener_id='chat.workspace-exit'")
+                            .query(Long.class)
+                            .single())
+                    .isEqualTo(3);
+        });
         body(rename(a, id, "Confidential"), 200);
         change(p, "groupRenamed");
         addPeople(a, id, member());

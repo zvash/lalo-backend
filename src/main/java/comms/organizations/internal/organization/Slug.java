@@ -8,6 +8,15 @@ public final class Slug {
 
     public static final String PATTERN = "[a-z0-9]+(-[a-z0-9]+)*";
 
+    /** Automatic workspace slugs have their own namespace. Keep room for a numeric suffix. */
+    public static String workspace(String name) {
+        String ascii = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD)
+                .replaceAll("\\p{M}+", "");
+        String base = normalize(ascii).replaceAll("[^a-z0-9]+", "-").replaceFirst("^-", "");
+        base = base.substring(0, Math.min(29, base.length())).replaceFirst("-$", "");
+        return base.length() < 3 ? "workspace" : base;
+    }
+
     /** Trims spaces and lower-cases only A–Z, so other characters still fail the pattern. */
     public static @Nullable String normalize(@Nullable String value) {
         if (value == null) return null;

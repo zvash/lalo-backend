@@ -68,7 +68,8 @@ public class WorkspaceService {
             UserId caller, OrgId org, String name, @Nullable String description, @Nullable String username) {
         var ws = new WorkspaceId(ids.generateId());
         name = validName(name);
-        String slug = Usernames.base(name).orElse("workspace").replace('.', '-');
+        description = validDescription(description);
+        String slug = comms.organizations.internal.organization.Slug.workspace(name);
         try {
             for (int n = 1;
                     !workspaces.insert(org, ws, caller, n == 1 ? slug : slug + "-" + n, name, description);
@@ -81,6 +82,15 @@ public class WorkspaceService {
         activate(org, ws, caller, MemberRole.ADMIN, username);
         events.publishEvent(new MemberJoined(ws, caller, MemberRole.ADMIN));
         return ws;
+    }
+
+    private static @Nullable String validDescription(@Nullable String input) {
+        String value = Text.multiLine(input);
+        if (value == null || value.isBlank()) return null;
+        if (value.codePointCount(0, value.length()) > 500)
+            throw ApiException.validation(
+                    List.of(new FieldViolation("description", "SIZE", "Use 500 characters or fewer.")));
+        return value;
     }
 
     private static String validName(String input) {
@@ -104,8 +114,9 @@ public class WorkspaceService {
 
     @Transactional
     public void change(UserId caller, WorkspaceId ws, String name, @Nullable String description) {
-        var org = check(ws, caller, WorkspacePermission.MEMBER_DETAILS_READ);
+        var org = lockForManagement(ws, caller);
         name = validName(name);
+        description = validDescription(description);
         var previous = workspaces.name(ws);
         try {
             workspaces.change(ws, name, description);
@@ -114,6 +125,14 @@ public class WorkspaceService {
         }
         if (!previous.equals(name))
             audit.append(new AuditEntry(WORKSPACE_RENAMED, org, ws, caller, WORKSPACE, ws.value(), Map.of()));
+    }
+
+    // The legacy API has no dedicated permission for workspace administration yet.
+    private OrgId lockForManagement(WorkspaceId ws, UserId caller) {
+        var org = locks.lock(ws).orElseThrow(() -> new ApiException(WORKSPACE_NOT_FOUND));
+        var row = memberships.workspace(ws, caller).orElseThrow(() -> new ApiException(WORKSPACE_NOT_FOUND));
+        MembershipRules.requireManager(row);
+        return org;
     }
 
     private OrgId check(WorkspaceId ws, UserId caller, WorkspacePermission permission) {
@@ -157,7 +176,7 @@ public class WorkspaceService {
 
     @Transactional
     public void changeRole(UserId caller, WorkspaceId ws, UserId target, MemberRole next) {
-        var org = check(ws, caller, WorkspacePermission.MEMBER_DETAILS_READ);
+        var org = lockForManagement(ws, caller);
         MembershipRules.requireWorkspaceRole(next);
         var role = memberships.activeRole(ws, target).orElseThrow(() -> new ApiException(MEMBER_NOT_FOUND));
         if (role == next) return;

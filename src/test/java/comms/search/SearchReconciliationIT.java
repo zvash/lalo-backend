@@ -106,9 +106,7 @@ class SearchReconciliationIT extends SearchFixture {
                 .extracting(hit -> hit.at("/_source/user_id").asString())
                 .containsExactly(a.user.value().toString());
 
-        owner.sql("update org.membership set username='missed-name' where org_id=? and user_id=?")
-                .params(org.value(), a.user.value())
-                .update();
+        rows.username(org, a.user, "missed-name");
         reconciliation.run();
         assertThat(engine.document(index, org, SearchEngine.member(org, a.user))
                         .at("/_source/username")

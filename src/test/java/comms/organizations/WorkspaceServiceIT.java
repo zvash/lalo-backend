@@ -54,7 +54,7 @@ class WorkspaceServiceIT {
         assertThat(directory.isActiveMember(second, user)).isFalse();
         assertThatThrownBy(() -> spaces.join(user, second, null)).hasMessage("FORBIDDEN");
         assertThat(spaces.add(owner, second, user, MemberRole.MEMBER)).isTrue();
-        spaces.updateOwnNames(user, second, new NameChanges("another", "Other"));
+        spaces.updateOwnNames(user, second, new NameChanges("another", "Other", "Workspace name"));
         assertThat(directory.memberNames(first, List.of(user)).get(user).username())
                 .isNotEqualTo("another");
         spaces.changeRole(owner, second, user, MemberRole.ADMIN);
@@ -69,6 +69,7 @@ class WorkspaceServiceIT {
                 .singleElement()
                 .satisfies(w -> {
                     assertThat(w.name()).isEqualTo("Next name");
+                    assertThat(w.fullName()).isEqualTo("Workspace name");
                     assertThat(w.slug()).isEqualTo("more-people");
                     assertThat(w.orgId()).isEqualTo(org.value());
                     assertThat(w.organizationRole()).isEqualTo(MemberRole.MEMBER);

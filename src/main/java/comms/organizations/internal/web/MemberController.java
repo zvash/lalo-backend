@@ -57,14 +57,15 @@ class MemberController {
             @PathVariable UUID workspaceId,
             @ParameterObject @Valid CursorQuery query,
             @RequestParam(required = false) @Nullable MemberStatus status) {
-        var org = new comms.shared.WorkspaceId(workspaceId);
+        var workspace = new comms.shared.WorkspaceId(workspaceId);
         boolean details = access.allows(
                 me.userId(),
                 new comms.shared.WorkspaceId(workspaceId),
                 WorkspacePermission.MEMBER_DETAILS_READ); // TRD 12.3, Q14
         if (!details && status != null && status != MemberStatus.ACTIVE)
             throw new ApiException(CommonErrorCode.FORBIDDEN);
-        return members.page(org, details ? status : MemberStatus.ACTIVE, query, row -> MemberResponse.of(row, details));
+        return members.page(
+                workspace, details ? status : MemberStatus.ACTIVE, query, row -> MemberResponse.of(row, details));
     }
 
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)

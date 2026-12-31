@@ -25,7 +25,7 @@ record MeResponse(
                 profile.userId(),
                 profile.email(),
                 profile.fullName(),
-                profile.displayName(),
+                profile.fullName(), // PR 6 compatibility field
                 profile.timeZone(),
                 profile.locale(),
                 memberships.stream()

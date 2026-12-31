@@ -45,7 +45,7 @@ public class MemberQueries {
     }
 
     public <T> CursorPage<T> page(
-            comms.shared.WorkspaceId org,
+            comms.shared.WorkspaceId workspace,
             @Nullable MemberStatus status,
             CursorQuery query,
             Function<MemberView, T> mapper) {
@@ -54,7 +54,7 @@ public class MemberQueries {
                 : codec.decode(query.cursor(), MemberPosition.class).userId();
         int limit = query.limitOrDefault();
         return CursorPage.fromLookahead(
-                memberships.page(org, status, after, limit + 1),
+                memberships.page(workspace, status, after, limit + 1),
                 limit,
                 row -> new MemberPosition(1, "userIdAsc", row.userId()),
                 mapper,

@@ -18,7 +18,6 @@ import org.springframework.transaction.annotation.*;
 @Service
 public class OrganizationMemberService {
     private final OrganizationRepository organizations;
-    private final WorkspaceRepository workspaces;
     private final WorkspaceLock locks;
     private final MembershipRepository memberships;
     private final SecurityAuditLog audit;
@@ -28,7 +27,6 @@ public class OrganizationMemberService {
 
     OrganizationMemberService(
             OrganizationRepository organizations,
-            WorkspaceRepository workspaces,
             WorkspaceLock locks,
             MembershipRepository memberships,
             SecurityAuditLog audit,
@@ -36,7 +34,6 @@ public class OrganizationMemberService {
             AccessPolicy access,
             OrganizationLimits limits) {
         this.organizations = organizations;
-        this.workspaces = workspaces;
         this.locks = locks;
         this.memberships = memberships;
         this.audit = audit;

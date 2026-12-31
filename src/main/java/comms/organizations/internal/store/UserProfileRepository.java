@@ -42,7 +42,7 @@ public class UserProfileRepository {
 
     public UserProfile require(UserId id) {
         return jdbc.sql("""
-            select user_id, email, full_name, full_name as display_name, time_zone, locale
+            select user_id, email, full_name, time_zone, locale
             from org.user_profile where user_id = ?
             """).param(id.value()).query(UserProfile.class).single();
     }
@@ -58,7 +58,7 @@ public class UserProfileRepository {
               and (full_name, time_zone, locale) is distinct from
                   (coalesce(:fullName, full_name),
                    coalesce(:timeZone, time_zone), coalesce(:locale, locale))
-            returning user_id, email, full_name, full_name as display_name, time_zone, locale
+            returning user_id, email, full_name, time_zone, locale
             """)
                 .param("id", id.value())
                 .param("fullName", changes.fullName())

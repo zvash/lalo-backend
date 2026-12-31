@@ -50,7 +50,7 @@ record UpdateMeRequest(
     }
 
     ProfileChanges changes() {
-        return new ProfileChanges(fullName, displayName, timeZone, ProfileDefaults.canonicalLocale(locale));
+        return new ProfileChanges(fullName, timeZone, ProfileDefaults.canonicalLocale(locale));
     }
 
     @Override
