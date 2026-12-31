@@ -9,7 +9,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public record InvitationRows(JdbcClient jdbc, TransactionTemplate tx, InvitationLinks links) {
     public UUID create(OrgId org, UserId owner, String email, String role) {
         return jdbc.sql(
-                        "insert into org.invitation(id,org_id,email,role,invited_by,expires_at) values(uuidv7(),?,?,?,?,now()+interval '168 hours') returning id")
+                        "with i as (insert into org.invitation(id,org_id,email,org_role,invited_by,expires_at) values(uuidv7(),?,?,?,?,now()+interval '168 hours') returning id, org_id, org_role) insert into org.invitation_workspace(invitation_id,workspace_id,org_id,role) select i.id,w.id,i.org_id,i.org_role from i join org.workspace w using(org_id) order by w.created_at,w.id limit 1 returning invitation_id")
                 .params(org.value(), email, role, owner.value())
                 .query(UUID.class)
                 .single();

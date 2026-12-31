@@ -5,6 +5,7 @@ CREATE TABLE iam.security_audit_log
     occurred_at     TIMESTAMPTZ CONSTRAINT security_audit_log_occurred_at_nn NOT NULL DEFAULT now(),
     actor_user_id   UUID,
     org_id          UUID,
+    workspace_id    UUID,
     action          TEXT        CONSTRAINT security_audit_log_action_nn      NOT NULL,
     target_type     TEXT,
     target_id       UUID,
@@ -14,6 +15,7 @@ CREATE TABLE iam.security_audit_log
     CONSTRAINT security_audit_log_action_check CHECK (action ~ '^[A-Z][A-Z0-9_]{0,63}$'),
     CONSTRAINT security_audit_log_target_type_check CHECK (target_type ~ '^[A-Z][A-Z0-9_]{0,31}$'),
     CONSTRAINT security_audit_log_target_check CHECK ((target_type IS NULL) = (target_id IS NULL)),
+    CONSTRAINT security_audit_log_workspace_check CHECK (workspace_id IS NULL OR org_id IS NOT NULL),
     CONSTRAINT security_audit_log_source_check CHECK (source_event_id IS NULL OR org_id IS NULL),
     CONSTRAINT security_audit_log_details_check CHECK (jsonb_typeof(details) = 'object')
 ) PARTITION BY RANGE (occurred_at);
@@ -50,6 +52,9 @@ COMMENT ON CONSTRAINT security_audit_log_details_check ON iam.security_audit_log
 COMMENT ON INDEX iam.security_audit_log_pkey IS 'Enforce uniqueness of each ID and event time pair.';
 COMMENT ON INDEX iam.security_audit_log_org_time_idx IS 'Read one organization in descending time and ID order.';
 COMMENT ON INDEX iam.security_audit_log_source_event_key IS 'Ignore repeated imports of the same event at the same instant.';
+
+COMMENT ON COLUMN iam.security_audit_log.workspace_id IS 'Workspace of the action, when scoped to one workspace.';
+COMMENT ON CONSTRAINT security_audit_log_workspace_check ON iam.security_audit_log IS 'Workspace actions require the parent organization.';
 
 CREATE FUNCTION iam.copy_security_audit_comments(part regclass)
 RETURNS void LANGUAGE plpgsql
@@ -200,4 +205,3 @@ REVOKE ALL ON FUNCTION iam.create_security_audit_partition(date),
 GRANT EXECUTE ON FUNCTION iam.ensure_security_audit_partitions(),
                           iam.drop_expired_security_audit_partitions() TO comms_app;
 SELECT iam.ensure_security_audit_partitions();
-
