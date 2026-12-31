@@ -17,12 +17,12 @@ class UsernamesTests {
         assertThat(Usernames.base("A B")).contains("a.b");
         for (String s : new String[] {"احمد", "Jo", "😀😀", "", "ines@acme.test"})
             assertThat(Usernames.base(s)).isEmpty();
-        String base = "a".repeat(27);
+        String base = "a".repeat(25);
         assertThat(Usernames.base(base + " " + "b".repeat(12))).contains(base);
         for (int n : new int[] {2, 999, 1000})
             assertThat(Usernames.withSuffix(base + "b", n))
                     .matches(Usernames.PATTERN)
                     .endsWith("-" + n)
-                    .hasSizeLessThanOrEqualTo(32);
+                    .hasSizeLessThanOrEqualTo(30);
     }
 }

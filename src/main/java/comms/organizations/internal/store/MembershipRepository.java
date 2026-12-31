@@ -346,7 +346,11 @@ public class MembershipRepository {
                         .params(ws.value(), name, user.value())
                         .update()
                 != 1)
-            throw new comms.shared.ApiException(comms.organizations.internal.OrganizationsErrorCode.USERNAME_TAKEN);
+            throw new comms.shared.ApiException(
+                    comms.organizations.internal.OrganizationsErrorCode.HANDLE_TAKEN,
+                    null,
+                    Map.of("workspaceId", ws.value()),
+                    null);
     }
 
     public void release(WorkspaceId ws, UserId user, String name) {

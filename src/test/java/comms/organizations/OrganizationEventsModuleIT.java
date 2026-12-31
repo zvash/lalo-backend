@@ -339,7 +339,7 @@ class OrganizationEventsModuleIT {
                         e -> assertThat(e).isEqualTo(new MemberNamesChanged(MembershipRows.workspace(org), owner)));
         memberships.updateOwnNames(owner, MembershipRows.workspace(org), changes);
         assertThatThrownBy(() -> memberships.updateOwnNames(member, MembershipRows.workspace(org), changes))
-                .hasMessage("USERNAME_TAKEN");
+                .hasMessage("HANDLE_TAKEN");
         assertThat(events.ofType(MemberNamesChanged.class))
                 .containsExactly(new MemberNamesChanged(MembershipRows.workspace(org), owner));
     }

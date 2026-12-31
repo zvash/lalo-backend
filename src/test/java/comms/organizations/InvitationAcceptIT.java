@@ -167,7 +167,7 @@ class InvitationAcceptIT {
             rows.put(r.org, holder, MEMBER, status);
             rows.username(r.workspace, holder, "ines");
             if (status == ACTIVE) rows.put(r.org, r.user, OWNER, LEFT);
-            error(request("INES"), 409, "USERNAME_TAKEN");
+            error(request("INES"), 409, "HANDLE_TAKEN");
             assertThat(offers.status(id)).isEqualTo("PENDING");
             assertThat(rows.jdbc()
                             .sql(

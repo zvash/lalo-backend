@@ -47,7 +47,7 @@ class OwnNamesIT extends JoinNameFixture {
         for (var status : List.of(ACTIVE, LEFT, REMOVED)) {
             rows.put(r.org, other.user, MEMBER, status);
             rows.username(r.workspace, other.user, "ines");
-            error(r.patch(path, Map.of("username", "INES", "nickname", "Changed")), 409, "USERNAME_TAKEN");
+            error(r.patch(path, Map.of("username", "INES", "nickname", "Changed")), 409, "HANDLE_TAKEN");
             if (status != ACTIVE) error(other.patch(path, Map.of()), 403, "NOT_A_MEMBER");
         }
         var audit = expect(r.get(r.path + "/audit-log"), 200).get("items");

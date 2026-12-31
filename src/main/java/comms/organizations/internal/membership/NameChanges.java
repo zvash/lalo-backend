@@ -8,7 +8,7 @@ public record NameChanges(
         @Nullable String username, @Nullable String nickname) {
     MemberName applyTo(MemberName current) {
         return new MemberName(
-                username == null ? current.username() : username,
+                username == null ? current.username() : Usernames.require(username),
                 nickname == null ? current.nickname() : nickname.isEmpty() ? null : nickname,
                 current.fullName());
     }
