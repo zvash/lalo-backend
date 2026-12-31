@@ -27,13 +27,13 @@ public class UsernameChooser {
         this.random = random;
     } // tests
 
-    /** Call only while the organization row is locked (join) or was inserted in this transaction (create). */
-    public String choose(OrgId org, UserId user, @Nullable String requested) {
+    /** Call only while the workspace row is locked (join) or was inserted in this transaction (create). */
+    public String choose(WorkspaceId org, UserId user, @Nullable String requested) {
         if (requested != null) {
             if (memberships.usernameTaken(org, requested, user)) throw new ApiException(USERNAME_TAKEN);
             return requested;
         }
-        var base = Usernames.base(profiles.require(user).displayName());
+        var base = Usernames.base(profiles.require(user).fullName());
         if (base.isPresent()) {
             var taken = memberships.usernamesLike(org, base.get()); // base and base-<digits>, every status
             if (!taken.contains(base.get())) return base.get();

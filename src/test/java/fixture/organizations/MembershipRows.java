@@ -5,6 +5,13 @@ import comms.shared.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 public record MembershipRows(JdbcClient jdbc) {
+    public void username(WorkspaceId workspace, UserId user, String name) {
+        if (jdbc.sql("""
+       with h as (update org.workspace_handle set handle=? where workspace_id=? and kind='USER' and target_id=? returning workspace_id,target_id,handle)
+       update org.workspace_member m set username=h.handle from h where m.workspace_id=h.workspace_id and m.user_id=h.target_id
+       """).params(name, workspace.value(), user.value()).update() != 1) throw new AssertionError();
+    }
+
     public void profile(UserId user) {
         jdbc.sql("""
 insert into org.user_profile(user_id,email,full_name,time_zone,locale)
@@ -53,7 +60,11 @@ on conflict(org_id,user_id) do update set role=excluded.role,status=excluded.sta
                         status == MembershipStatus.ACTIVE,
                         status == MembershipStatus.LEFT ? user.value() : null)
                 .update();
-        var ws = workspace(org).value();
+        var ws = jdbc.sql("select id from org.workspace where org_id=? order by created_at,id limit 1")
+                .param(org.value())
+                .query(java.util.UUID.class)
+                .optional()
+                .orElse(workspace(org).value());
         jdbc.sql(
                         "insert into org.workspace(id,org_id,slug,name,created_by) values(?,?,'first','Fixture',?) on conflict(id) do nothing")
                 .params(ws, org.value(), user.value())

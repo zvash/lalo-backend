@@ -44,8 +44,8 @@ class SecurityAuditLogIT {
 
     void businessWrite() {
         jdbc.sql("""
-insert into org.user_profile(user_id,email,full_name,display_name,time_zone,locale)
-values (?,?,'Ana','Ana','UTC','en')
+insert into org.user_profile(user_id,email,full_name,time_zone,locale)
+values (?,?,'Ana','UTC','en')
 """).params(actor.value(), actor.value() + "@example.test").update();
         log.append(entry());
     }

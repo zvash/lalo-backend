@@ -9,7 +9,8 @@ public record NameChanges(
     MemberName applyTo(MemberName current) {
         return new MemberName(
                 username == null ? current.username() : username,
-                nickname == null ? current.nickname() : nickname.isEmpty() ? null : nickname);
+                nickname == null ? current.nickname() : nickname.isEmpty() ? null : nickname,
+                current.fullName());
     }
 
     @Override

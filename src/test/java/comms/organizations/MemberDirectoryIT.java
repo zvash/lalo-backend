@@ -8,7 +8,7 @@ import static org.awaitility.Awaitility.await;
 import comms.identity.spi.*;
 import comms.organizations.events.MemberRole;
 import comms.organizations.internal.store.MembershipRepository;
-import comms.organizations.internal.store.OrganizationRepository;
+import comms.organizations.internal.store.WorkspaceLock;
 import comms.shared.*;
 import fixture.identity.*;
 import fixture.organizations.*;
@@ -103,7 +103,7 @@ class MemberDirectoryIT {
         rows.put(org, removed, MEMBER, REMOVED);
         rows.put(org, user, MEMBER, ACTIVE);
         var start = rows.jdbc()
-                .sql("select joined_at from org.membership where org_id=? and user_id=?")
+                .sql("select joined_at from org.workspace_member where workspace_id=? and user_id=?")
                 .params(org.value(), user.value())
                 .query(java.sql.Timestamp.class)
                 .single()
@@ -114,8 +114,15 @@ class MemberDirectoryIT {
         rows.put(org, user, MEMBER, LEFT);
         assertThat(directory.activeMembersSince(org, ids)).isEmpty();
         tx.executeWithoutResult(status -> {
-            organizations.lock(new comms.shared.OrgId(org.value())).orElseThrow();
-            memberships.upsertActive(new comms.shared.OrgId(org.value()), user, MemberRole.MEMBER, "fixture");
+            organizations.lock(org).orElseThrow();
+            var parent = MembershipRows.organization(org);
+            memberships.upsertActive(parent, user, MemberRole.MEMBER);
+            memberships.activate(
+                    org,
+                    parent,
+                    user,
+                    MemberRole.MEMBER,
+                    memberships.storedNames(org, user).orElseThrow().username());
         });
         assertThat(directory.activeMembersSince(org, ids).get(user)).isAfter(start);
         rows.organizationStatus(org, "SUSPENDED");
@@ -153,12 +160,20 @@ class MemberDirectoryIT {
     void pages() {
         var stream = directory.streamMembers(org);
         rows.put(org, user, OWNER, ACTIVE);
-        rows.jdbc().sql("""
+        rows.jdbc()
+                .sql("""
             with ids as (select uuidv7() id from generate_series(1,1200)), profiles as (
-            insert into org.user_profile(user_id,email,full_name,display_name,time_zone,locale)
-            select id,id::text||'@fixture.test','Full','Display','UTC','en' from ids returning user_id)
-            insert into org.membership(org_id,user_id,role,username) select ?,user_id,'MEMBER','fx-'||right(replace(user_id::text,'-',''),29) from profiles
-            """).param(org.value()).update();
+            insert into org.user_profile(user_id,email,full_name,time_zone,locale)
+            select id,id::text||'@fixture.test','Full','UTC','en' from ids returning user_id)
+             , members as (insert into org.organization_member(org_id,user_id,role) select ?,user_id,'MEMBER' from profiles returning user_id),
+             handles as (insert into org.workspace_handle(workspace_id,handle,kind,target_id) select ?,'fx-'||right(replace(user_id::text,'-',''),27),'USER',user_id from members returning *)
+             insert into org.workspace_member(workspace_id,user_id,org_id,role,username,full_name) select workspace_id,target_id,?,'MEMBER',handle,'Full' from handles
+            """)
+                .params(
+                        MembershipRows.organization(org).value(),
+                        org.value(),
+                        MembershipRows.organization(org).value())
+                .update();
         var ids = stream.map(DirectoryMember::userId).toList();
         assertThat(ids).hasSize(1201).doesNotHaveDuplicates().isSortedAccordingTo(Comparator.comparing(id -> id.value()
                 .toString()));
@@ -170,7 +185,7 @@ class MemberDirectoryIT {
     TransactionTemplate tx;
 
     @Autowired
-    OrganizationRepository organizations;
+    WorkspaceLock organizations;
 
     @Test
     void sharedLockRequiresTransactionAndActiveOrganization() {
@@ -206,10 +221,9 @@ class MemberDirectoryIT {
                     assertThat(directory.lockActiveWorkspace(org)).isTrue();
                     var waiting = executor.submit(() -> tx.execute(t -> {
                         rows.jdbc().sql("set local lock_timeout='15s'").update();
-                        assertThat(organizations.lock(new comms.shared.OrgId(other.value())))
-                                .isPresent();
+                        assertThat(organizations.lock(other)).isPresent();
                         writerPid.complete(pid());
-                        return organizations.lock(new comms.shared.OrgId(org.value()));
+                        return organizations.lock(org);
                     }));
                     // PostgreSQL may wait on just one member of a shared row lock at a time.
                     int blocked = writerPid.orTimeout(5, TimeUnit.SECONDS).join();

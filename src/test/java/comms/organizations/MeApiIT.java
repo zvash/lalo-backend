@@ -53,7 +53,7 @@ class MeApiIT {
     }
 
     @Test
-    void patchNormalizesAndPersistsAllFields() {
+    void patchNormalizesAndPersistsAccountFieldsAndIgnoresDisplayName() {
         var profile = success(get(token));
         var before = updatedAt();
         var display = "😀".repeat(100);
@@ -61,13 +61,13 @@ class MeApiIT {
             {"fullName":" Jose\u0301 ","displayName":"%s","timeZone":"Asia/Tehran","locale":"zh-hant-tw"}
             """.formatted(display)));
         profile.put("fullName", "José")
-                .put("displayName", display)
+                .put("displayName", "José")
                 .put("timeZone", "Asia/Tehran")
                 .put("locale", "zh-Hant-TW");
         assertThat(changed).isEqualTo(profile);
         assertThat(success(get(token))).isEqualTo(profile);
         assertThat(updatedAt()).isAfter(before);
-        profile.put("timeZone", "UTC").put("displayName", "New");
+        profile.put("timeZone", "UTC").put("displayName", "José");
         assertThat(success(patch("""
             {"email":"other@example.test","fullName":null,"displayName":"New","timeZone":"UTC","extra":1}
             """))).isEqualTo(profile);

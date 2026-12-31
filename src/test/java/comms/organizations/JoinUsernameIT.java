@@ -27,7 +27,7 @@ class JoinUsernameIT extends JoinNameFixture {
         String username = name(guest);
         assertThat(username).matches("member-[0-9]{6}");
         rows.jdbc()
-                .sql("update org.membership set nickname='Ana' where org_id=? and user_id=?")
+                .sql("update org.workspace_member set display_name='Ana' where org_id=? and user_id=?")
                 .params(r.org.value(), guest.user.value())
                 .update();
         for (var status : List.of(LEFT, REMOVED)) {
@@ -36,7 +36,7 @@ class JoinUsernameIT extends JoinNameFixture {
             expect(join(guest), 200);
             assertThat(name(guest)).isEqualTo(username);
             assertThat(rows.jdbc()
-                            .sql("select nickname from org.membership where org_id=? and user_id=?")
+                            .sql("select display_name from org.workspace_member where org_id=? and user_id=?")
                             .params(r.org.value(), guest.user.value())
                             .query(String.class)
                             .single())

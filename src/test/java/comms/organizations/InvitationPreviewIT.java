@@ -73,7 +73,7 @@ class InvitationPreviewIT {
     void publicPreview() {
         rows.put(r.org, r.user, OWNER, LEFT);
         rows.jdbc()
-                .sql("update org.user_profile set display_name='Changed' where user_id=?")
+                .sql("update org.user_profile set full_name='Changed' where user_id=?")
                 .param(r.user.value())
                 .update();
         var subject = UUID.randomUUID().toString();

@@ -57,16 +57,20 @@ class RightToLeftTextIT extends JoinNameFixture {
         assertThat(expect(other.get(path), 200).get("organizationName").asString())
                 .isEqualTo(text);
         expect(other.send("POST", path + "/accept", null, null), 200);
-        assertThat(expect(other.patch("/v1/workspaces/" + id.value() + "/members/me", Map.of("nickname", text)), 200)
+        assertThat(expect(
+                                other.patch(
+                                        "/v1/workspaces/" + r.firstWorkspace(id).value() + "/members/me",
+                                        Map.of("nickname", text)),
+                                200)
                         .get("nickname")
                         .asString())
                 .isEqualTo(text);
-        assertThat(expect(r.get("/v1/workspaces/" + id.value() + "/members"), 200)
+        assertThat(expect(r.get("/v1/workspaces/" + r.firstWorkspace(id).value() + "/members"), 200)
                         .get("items")
                         .valueStream()
                         .anyMatch(x -> text.equals(x.path("nickname").asString(""))))
                 .isTrue();
-        String list = "/v1/workspaces/" + id.value() + "/conversations";
+        String list = "/v1/workspaces/" + r.firstWorkspace(id).value() + "/conversations";
         try (var socket =
                 new fixture.realtime.RealtimeClient(port, fixture.realtime.RealtimeClient.ticket(port, r.token))) {
             socket.ready();

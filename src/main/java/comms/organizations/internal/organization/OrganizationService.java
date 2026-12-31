@@ -6,7 +6,6 @@ import comms.identity.AuditEntry;
 import comms.identity.AuditTargetType;
 import comms.identity.OrgPermission;
 import comms.identity.SecurityAuditLog;
-import comms.organizations.events.MemberJoined;
 import comms.organizations.events.MemberRole;
 import comms.organizations.events.OrganizationCreated;
 import comms.organizations.internal.OrganizationsErrorCode;
@@ -16,7 +15,6 @@ import comms.shared.ApiException;
 import comms.shared.OrgId;
 import comms.shared.UserId;
 import comms.shared.UuidV7;
-import comms.shared.WorkspaceId;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -25,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrganizationService {
     private final OrganizationRepository organizations;
-    private final comms.organizations.internal.membership.UsernameChooser chooser;
+    private final comms.organizations.internal.membership.WorkspaceService spaces;
     private final MembershipRepository memberships;
     private final SecurityAuditLog audit;
     private final ApplicationEventPublisher events;
@@ -34,14 +32,14 @@ public class OrganizationService {
 
     OrganizationService(
             OrganizationRepository organizations,
-            comms.organizations.internal.membership.UsernameChooser chooser,
+            comms.organizations.internal.membership.WorkspaceService spaces,
             MembershipRepository memberships,
             SecurityAuditLog audit,
             ApplicationEventPublisher events,
             UuidV7 ids,
             AccessPolicy access) {
         this.organizations = organizations;
-        this.chooser = chooser;
+        this.spaces = spaces;
         this.memberships = memberships;
         this.audit = audit;
         this.events = events;
@@ -53,11 +51,11 @@ public class OrganizationService {
     public OrganizationView create(UserId creator, NewOrganization request) {
         var id = new OrgId(ids.generateId());
         if (!organizations.insert(id, request, creator)) throw new ApiException(OrganizationsErrorCode.SLUG_TAKEN);
-        memberships.insertActive(id, creator, MemberRole.OWNER, chooser.choose(id, creator, request.username()));
+        memberships.upsertActive(id, creator, MemberRole.OWNER);
         audit.append(new AuditEntry(
                 AuditAction.ORGANIZATION_CREATED, id, creator, AuditTargetType.ORGANIZATION, id.value(), Map.of()));
         events.publishEvent(new OrganizationCreated(id, creator));
-        events.publishEvent(new MemberJoined(new WorkspaceId(id.value()), creator, MemberRole.OWNER));
+        spaces.createLocked(creator, id, request.name(), null, request.username());
         return organizations.view(id, creator).orElseThrow();
     }
 

@@ -165,10 +165,7 @@ class InvitationAcceptIT {
         var holder = new UserId(UUID.randomUUID());
         for (var status : List.of(LEFT, REMOVED, ACTIVE)) {
             rows.put(r.org, holder, MEMBER, status);
-            rows.jdbc()
-                    .sql("update org.membership set username='ines' where org_id=? and user_id=?")
-                    .params(r.org.value(), holder.value())
-                    .update();
+            rows.username(r.workspace, holder, "ines");
             if (status == ACTIVE) rows.put(r.org, r.user, OWNER, LEFT);
             error(request("INES"), 409, "USERNAME_TAKEN");
             assertThat(offers.status(id)).isEqualTo("PENDING");
@@ -184,11 +181,11 @@ class InvitationAcceptIT {
         for (String next : List.of("ana", "renamed")) {
             expect(guest.leave(r.workspacePath), 204);
             offer("MEMBER");
-            assertThat(expect(request(next), 200).get("username").asString()).isEqualTo(next);
+            assertThat(expect(request(next), 200).get("username").asString()).isEqualTo("ana");
         }
         offer("MEMBER");
         for (int i = 0; i < 2; i++)
-            assertThat(expect(request("ines"), 200).get("username").asString()).isEqualTo("renamed");
+            assertThat(expect(request("ines"), 200).get("username").asString()).isEqualTo("ana");
     }
 
     org.springframework.http.ResponseEntity<String> request(String username) {

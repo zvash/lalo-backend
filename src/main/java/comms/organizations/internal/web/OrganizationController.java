@@ -110,7 +110,7 @@ class OrganizationController {
     @PostMapping("/v1/workspaces/{workspaceId}/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     ResponseEntity<Void> leave(CurrentUser me, @PathVariable UUID workspaceId) {
-        service.leave(me.userId(), new OrgId(workspaceId));
+        service.leave(me.userId(), new comms.shared.WorkspaceId(workspaceId));
         return ResponseEntity.noContent().build();
     }
 }

@@ -40,14 +40,14 @@ abstract class JoinNameFixture {
 
     void display(OrgRequests g, String name) {
         rows.jdbc()
-                .sql("update org.user_profile set display_name=? where user_id=?")
+                .sql("update org.user_profile set full_name=? where user_id=?")
                 .params(name, g.user.value())
                 .update();
     }
 
     String name(OrgRequests g) {
         return rows.jdbc()
-                .sql("select username from org.membership where org_id=? and user_id=?")
+                .sql("select username from org.workspace_member where org_id=? and user_id=?")
                 .params(r.org.value(), g.user.value())
                 .query(String.class)
                 .single();

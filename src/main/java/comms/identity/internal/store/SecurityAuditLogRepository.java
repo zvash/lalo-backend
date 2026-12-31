@@ -27,13 +27,14 @@ public class SecurityAuditLogRepository {
     @NotTenantScoped(reason = "Account actions have no organization.")
     public void insert(UUID id, AuditEntry entry) {
         jdbc.sql("""
-                insert into iam.security_audit_log(id,actor_user_id,org_id,action,target_type,target_id,details)
-                values(?,?,?,?,?,?,cast(? as jsonb))
+                insert into iam.security_audit_log(id,actor_user_id,org_id,workspace_id,action,target_type,target_id,details)
+                values(?,?,?,?,?,?,?,cast(? as jsonb))
                 """)
                 .params(
                         id,
                         entry.actorUserId() == null ? null : entry.actorUserId().value(),
                         entry.orgId() == null ? null : entry.orgId().value(),
+                        entry.workspaceId() == null ? null : entry.workspaceId().value(),
                         entry.action().name(),
                         entry.targetType() == null ? null : entry.targetType().name(),
                         entry.targetId(),

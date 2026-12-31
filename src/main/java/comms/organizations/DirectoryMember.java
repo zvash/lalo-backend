@@ -10,7 +10,12 @@ public record DirectoryMember(
         @org.jspecify.annotations.Nullable String nickname,
         String email,
         MemberRole role,
-        Instant joinedAt) {
+        Instant joinedAt,
+        String fullName) {
+    public @org.jspecify.annotations.Nullable String displayName() {
+        return nickname;
+    }
+
     @Override
     public String toString() {
         return "DirectoryMember[userId=" + userId.value() + ", role=" + role + "]";

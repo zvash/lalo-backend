@@ -68,7 +68,8 @@ class LastOwnerConcurrencyIT {
 
     void checkState(int count) {
         assertThat(rows.jdbc()
-                        .sql("select count(*) from org.membership where org_id=? and role='OWNER' and status='ACTIVE'")
+                        .sql(
+                                "select count(*) from org.organization_member where org_id=? and role='OWNER' and status='ACTIVE'")
                         .param(r.org.value())
                         .query(Integer.class)
                         .single())

@@ -28,6 +28,16 @@ public class OrgRequests extends AccessRequests {
         return req.retrieve().toEntity(String.class);
     }
 
+    public comms.shared.WorkspaceId firstWorkspace(comms.shared.OrgId id) {
+        return new comms.shared.WorkspaceId(UUID.fromString(expect(get("/v1/me/workspaces"), 200)
+                .valueStream()
+                .filter(r -> r.get("orgId").asString().equals(id.value().toString()))
+                .findFirst()
+                .orElseThrow()
+                .get("workspaceId")
+                .asString()));
+    }
+
     public ResponseEntity<String> create(String slug, UUID key) {
         return send("POST", "/v1/orgs", Map.of("slug", slug, "name", " Acme "), key);
     }

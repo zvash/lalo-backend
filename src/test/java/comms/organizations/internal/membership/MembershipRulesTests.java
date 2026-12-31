@@ -14,15 +14,15 @@ class MembershipRulesTests {
             for (int owners : new int[] {1, 2}) {
                 boolean last = current == MemberRole.OWNER && owners == 1;
                 if (last)
-                    assertThatThrownBy(() -> MembershipRules.requireRemainingOwner(current, owners))
+                    assertThatThrownBy(() -> OrganizationMemberRules.requireRemainingOwner(current, owners))
                             .hasMessage("LAST_OWNER");
-                else MembershipRules.requireRemainingOwner(current, owners);
+                else OrganizationMemberRules.requireRemainingOwner(current, owners);
                 for (var next : MemberRole.values()) {
                     if (last && next != current)
-                        assertThatThrownBy(() -> MembershipRules.roleChange(current, next, owners))
+                        assertThatThrownBy(() -> OrganizationMemberRules.roleChange(current, next, owners))
                                 .hasMessage("LAST_OWNER");
                     else
-                        assertThat(MembershipRules.roleChange(current, next, owners))
+                        assertThat(OrganizationMemberRules.roleChange(current, next, owners))
                                 .isEqualTo(current != next);
                 }
             }

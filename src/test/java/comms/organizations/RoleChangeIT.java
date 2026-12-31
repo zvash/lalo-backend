@@ -49,7 +49,7 @@ class RoleChangeIT {
         }
         var entries = expect(r.get(r.path + "/audit-log"), 200).get("items");
         assertThat(entries).hasSize(4);
-        assertThat(entries.at("/0/action").asString()).isEqualTo("MEMBER_ROLE_CHANGED");
+        assertThat(entries.at("/0/action").asString()).isEqualTo("ORG_ROLE_CHANGED");
         assertThat(entries.at("/0/details/from").asString()).isEqualTo("OWNER");
         assertThat(entries.at("/0/details/to").asString()).isEqualTo("ADMIN");
         error(target.role(r.workspacePath, r.user, "MEMBER"), 403, "FORBIDDEN");

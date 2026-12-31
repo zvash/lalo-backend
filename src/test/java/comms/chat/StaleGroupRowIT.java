@@ -33,7 +33,8 @@ class StaleGroupRowIT extends GroupFixture {
         var ids = List.of(admin.user.value());
         body(add(b, id, key, ids), 200);
         exit(false, true);
-        tx.executeWithoutResult(s -> memberships.join(new comms.shared.OrgId(org.value()), b.user, MemberRole.MEMBER));
+        tx.executeWithoutResult(s ->
+                memberships.join(fixture.organizations.MembershipRows.organization(org), b.user, MemberRole.MEMBER));
         assertThat(access.activeConversationIds(org, b.user)).containsExactly(new ConversationId(dm));
         assertThat(b.get(path(org).replaceAll("/$", "")).getBody()).doesNotContain(id.toString());
         for (var suffix : List.of("", "/members", "/messages"))

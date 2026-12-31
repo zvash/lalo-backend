@@ -24,7 +24,7 @@ class OwnNamesConcurrencyIT extends JoinNameFixture {
         rows.put(r.org, other.user, MEMBER, ACTIVE);
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var futures = new ArrayList<java.util.concurrent.Future<Integer>>();
-            try (var lock = new OrgLock(db, r.org)) {
+            try (var lock = new OrgLock(db, r.workspace)) {
                 for (var who : List.of(r, other))
                     futures.add(
                             pool.submit(() -> who.patch(r.workspacePath + "/members/me", Map.of("username", "equal"))

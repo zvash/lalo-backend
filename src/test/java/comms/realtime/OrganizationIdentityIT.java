@@ -61,8 +61,11 @@ class OrganizationIdentityIT {
         var base = "/v1/workspaces/" + org.value();
         for (var user : List.of(b, c)) {
             var id = offers.create(
-                    new comms.shared.OrgId(org.value()), a.user, user.token.substring(5) + "@probe.test", "MEMBER");
-            var path = offers.path(new comms.shared.OrgId(org.value()), id);
+                    fixture.organizations.MembershipRows.organization(org),
+                    a.user,
+                    user.token.substring(5) + "@probe.test",
+                    "MEMBER");
+            var path = offers.path(fixture.organizations.MembershipRows.organization(org), id);
             assertThat(expect(user.get(path), 200).get("inviterName").asString())
                     .startsWith("DisplayCanary");
             scan(expect(

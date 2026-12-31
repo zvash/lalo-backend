@@ -3,8 +3,8 @@ package comms.organizations.internal.membership;
 import comms.organizations.DirectoryMember;
 import comms.organizations.MemberDirectory;
 import comms.organizations.internal.store.MembershipRepository;
-import comms.organizations.internal.store.OrganizationRepository;
-import comms.shared.OrgId;
+import comms.organizations.internal.store.WorkspaceLock;
+import comms.organizations.internal.store.WorkspaceRepository;
 import comms.shared.UserId;
 import comms.shared.WorkspaceId;
 import java.time.Instant;
@@ -24,9 +24,11 @@ class JdbcMemberDirectory implements MemberDirectory {
     private final MembershipRepository memberships;
     private static final int PAGE = 500;
 
-    private final OrganizationRepository organizations;
+    private final WorkspaceRepository organizations;
+    private final WorkspaceLock locks;
 
-    JdbcMemberDirectory(MembershipRepository memberships, OrganizationRepository organizations) {
+    JdbcMemberDirectory(MembershipRepository memberships, WorkspaceRepository organizations, WorkspaceLock locks) {
+        this.locks = locks;
         this.organizations = organizations;
         this.memberships = memberships;
     }
@@ -34,18 +36,15 @@ class JdbcMemberDirectory implements MemberDirectory {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean lockActiveWorkspace(WorkspaceId workspace) {
-        return organizations.lockShared(new OrgId(workspace.value()));
+        return locks.shared(workspace);
     }
 
     public boolean isActiveWorkspace(WorkspaceId workspace) {
-        return organizations.isActive(new OrgId(workspace.value()));
+        return organizations.parent(workspace).isPresent();
     }
 
     public boolean isActiveMember(WorkspaceId workspace, UserId user) {
-        return memberships
-                .find(new OrgId(workspace.value()), user)
-                .filter(m -> m.status() == MemberStatus.ACTIVE)
-                .isPresent();
+        return memberships.activeMember(workspace, user).isPresent();
     }
 
     @Override
@@ -67,21 +66,21 @@ class JdbcMemberDirectory implements MemberDirectory {
 
     public Set<UserId> activeMembers(WorkspaceId workspace, Collection<UserId> users) {
         var ids = batch(users);
-        return ids.isEmpty() ? Set.of() : memberships.active(new OrgId(workspace.value()), ids);
+        return ids.isEmpty() ? Set.of() : memberships.active(workspace, ids);
     }
 
     public Map<UserId, Instant> activeMembersSince(WorkspaceId workspace, Collection<UserId> users) {
         var ids = batch(users);
-        return ids.isEmpty() ? Map.of() : memberships.activeSince(new OrgId(workspace.value()), ids);
+        return ids.isEmpty() ? Map.of() : memberships.activeSince(workspace, ids);
     }
 
     public Map<UserId, comms.organizations.MemberName> memberNames(WorkspaceId workspace, Collection<UserId> users) {
         var ids = batch(users);
-        return ids.isEmpty() ? Map.of() : memberships.memberNames(new OrgId(workspace.value()), ids);
+        return ids.isEmpty() ? Map.of() : memberships.memberNames(workspace, ids);
     }
 
     public Optional<DirectoryMember> findActive(WorkspaceId workspace, UserId user) {
-        return memberships.activeMember(new OrgId(workspace.value()), user);
+        return memberships.activeMember(workspace, user);
     }
 
     @Override
@@ -92,7 +91,7 @@ class JdbcMemberDirectory implements MemberDirectory {
     @Override
     public Stream<DirectoryMember> streamMembers(WorkspaceId workspaceId) {
 
-        return Stream.of(new OrgId(workspaceId.value())).flatMap(id -> Stream.iterate(
+        return Stream.of(workspaceId).flatMap(id -> Stream.iterate(
                         memberships.activePage(id, null, PAGE),
                         page -> !page.isEmpty(),
                         page -> page.size() < PAGE

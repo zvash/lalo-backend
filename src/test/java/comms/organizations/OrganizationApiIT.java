@@ -55,8 +55,9 @@ class OrganizationApiIT {
                 r.create(slug.toUpperCase(Locale.ROOT), UUID.randomUUID()), 409, """
 {"type":"https://docs.app.example/errors/slug-taken","title":"This short name is already in use.","status":409,"code":"SLUG_TAKEN","instance":"/v1/orgs"}
 """);
-        assertThat(expect(r.get(path + "/audit-log"), 200).get("items")).hasSize(1);
-        assertThat(r.get(path + "/audit-log").getBody()).contains("ORGANIZATION_CREATED");
+        assertThat(expect(r.get(path + "/audit-log"), 200).get("items")).hasSize(2);
+        assertThat(r.get(path + "/audit-log").getBody()).contains("ORGANIZATION_CREATED", "WORKSPACE_CREATED");
+        assertThat(r.firstWorkspace(id).value()).isNotEqualTo(id.value());
         assertThat(expect(r.get("/v1/orgs"), 200).get("items")).hasSize(1);
         rows.put(id, r.user, OWNER, REMOVED);
         var denied = r.create(input, key);
@@ -139,10 +140,7 @@ class OrganizationApiIT {
             assertThat(node.get("username").asString()).isEqualTo("olivia");
             assertThat(node.get("nickname").isNull()).isTrue();
         }
-        rows.jdbc()
-                .sql("update org.membership set username='other' where org_id=?")
-                .param(UUID.fromString(first.get("id").asString()))
-                .update();
+        rows.username(r.firstWorkspace(new OrgId(UUID.fromString(first.get("id").asString()))), r.user, "other");
         assertThat(expect(r.send("POST", "/v1/orgs", body, key), 201)).isEqualTo(first);
     }
 }

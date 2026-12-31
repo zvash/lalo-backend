@@ -209,7 +209,7 @@ class InvitationManageIT {
                     assertThat(List.of(status, b.get())).isIn(List.of(200, 409), List.of(404, renew ? 200 : 204));
                     assertThat(rows.jdbc()
                                     .sql(
-                                            "select count(*) from org.membership where org_id=? and user_id=? and status='ACTIVE'")
+                                            "select count(*) from org.organization_member where org_id=? and user_id=? and status='ACTIVE'")
                                     .params(r.org.value(), guest.user.value())
                                     .query(Integer.class)
                                     .single())

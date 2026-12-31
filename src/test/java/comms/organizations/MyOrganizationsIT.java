@@ -41,7 +41,7 @@ class MyOrganizationsIT {
         rows.put(hidden, r.user, OWNER, ACTIVE);
         rows.organizationStatus(hidden, "DELETING");
         rows.jdbc()
-                .sql("update org.membership set joined_at=now() where user_id=?")
+                .sql("update org.organization_member set joined_at=now() where user_id=?")
                 .param(r.user.value())
                 .update();
         var workspaces = expect(r.get("/v1/me/workspaces"), 200);

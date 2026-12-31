@@ -14,6 +14,8 @@ class OrganizationLimitsTests {
 
     @Test
     void defaultLimit() {
+        context.run(c ->
+                assertThat(c.getBean(OrganizationLimits.class).maxWorkspaces()).isEqualTo(50));
         context.run(c -> assertThat(c.getBean(OrganizationLimits.class).maxInvitationsPerDay())
                 .isEqualTo(500));
         context.run(c ->
@@ -22,6 +24,8 @@ class OrganizationLimitsTests {
 
     @Test
     void requiresPositiveLimit() {
+        context.withPropertyValues("comms.organizations.max-workspaces=0")
+                .run(c -> assertThat(c).hasFailed());
         context.withPropertyValues("comms.organizations.max-invitations-per-day=0")
                 .run(c -> assertThat(c).hasFailed());
         context.withPropertyValues("comms.organizations.max-members=0").run(c -> {

@@ -87,7 +87,7 @@ class OrganizationExitTrafficIT extends HighQuotaSendFixture {
                 if (i % 40 == 0)
                     tasks.add(pool.submit(() -> tx.executeWithoutResult(status -> {
                         var target = users.get(140 + index / 40).user;
-                        memberships.remove(admin.user, new comms.shared.OrgId(org.value()), target);
+                        memberships.remove(admin.user, org, target);
                         // ended_at is transaction time, possibly before the organization lock wait.
                         boundaries.put(
                                 target.value(),

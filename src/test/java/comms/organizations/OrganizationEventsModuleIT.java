@@ -57,7 +57,9 @@ class OrganizationEventsModuleIT {
                 .andWaitForEventOfType(MemberJoined.class)
                 .matching(e -> e.userId().equals(owner))
                 .toArriveAndVerify(e -> {
-                    assertThat(e.role()).isEqualTo(MemberRole.OWNER);
+                    assertThat(e.role()).isEqualTo(MemberRole.ADMIN);
+                    assertThat(events.ofType(WorkspaceCreated.class))
+                            .containsExactly(new WorkspaceCreated(e.workspaceId(), owner));
                     assertThat(events.ofType(OrganizationCreated.class))
                             .containsExactly(new OrganizationCreated(
                                     new OrgId(jdbc.sql("select id from org.organization where slug=?")
@@ -73,6 +75,9 @@ class OrganizationEventsModuleIT {
 
     @Autowired
     MembershipService memberships;
+
+    @Autowired
+    WorkspaceService spaces;
 
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     comms.identity.SecurityAuditLog audit;
@@ -142,7 +147,7 @@ class OrganizationEventsModuleIT {
                 .toArrive();
         invites.accept(me, token, null);
         assertThat(events.ofType(MemberJoined.class))
-                .containsExactly(new MemberJoined(new comms.shared.WorkspaceId(org.value()), user, MemberRole.ADMIN));
+                .containsExactly(new MemberJoined(MembershipRows.workspace(org), user, MemberRole.ADMIN));
     }
 
     @Test
@@ -172,47 +177,45 @@ class OrganizationEventsModuleIT {
     @Test
     void removal(Scenario scenario) {
         seed();
-        scenario.stimulate(() -> memberships.remove(owner, org, member))
+        scenario.stimulate(() -> memberships.remove(owner, MembershipRows.workspace(org), member))
                 .andWaitForEventOfType(MemberRemoved.class)
                 .toArriveAndVerify(e -> assertThat(e)
-                        .isEqualTo(new MemberRemoved(
-                                new comms.shared.WorkspaceId(org.value()), member, RemovalReason.REMOVED)));
+                        .isEqualTo(new MemberRemoved(MembershipRows.workspace(org), member, RemovalReason.REMOVED)));
     }
 
     @Test
     void departure(Scenario scenario) {
         seed();
-        scenario.stimulate(() -> memberships.leave(member, org))
+        scenario.stimulate(() -> memberships.leave(member, MembershipRows.workspace(org)))
                 .andWaitForEventOfType(MemberRemoved.class)
                 .toArriveAndVerify(e -> assertThat(e)
-                        .isEqualTo(new MemberRemoved(
-                                new comms.shared.WorkspaceId(org.value()), member, RemovalReason.LEFT)));
+                        .isEqualTo(new MemberRemoved(MembershipRows.workspace(org), member, RemovalReason.LEFT)));
     }
 
     @Test
     void promotion(Scenario scenario) {
         seed();
-        scenario.stimulate(() -> memberships.changeRole(owner, org, member, MemberRole.ADMIN))
+        scenario.stimulate(() -> spaces.changeRole(owner, MembershipRows.workspace(org), member, MemberRole.ADMIN))
                 .andWaitForEventOfType(MemberRoleChanged.class)
                 .toArriveAndVerify(e -> assertThat(e)
                         .isEqualTo(new MemberRoleChanged(
-                                new comms.shared.WorkspaceId(org.value()),
-                                member,
-                                MemberRole.MEMBER,
-                                MemberRole.ADMIN)));
+                                MembershipRows.workspace(org), member, MemberRole.MEMBER, MemberRole.ADMIN)));
     }
 
     @Test
     void noEventsForFailures(PublishedEvents events) {
         seed();
-        memberships.changeRole(owner, org, member, MemberRole.MEMBER);
-        assertThatThrownBy(() -> memberships.leave(owner, org)).hasMessage("LAST_OWNER");
-        assertThatThrownBy(() -> memberships.remove(member, org, owner)).hasMessage("FORBIDDEN");
+        memberships.changeRole(owner, MembershipRows.workspace(org), member, MemberRole.MEMBER);
+        assertThatThrownBy(() -> memberships.leave(owner, MembershipRows.workspace(org)))
+                .hasMessage("LAST_OWNER");
+        assertThatThrownBy(() -> memberships.remove(member, MembershipRows.workspace(org), owner))
+                .hasMessage("FORBIDDEN");
         Mockito.doThrow(new IllegalStateException("audit failed"))
                 .when(AopTestUtils.<comms.identity.SecurityAuditLog>getUltimateTargetObject(audit))
                 .append(Mockito.any());
-        assertThatThrownBy(() -> memberships.remove(owner, org, member)).hasMessage("audit failed");
-        assertThat(jdbc.sql("select status from org.membership where org_id=? and user_id=?")
+        assertThatThrownBy(() -> memberships.remove(owner, MembershipRows.workspace(org), member))
+                .hasMessage("audit failed");
+        assertThat(jdbc.sql("select status from org.organization_member where org_id=? and user_id=?")
                         .params(org.value(), member.value())
                         .query(String.class)
                         .single())
@@ -244,23 +247,23 @@ class OrganizationEventsModuleIT {
         assertThat(join(third)).isTrue();
         assertThat(join(member)).isFalse();
         assertThatThrownBy(() -> join(fourth)).hasMessage("MEMBER_LIMIT_REACHED");
-        assertThat(jdbc.sql("select role from org.membership where org_id=? and user_id=?")
+        assertThat(jdbc.sql("select role from org.organization_member where org_id=? and user_id=?")
                         .params(org.value(), member.value())
                         .query(String.class)
                         .single())
                 .isEqualTo("MEMBER");
-        assertThat(jdbc.sql("select count(*) from org.membership where org_id=?")
+        assertThat(jdbc.sql("select count(*) from org.organization_member where org_id=?")
                         .param(org.value())
                         .query(Integer.class)
                         .single())
                 .isEqualTo(3);
-        memberships.leave(member, org);
-        memberships.remove(owner, org, third);
+        memberships.leave(member, MembershipRows.workspace(org));
+        memberships.remove(owner, MembershipRows.workspace(org), third);
         assertThat(join(fourth)).isTrue();
         assertThat(join(member)).isTrue();
         assertThat(jdbc.sql("""
             select role='ADMIN' and status='ACTIVE' and ended_at is null and ended_by is null
-            from org.membership where org_id=? and user_id=?
+            from org.organization_member where org_id=? and user_id=?
             """)
                         .params(org.value(), member.value())
                         .query(Boolean.class)
@@ -268,15 +271,15 @@ class OrganizationEventsModuleIT {
                 .isTrue();
         assertThat(events.ofType(MemberJoined.class))
                 .containsExactly(
-                        new MemberJoined(new comms.shared.WorkspaceId(org.value()), third, MemberRole.ADMIN),
-                        new MemberJoined(new comms.shared.WorkspaceId(org.value()), fourth, MemberRole.ADMIN),
-                        new MemberJoined(new comms.shared.WorkspaceId(org.value()), member, MemberRole.ADMIN));
+                        new MemberJoined(MembershipRows.workspace(org), third, MemberRole.ADMIN),
+                        new MemberJoined(MembershipRows.workspace(org), fourth, MemberRole.ADMIN),
+                        new MemberJoined(MembershipRows.workspace(org), member, MemberRole.ADMIN));
     }
 
     @org.junit.jupiter.api.RepeatedTest(10)
     void lastPlace() throws Exception {
         seed();
-        assertThat(jdbc.sql("select count(*) from org.membership where org_id=?")
+        assertThat(jdbc.sql("select count(*) from org.organization_member where org_id=?")
                         .param(org.value())
                         .query(Integer.class)
                         .single())
@@ -303,7 +306,7 @@ class OrganizationEventsModuleIT {
                 }
             }
             assertThat(won).isOne();
-            assertThat(jdbc.sql("select count(*) from org.membership where org_id=? and status='ACTIVE'")
+            assertThat(jdbc.sql("select count(*) from org.organization_member where org_id=? and status='ACTIVE'")
                             .param(org.value())
                             .query(Integer.class)
                             .single())
@@ -330,14 +333,14 @@ class OrganizationEventsModuleIT {
     void ownNames(Scenario scenario, PublishedEvents events) {
         seed();
         var changes = new comms.organizations.internal.membership.NameChanges("new.name", "New Name");
-        scenario.stimulate(() -> memberships.updateOwnNames(owner, org, changes))
+        scenario.stimulate(() -> memberships.updateOwnNames(owner, MembershipRows.workspace(org), changes))
                 .andWaitForEventOfType(MemberNamesChanged.class)
-                .toArriveAndVerify(e -> assertThat(e)
-                        .isEqualTo(new MemberNamesChanged(new comms.shared.WorkspaceId(org.value()), owner)));
-        memberships.updateOwnNames(owner, org, changes);
-        assertThatThrownBy(() -> memberships.updateOwnNames(member, org, changes))
+                .toArriveAndVerify(
+                        e -> assertThat(e).isEqualTo(new MemberNamesChanged(MembershipRows.workspace(org), owner)));
+        memberships.updateOwnNames(owner, MembershipRows.workspace(org), changes);
+        assertThatThrownBy(() -> memberships.updateOwnNames(member, MembershipRows.workspace(org), changes))
                 .hasMessage("USERNAME_TAKEN");
         assertThat(events.ofType(MemberNamesChanged.class))
-                .containsExactly(new MemberNamesChanged(new comms.shared.WorkspaceId(org.value()), owner));
+                .containsExactly(new MemberNamesChanged(MembershipRows.workspace(org), owner));
     }
 }

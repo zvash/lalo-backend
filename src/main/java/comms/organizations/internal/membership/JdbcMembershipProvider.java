@@ -21,7 +21,7 @@ class JdbcMembershipProvider implements MembershipProvider {
 
     @Override
     public Optional<Membership> findWorkspace(WorkspaceId workspaceId, UserId userId) {
-        return findOrganization(new OrgId(workspaceId.value()), userId);
+        return memberships.workspace(workspaceId, userId);
     }
 
     @Override

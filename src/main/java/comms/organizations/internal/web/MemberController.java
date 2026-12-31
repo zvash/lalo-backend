@@ -12,7 +12,6 @@ import comms.shared.CommonErrorCode;
 import comms.shared.CursorPage;
 import comms.shared.CursorQuery;
 import comms.shared.FieldViolation;
-import comms.shared.OrgId;
 import comms.shared.UserId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -58,7 +57,7 @@ class MemberController {
             @PathVariable UUID workspaceId,
             @ParameterObject @Valid CursorQuery query,
             @RequestParam(required = false) @Nullable MemberStatus status) {
-        var org = new OrgId(workspaceId);
+        var org = new comms.shared.WorkspaceId(workspaceId);
         boolean details = access.allows(
                 me.userId(),
                 new comms.shared.WorkspaceId(workspaceId),
@@ -92,7 +91,9 @@ class MemberController {
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId,
             @Valid @RequestBody ChangeRoleRequest request) {
         return MemberResponse.of(
-                service.changeRole(me.userId(), new OrgId(workspaceId), parseUser(userId), request.role()), true);
+                service.changeRole(
+                        me.userId(), new comms.shared.WorkspaceId(workspaceId), parseUser(userId), request.role()),
+                true);
     }
 
     @ApiResponse(responseCode = "204", description = "No Content")
@@ -118,7 +119,7 @@ class MemberController {
             CurrentUser me,
             @PathVariable UUID workspaceId,
             @Parameter(schema = @Schema(type = "string", format = "uuid")) @PathVariable String userId) {
-        service.remove(me.userId(), new OrgId(workspaceId), parseUser(userId));
+        service.remove(me.userId(), new comms.shared.WorkspaceId(workspaceId), parseUser(userId));
         return ResponseEntity.noContent().build();
     }
 
@@ -155,6 +156,7 @@ class MemberController {
     MemberNamesResponse updateOwnNames(
             CurrentUser me, @PathVariable UUID workspaceId, @Valid @RequestBody UpdateOwnNamesRequest request) {
         return MemberNamesResponse.of(
-                me.userId(), service.updateOwnNames(me.userId(), new OrgId(workspaceId), request.changes()));
+                me.userId(),
+                service.updateOwnNames(me.userId(), new comms.shared.WorkspaceId(workspaceId), request.changes()));
     }
 }

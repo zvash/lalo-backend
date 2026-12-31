@@ -30,35 +30,33 @@ class UsernameChooserIT {
     @Test
     void choose() {
         var chooser = new UsernameChooser(repo, profiles, new Random(1));
-        var id = new OrgId(UUID.randomUUID());
+        var id = new WorkspaceId(UUID.randomUUID());
         var user = new UserId(UUID.randomUUID());
         rows.profile(user);
-        assertThat(chooser.choose(id, user, null)).isEqualTo("fixture");
+        assertThat(chooser.choose(id, user, null)).isEqualTo("fixture.user");
+        UserId left = null;
         for (var status : List.of(ACTIVE, LEFT, REMOVED)) {
             var holder = new UserId(UUID.randomUUID());
             rows.put(id, holder, MEMBER, status);
+            if (status == LEFT) left = holder;
             String name =
                     switch (status) {
-                        case ACTIVE -> "fixture";
-                        case LEFT -> "fixture-3";
-                        default -> "fixture-2";
+                        case ACTIVE -> "fixture.user";
+                        case LEFT -> "fixture.user-3";
+                        default -> "fixture.user-2";
                     };
-            rows.jdbc()
-                    .sql("update org.membership set username=? where org_id=? and user_id=?")
-                    .params(name, id.value(), holder.value())
-                    .update();
-            assertThat(chooser.choose(id, user, null)).isEqualTo(status == REMOVED ? "fixture-4" : "fixture-2");
+            rows.username(id, holder, name);
+            assertThat(chooser.choose(id, user, null))
+                    .isEqualTo(status == REMOVED ? "fixture.user-4" : "fixture.user-2");
         }
-        assertThat(chooser.choose(new OrgId(UUID.randomUUID()), user, null)).isEqualTo("fixture");
+        assertThat(chooser.choose(new WorkspaceId(UUID.randomUUID()), user, null))
+                .isEqualTo("fixture.user");
         rows.jdbc()
-                .sql("update org.user_profile set display_name='احمد' where user_id=?")
+                .sql("update org.user_profile set full_name='احمد' where user_id=?")
                 .param(user.value())
                 .update();
         var random = new Random(1);
-        rows.jdbc()
-                .sql("update org.membership set username=? where org_id=? and status='LEFT'")
-                .params("member-%06d".formatted(random.nextInt(1000000)), id.value())
-                .update();
+        rows.username(id, left, "member-%06d".formatted(random.nextInt(1000000)));
         assertThat(chooser.choose(id, user, null)).isEqualTo("member-%06d".formatted(random.nextInt(1000000)));
     }
 }

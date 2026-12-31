@@ -96,7 +96,10 @@ class MemberListIT {
             if (size == 1) assertThat(page.get("nextCursor").isNull()).isTrue();
             else {
                 cursor = "&cursor=" + page.get("nextCursor").asString();
-                var cross = expect(r.get("/v1/workspaces/" + other.value() + "/members?limit=2" + cursor), 200);
+                var cross = expect(
+                        r.get("/v1/workspaces/"
+                                + MembershipRows.workspace(other).value() + "/members?limit=2" + cursor),
+                        200);
                 for (var item : cross.get("items")) {
                     assertThat(item.get("userId").asString())
                             .isEqualTo(r.user.value().toString());

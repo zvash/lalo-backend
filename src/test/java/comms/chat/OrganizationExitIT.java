@@ -42,7 +42,8 @@ class OrganizationExitIT extends GroupFixture {
                 .contains("REMOVED");
         for (var suffix : java.util.List.of("", "/members", "/messages"))
             problem(a.get(path(org) + id + suffix), 403, "NOT_A_MEMBER");
-        tx.executeWithoutResult(s -> memberships.join(new comms.shared.OrgId(org.value()), a.user, MemberRole.MEMBER));
+        tx.executeWithoutResult(s ->
+                memberships.join(fixture.organizations.MembershipRows.organization(org), a.user, MemberRole.MEMBER));
         problem(a.get(path(org) + id), 404, "CONVERSATION_NOT_FOUND");
     }
 }

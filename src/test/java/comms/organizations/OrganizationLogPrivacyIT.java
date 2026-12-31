@@ -50,7 +50,7 @@ class OrganizationLogPrivacyIT {
                 r.send("POST", "/v1/orgs", Map.of("name", "Test", "slug", slug(), "username", name), UUID.randomUUID()),
                 201);
         var id = new comms.shared.OrgId(UUID.fromString(created.get("id").asString()));
-        var base = "/v1/workspaces/" + id.value();
+        var base = "/v1/workspaces/" + r.firstWorkspace(id).value();
         var b = new OrgRequests(f.port);
         String accept = f.offers.path(id, f.offers.create(id, r.user, b.token.substring(5) + "@probe.test", "MEMBER"))
                 + "/accept";
